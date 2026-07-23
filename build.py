@@ -1,0 +1,395 @@
+#!/usr/bin/env python3
+"""Build fivelink.html - a single self-contained offline lookup tool.
+
+Reads data/TMS.csv, data/IBIS.csv, data/Station.csv and injects them as JSON
+into app.template.html, producing fivelink.html.
+
+Re-run this whenever a CSV changes:   python3 build.py
+"""
+import csv
+import json
+import re
+from collections import defaultdict
+from pathlib import Path
+
+ROOT = Path(__file__).parent
+DATA = ROOT / "data"
+
+# Depots / non-passenger points. Fine as an origin or a final destination,
+# but a service must never be routed *through* one as a code-change point.
+NO_THROUGH = {"TRD", "QRD", "MDTB"}
+
+# Which lines call at each stop, inverted from LINES below.
+def _station_lines(lines):
+    m = defaultdict(list)
+    for key, codes in lines.items():
+        for c in codes.split():
+            m[c].append(key)
+    return dict(m)
+
+# Which line each stop belongs to, off the network map. Junction stops such as
+# Trafford Bar and Cornbrook appear on every line that calls there — that is correct,
+# and means a tram starting from one is offered every option that applies. The shared
+# city core is deliberately left out, since it identifies no particular line.
+LINES = {
+    "altrincham":    "ALT NAV TMP BRK SAL DAN STR OLD TFB CNK",
+    "bury":          "BRY RAD WFD BOB PRS HPK BKV CRP ABM QNS",
+    "rochdale":      "RTC ROC NEB KIN MIL NEH SHC DER OHM OHC OHK WWD FRE SOC HOL "
+                     "FAL NHM CEP MON",
+    "airport":       "AIR SHD PLH RBN WYC CRO BCH MAR BAG RTH MRD NMR SWP WPK BMR "
+                     "SWR CHO FIR TFB CNK",
+    "didsbury":      "EDD DDV BRT WDD WTH BMR SWR CHO FIR TFB CNK",
+    "eccles":        "ECC LDW WST LGW BDW MEC HBC ANC SFQ EXQ POM CNK",
+    "trafford_park": "TRC EVC PWY VIL IWM WSD POM CNK",
+    "ashton":        "ASH ASW ASM AUD DYL CER EDL CLA VEL SPC HOT NIS PIC",
+}
+
+# A depot has no IBIS destination of its own. Running to one, you set IBIS to the last
+# passenger stop before the gate and detrain everybody there; leaving one, to the first
+# stop after. Which stop that is depends on the line you are coming off, so each depot
+# lists its options per line. `lines: []` means the rule applies whatever the approach.
+# `notInService` marks a run that still has passenger stops between the detrain point
+# and the depot gate — Victoria to Queens Road Depot calls at Queens Road — so the
+# display has to read Not In Service to stop anyone boarding.
+NOT_IN_SERVICE = "2"
+
+_QRD_ALL = ["bury", "altrincham", "trafford_park", "airport",
+            "ashton", "eccles", "didsbury"]
+
+DEPOT_RULES = {
+    "QRD": [   # Queens Road Depot
+        {"stops": ["MON"], "lines": ["rochdale"], "note":
+            "last stop for anywhere between Victoria and Rochdale"},
+        # off the Bury line the depot is reached before the city — Abraham Moss is the
+        # last stop, no need to run down to Victoria at all
+        {"stops": ["ABM"], "lines": ["bury"], "note": "", "notInService": True},
+        {"stops": ["VIC"], "lines": ["altrincham", "trafford_park", "airport"],
+                           "note": "", "notInService": True},
+        {"stops": ["VIC"], "lines": ["ashton", "eccles", "didsbury"],
+                           "note": "last trip only", "notInService": True},
+        {"stops": ["QNS"], "lines": _QRD_ALL,
+                           "note": "", "emergency": True, "notInService": True},
+    ],
+    "TRD": [   # Trafford Depot
+        {"stops": ["OLD", "TFB"], "lines": ["altrincham"], "note": ""},
+        {"stops": ["FIR", "TFB"], "lines": ["didsbury", "airport"], "note": ""},
+        {"stops": ["TFB"],        "lines": ["ashton", "trafford_park"],
+                                  "note": "last trip only"},
+    ],
+    "MDTB": [  # Monsall Depot exit turnback
+        {"stops": ["MON"], "lines": [], "note": ""},
+    ],
+}
+
+# Instructions that sit beside the TMS table, tied to the rows they belong to.
+ROW_NOTES = {
+    "VIC(CT)>VIC(MG)": "Route from Victoria centre platform to Millgate siding via "
+                       "the stabling area.",
+    "VIC(CT/OB)>VIC(MG)": "Route from Victoria centre or outbound platform to "
+                          "Millgate siding via the outbound line.",
+    "QRD>QNS(IB)": "For any line code with route code 48, please update your next "
+                   "route code at Queens Road IB platform.",
+}
+
+# Instructions attached to a place rather than a single row.
+POINT_NOTES = {
+    "VEL(TB)": "Use the “To VEL(TB)” code to reach Velopark, then the "
+               "“From VEL(TB)” code to get into the siding. "
+               "DO NOT SYNC until Etihad Campus.",
+}
+
+# Not a public station, so absent from Station.csv.
+EXTRA_STATIONS = {
+    "MDTB": {"code": "MDTB", "name": "Monsall Depot Exit TB", "addr": "", "post": ""},
+}
+
+# What the From/To lists offer for a station, where the platforms the driver stands on
+# don't line up with the tokens the table happens to record. This replaces the derived
+# list outright. Deansgate has three platforms but the table names only the centre and
+# inbound as route-setting points, so the outbound is added by hand. Piccadilly's
+# inbound is never a terminal, so the platform (outbound) and the siding are all that
+# is offered.
+POINT_OVERRIDES = {
+    "DCF": ["DCF(CT)", "DCF(IB)", "DCF(OB)"],
+    "PIC": ["PIC(OB)", "PIC(SS)"],
+}
+
+SUFFIX = {
+    "IB": "Inbound platform",
+    "OB": "Outbound platform",
+    "PK": "Pocket track",
+    "TB": "Turnback",
+    "CT": "Centre platform",
+    "SS": "Sheffield Street siding",
+    "MG": "Millgate siding",
+    "SG": "Siding",
+    "CT/OB": "Centre or Outbound platform",
+}
+
+VIA_MARKERS = {
+    "*1": "1CC",
+    "*2": "2CC",
+    "*3": "via I/B track",
+    "*4": "via O/B track",
+    "*5": "via I/B track & Wash Rd",
+    "*6": "via O/B track & Wash Rd",
+    "*7": "via I/B track & Depot Rd",
+    "*8": "via O/B track & Depot Rd",
+    "*9": "via Monsall Gate",
+    "*10": "via QNS23/21M to O/B (M1)",
+}
+
+
+def base(token):
+    """CNK(SG) -> CNK ;  ASH v MEC -> ASH"""
+    return token.split("(")[0].replace(" v MEC", "").strip()
+
+
+def suffix_of(token):
+    m = re.search(r"\(([^)]+)\)", token)
+    return m.group(1) if m else ""
+
+
+def split_via(via):
+    """'*1*5' -> ['*1', '*5'] ; '*10' -> ['*10']"""
+    return re.findall(r"\*\d+", via or "")
+
+
+def cc_of(via):
+    """Which city-crossing variant this row belongs to: '1CC', '2CC' or ''."""
+    marks = split_via(via)
+    if "*1" in marks:
+        return "1CC"
+    if "*2" in marks:
+        return "2CC"
+    return ""
+
+
+# ---------------------------------------------------------------- stations
+stations = {}
+for row in csv.DictReader(open(DATA / "Station.csv")):
+    code = (row["Station Code"] or "").strip()
+    if not code or "(" in code:          # skip PIC(SS) style rows here
+        continue
+    stations[code] = {
+        "code": code,
+        "name": (row["Station Name"] or "").strip(),
+        "addr": (row["Address"] or "").strip(),
+        "post": (row["Postcode"] or "").strip(),
+    }
+stations.update(EXTRA_STATIONS)
+
+# ---------------------------------------------------------------- TMS
+# Columns 5+ of TMS.csv are a free-floating legend block, not row data.
+tms = []
+for row in list(csv.reader(open(DATA / "TMS.csv")))[1:]:
+    if len(row) < 5:
+        continue
+    f, t, via, line, code = (c.strip() for c in row[:5])
+    if not f or not t or not code:
+        continue
+    tms.append({
+        "f": f, "t": t,
+        "fb": base(f), "tb": base(t),
+        "fs": suffix_of(f), "ts": suffix_of(t),
+        "via": via,
+        "marks": split_via(via),
+        "cc": cc_of(via),
+        "line": line,
+        "code": code,
+    })
+
+# ---------------------------------------------------------------- IBIS
+ibis = []
+for row in list(csv.reader(open(DATA / "IBIS.csv")))[1:]:
+    if len(row) < 4:
+        continue
+    f, t, via, code = (c.strip() for c in row[:4])
+    note = row[4].strip() if len(row) > 4 else ""
+    if not f or not t or not code.isdigit():
+        continue
+    ibis.append({
+        "f": base(f), "t": base(t),
+        "vmec": "v MEC" in f,
+        "via": via,
+        "cc": cc_of(via),
+        "code": code,
+        "grp": int(code) // 100,
+        "note": note,
+    })
+
+# ------------------------------------------------- service groups (x00 anchor)
+# Each 100-block of IBIS codes is one service. The code ending in 00 is that
+# service's full end-to-end run, which is what TMS has to be routed towards.
+services = {}
+for e in ibis:
+    if int(e["code"]) % 100 == 0:
+        services[e["grp"]] = {
+            "grp": e["grp"],
+            "from": e["f"],
+            "to": e["t"],
+            "cc": e["cc"],
+            "note": e["note"],
+            "vmec": e["vmec"],
+        }
+
+# ------------------------------------------------- which way through the city
+# 1CC is DCF - St Peter's Square - Market Street - Shudehill - Victoria. It also has a
+# branch from Piccadilly through Piccadilly Gardens, and that branch splits again:
+# north to Market Street (east <-> north, e.g. Ashton - Bury) or west to St Peter's
+# Square (east <-> south/west, e.g. Ashton - Altrincham). It carries the Ashton line,
+# the late-evening Altrincham extension and the MediaCityUK - Etihad service. 2CC is
+# DCF - St Peter's Square - Exchange Square - Victoria and has no branch (verified: no
+# 2CC service in the data touches Piccadilly). Which a service uses is readable from
+# the stops it serves — Piccadilly plus Victoria means it ran the northern branch and
+# the Market Street section; Piccadilly alone means it turned west at the Gardens.
+grp_stops = defaultdict(set)
+grp_ccs = defaultdict(set)
+for e in ibis:
+    grp_stops[e["grp"]].update((e["f"], e["t"]))
+    if e["cc"]:
+        grp_ccs[e["grp"]].add(e["cc"])
+
+cc_path = {}
+for g, stops in grp_stops.items():
+    ccs = grp_ccs.get(g, set())
+    if len(ccs) != 1:
+        continue                       # no marker, or contradictory - say nothing
+    cc = next(iter(ccs))
+    if cc == "2CC":
+        cc_path[g] = "exchange"
+    else:
+        branch = bool(stops & {"PIC", "PCG"})
+        market = bool(stops & {"VIC", "MKT"})
+        # a 1CC service touching neither runs the Market Street section by default
+        cc_path[g] = "both" if branch and market else ("branch" if branch else "market")
+
+# ------------------------------------------------------------- pickable points
+# Where the table names a platform or siding explicitly — QNS(IB) against QNS(OB),
+# VIC(CT) against VIC(MG) — those are different places and each gets its own entry
+# in the From/To lists. Selecting the bare station code means "any platform".
+points = defaultdict(set)
+for e in tms:
+    points[e["fb"]].add(e["f"])
+    points[e["tb"]].add(e["t"])
+for e in ibis:
+    points[e["f"]].add(e["f"])
+    points[e["t"]].add(e["t"])
+for b in list(points):
+    points[b].add(b)
+
+
+# Where a station names any variant at all, only the variants are offered — a platform
+# or siding is a different place and has to be picked as one. Rows that the table
+# leaves unqualified still surface under any variant of their station, so nothing is
+# hidden by dropping the bare code.
+points = {
+    b: (POINT_OVERRIDES[b] if b in POINT_OVERRIDES
+        else sorted((t for t in v if not (t == b and len(v) > 1)),
+                    key=lambda t: ("(" in t, t)))
+    for b, v in points.items()
+    if b in stations
+}
+
+# ---------------------------------------------------------------- TMS graph
+graph = defaultdict(set)
+for e in tms:
+    graph[e["fb"]].add(e["tb"])
+
+tms_dest = {e["tb"] for e in tms}
+tms_orig = {e["fb"] for e in tms}
+
+payload = {
+    "stations": stations,
+    "tms": tms,
+    "ibis": ibis,
+    "services": services,
+    "graph": {k: sorted(v) for k, v in graph.items()},
+    "tmsDest": sorted(tms_dest),
+    "tmsOrig": sorted(tms_orig),
+    "noThrough": sorted(NO_THROUGH),
+    "depotRules": DEPOT_RULES,
+    "notInService": NOT_IN_SERVICE,
+    "stationLines": _station_lines(LINES),
+    "lineNames": {k: k.replace("_", " ").title() + " line" for k in LINES},
+    "ccPath": cc_path,
+    "points": points,
+    "rowNotes": ROW_NOTES,
+    "pointNotes": POINT_NOTES,
+    "suffix": SUFFIX,
+    "viaMarkers": VIA_MARKERS,
+}
+
+template = (ROOT / "app.template.html").read_text()
+out = template.replace("/*__DATA__*/null", json.dumps(payload, separators=(",", ":")))
+(ROOT / "fivelink.html").write_text(out)
+
+# ---------------------------------------------------------------- publish (PWA)
+# docs/ is what GitHub Pages serves. The app is the same build, named index.html; a
+# manifest and a service worker turn it into an installable, offline app. The cache
+# name carries a hash of the app, so a changed app forces the phone to fetch the new
+# one on its next online open — otherwise the service worker would serve the old copy
+# for ever.
+import hashlib
+import shutil
+
+docs = ROOT / "docs"
+docs.mkdir(exist_ok=True)
+(docs / "index.html").write_text(out)
+
+digest = hashlib.sha256(out.encode()).hexdigest()[:12]
+
+manifest = {
+    "name": "FiveLink — Code Finder",
+    "short_name": "Code Finder",
+    "description": "Metrolink TMS & IBIS code finder",
+    "start_url": ".",
+    "scope": ".",
+    "display": "standalone",
+    "orientation": "portrait",
+    "background_color": "#c0272d",
+    "theme_color": "#c0272d",
+    "icons": [
+        {"src": "icon-192.png", "sizes": "192x192", "type": "image/png",
+         "purpose": "any"},
+        {"src": "icon-512.png", "sizes": "512x512", "type": "image/png",
+         "purpose": "any"},
+        {"src": "icon-512.png", "sizes": "512x512", "type": "image/png",
+         "purpose": "maskable"},
+    ],
+}
+(docs / "manifest.json").write_text(json.dumps(manifest, indent=2))
+
+sw = f"""// FiveLink service worker — caches the whole app so it opens offline.
+const CACHE = 'fivelink-{digest}';
+const ASSETS = ['./', './index.html', './manifest.json',
+                './icon-192.png', './icon-512.png'];
+
+self.addEventListener('install', e => {{
+  e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+}});
+
+self.addEventListener('activate', e => {{
+  e.waitUntil(caches.keys()
+    .then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(() => self.clients.claim()));
+}});
+
+// Cache-first: the app is fully static, so serve from cache and fall back to network.
+self.addEventListener('fetch', e => {{
+  if (e.request.method !== 'GET') return;
+  e.respondWith(caches.match(e.request).then(r => r || fetch(e.request)));
+}});
+"""
+(docs / "sw.js").write_text(sw)
+
+for ic in ("icon-192.png", "icon-512.png"):
+    shutil.copy(ROOT / ic, docs / ic)
+(docs / ".nojekyll").write_text("")     # serve every file as-is, no Jekyll processing
+
+print(f"stations : {len(stations)}")
+print(f"TMS rows : {len(tms)}")
+print(f"IBIS rows: {len(ibis)}")
+print(f"services : {len(services)}")
+print(f"wrote    : fivelink.html  ({(ROOT / 'fivelink.html').stat().st_size/1024:.0f} KB)")
+print(f"published: docs/  (index.html, manifest.json, sw.js [{digest}], icons)")

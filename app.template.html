@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#c0272d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>FiveLink — TMS &amp; IBIS Code Finder</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect x='18' y='18' width='64' height='64' rx='8' transform='rotate(45 50 50)' fill='%23fff' stroke='%23c0272d' stroke-width='9'/%3E%3Ctext x='50' y='72' font-family='Helvetica,Arial' font-size='62' font-weight='700' fill='%23c0272d' text-anchor='middle'%3E5%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' fill='%23111'/%3E%3Crect x='18' y='18' width='64' height='64' rx='8' transform='rotate(45 50 50)' fill='%23fff' stroke='%23c0272d' stroke-width='9'/%3E%3Ctext x='50' y='72' font-family='Helvetica,Arial' font-size='62' font-weight='700' fill='%23c0272d' text-anchor='middle'%3E5%3C/text%3E%3C/svg%3E">
+<!-- When hosted (GitHub Pages) these load and turn the page into an installable,
+     offline PWA. When opened as a local file they simply 404 in silence and the
+     inline SVG icon above is used instead — the single-file version still works. -->
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --red:#c0272d; --red-dk:#96181f;
+  --bg:#f2f3f5; --card:#fff; --ink:#16181d; --mute:#5c6370; --line:#dcdfe4;
+  --tms:#1257a8; --tms-bg:#e8f1fc;
+  --ibis:#1d7a44; --ibis-bg:#e6f5ec;
+  --warn:#8a5a00; --warn-bg:#fdf3dd;
+  --shadow:0 1px 3px rgba(0,0,0,.10),0 6px 18px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --bg:#101216; --card:#191c22; --ink:#eceef2; --mute:#98a0ad; --line:#2c313a;
+    --tms:#6faaf0; --tms-bg:#152436;
+    --ibis:#66d295; --ibis-bg:#12271b;
+    --warn:#e8bf6a; --warn-bg:#2b2312;
+    --shadow:0 1px 3px rgba(0,0,0,.5);
+  }
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font:17px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:var(--bg); color:var(--ink);
+  padding-bottom:env(safe-area-inset-bottom);
+}
+.wrap{max-width:640px;margin:0 auto;padding:0 14px 60px}
+
+/* ---------- header ---------- */
+header{
+  background:var(--red); color:#fff; padding:calc(12px + env(safe-area-inset-top)) 14px 12px;
+  display:flex; align-items:center; justify-content:center; gap:11px;
+  position:sticky; top:0; z-index:20; box-shadow:0 2px 10px rgba(0,0,0,.2);
+}
+header svg{width:34px;height:34px;flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+header .t{font-size:21px;font-weight:800;letter-spacing:.3px;line-height:1}
+
+/* ---------- pickers ---------- */
+.pick{
+  display:flex; flex-direction:column; gap:10px;
+  background:var(--card); border-radius:14px; padding:14px;
+  margin-top:14px; box-shadow:var(--shadow);
+}
+.pbtn{
+  display:flex; align-items:center; gap:12px; width:100%;
+  min-height:60px; padding:10px 14px; text-align:left;
+  background:var(--bg); border:2px solid var(--line); border-radius:11px;
+  color:var(--ink); font:inherit; cursor:pointer;
+}
+.pbtn:active{border-color:var(--red)}
+.pbtn .lab{font-size:11.5px;font-weight:800;letter-spacing:1.1px;color:var(--mute);width:46px;flex:none}
+.pbtn .val{flex:1;min-width:0}
+.pbtn .code{font-weight:800;font-size:19px;font-variant-numeric:tabular-nums}
+.pbtn .name{font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pbtn .empty{color:var(--mute);font-size:16.5px}
+.pbtn .chev{color:var(--mute);font-size:20px;flex:none}
+.rowtools{display:flex;gap:10px}
+.rowtools button{
+  flex:1;min-height:46px;border-radius:10px;border:2px solid var(--line);
+  background:var(--card);color:var(--ink);font:600 15px/1 inherit;cursor:pointer;
+}
+.rowtools button:active{background:var(--bg)}
+
+/* ---------- results ---------- */
+.sec{margin-top:20px}
+.sech{
+  font-size:12.5px;font-weight:800;letter-spacing:1.3px;color:var(--mute);
+  text-transform:uppercase;margin:0 0 9px 4px;
+}
+.card{background:var(--card);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;margin-bottom:13px}
+.svc{
+  padding:9px 15px;font-size:13px;font-weight:700;
+  background:var(--bg);border-bottom:1px solid var(--line);color:var(--mute);
+  display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;
+}
+.svc b{color:var(--ink)}
+
+.blk{padding:14px 15px;border-bottom:1px solid var(--line)}
+.blk:last-child{border-bottom:0}
+.blk.ibis{background:var(--ibis-bg)}
+.blk.tms{background:var(--tms-bg)}
+.tag{
+  display:inline-block;font-size:11px;font-weight:800;letter-spacing:1.1px;
+  padding:3px 8px;border-radius:5px;color:#fff;margin-bottom:8px;
+}
+.tag.i{background:var(--ibis)} .tag.t{background:var(--tms)}
+
+.big{font-size:44px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.big.i{color:var(--ibis)} .big.t{color:var(--tms)}
+.lc{display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap}
+.lc .u{font-size:11.5px;font-weight:800;letter-spacing:1.1px;color:var(--mute);display:block;margin-bottom:3px}
+.od{font-size:15.5px;font-weight:600;margin-top:9px}
+.od .arw{color:var(--mute);margin:0 5px}
+.sub{font-size:13.5px;color:var(--mute);margin-top:5px}
+.pill{
+  display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:20px;
+  background:var(--card);border:1px solid var(--line);color:var(--mute);margin:5px 5px 0 0;
+}
+.pill.hi{background:var(--ibis);border-color:var(--ibis);color:#fff;letter-spacing:.6px}
+
+.note{
+  display:flex;gap:9px;background:var(--warn-bg);color:var(--warn);
+  padding:11px 13px;border-radius:9px;font-size:14px;margin-top:11px;line-height:1.45;
+}
+.note b{color:inherit}
+.note .ic{flex:none;font-weight:800}
+
+/* chain */
+.step{display:flex;gap:12px;padding:11px 0;border-top:1px dashed var(--line)}
+.step:first-of-type{border-top:0}
+.step .n{
+  flex:none;width:27px;height:27px;border-radius:50%;background:var(--tms);color:#fff;
+  font:800 14px/27px inherit;text-align:center;
+}
+.step .b{flex:1;min-width:0}
+.step .hd{font-weight:700;font-size:15px}
+.opt{font-size:15px;margin-top:5px;font-variant-numeric:tabular-nums}
+.opt .k{font-weight:800;color:var(--tms)}
+.chg{font-size:13.5px;color:var(--warn);font-weight:700;margin-top:7px}
+
+.empty-state{
+  background:var(--card);border-radius:14px;padding:34px 20px;text-align:center;
+  color:var(--mute);box-shadow:var(--shadow);
+}
+.empty-state svg{width:56px;height:56px;opacity:.35;margin-bottom:10px}
+
+/* ---------- picker overlay ---------- */
+.ov{position:fixed;inset:0;background:var(--bg);z-index:60;display:none;flex-direction:column}
+.ov.on{display:flex}
+.ovh{background:var(--red);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;display:flex;gap:10px;align-items:center}
+.ovh button{background:rgba(255,255,255,.18);border:0;color:#fff;font:700 15px/1 inherit;padding:11px 15px;border-radius:9px;cursor:pointer}
+.ovh .ttl{font-weight:800;font-size:17px}
+.ovs{padding:11px 12px;background:var(--card);border-bottom:1px solid var(--line)}
+.ovs input{
+  width:100%;min-height:50px;padding:0 14px;font:17px/1 inherit;
+  border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);
+}
+.ovs input:focus{outline:0;border-color:var(--red)}
+.ovl{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.ovi{
+  display:flex;align-items:center;gap:13px;padding:14px 16px;
+  border-bottom:1px solid var(--line);cursor:pointer;background:var(--card);
+}
+.ovi:active{background:var(--bg)}
+.ovi .c{
+  font-weight:800;font-size:15px;width:54px;flex:none;color:var(--red);
+  font-variant-numeric:tabular-nums;
+}
+.ovi .n{flex:1;min-width:0;font-size:16px}
+.ovi .n small{display:block;color:var(--mute);font-size:12.5px}
+
+/* ---------- help ---------- */
+details.help{background:var(--card);border-radius:14px;box-shadow:var(--shadow);margin-top:20px;overflow:hidden}
+details.help summary{padding:15px;font-weight:700;cursor:pointer;font-size:16px;list-style:none;display:flex;justify-content:space-between}
+details.help summary::-webkit-details-marker{display:none}
+details.help .body{padding:0 15px 16px;font-size:14.5px;color:var(--mute);line-height:1.6}
+details.help h4{color:var(--ink);font-size:14px;margin:16px 0 6px;text-transform:uppercase;letter-spacing:.8px}
+details.help table{width:100%;border-collapse:collapse;font-size:14px}
+details.help td{padding:4px 0;vertical-align:top}
+details.help td:first-child{font-weight:800;color:var(--ink);width:74px;white-space:nowrap}
+footer{text-align:center;color:var(--mute);font-size:12.5px;margin-top:26px;line-height:1.7}
+</style>
+</head>
+<body>
+
+<header>
+  <svg viewBox="0 0 100 100" aria-hidden="true">
+    <rect x="18" y="18" width="64" height="64" rx="8" transform="rotate(45 50 50)"
+          fill="#fff" stroke="#c0272d" stroke-width="9"/>
+    <text x="50" y="72" font-family="Helvetica,Arial" font-size="62" font-weight="700"
+          fill="#c0272d" text-anchor="middle">5</text>
+  </svg>
+  <div class="t">Code Finder</div>
+</header>
+
+<div class="wrap">
+
+  <div class="pick">
+    <button class="pbtn" id="btnFrom" onclick="openPicker('from')">
+      <span class="lab">FROM</span>
+      <span class="val"><span class="empty">Tap to choose your location</span></span>
+      <span class="chev">›</span>
+    </button>
+    <button class="pbtn" id="btnTo" onclick="openPicker('to')">
+      <span class="lab">TO</span>
+      <span class="val"><span class="empty">Tap to choose destination</span></span>
+      <span class="chev">›</span>
+    </button>
+    <div class="rowtools">
+      <button onclick="swap()">⇅&nbsp; Swap</button>
+      <button onclick="clearAll()">Clear</button>
+    </div>
+  </div>
+
+  <div id="results"></div>
+
+  <details class="help">
+    <summary><span>Help &amp; abbreviations</span><span>▾</span></summary>
+    <div class="body">
+      <p><b>TMS code</b> (Line + Code) sets the physical route for the tram — this is
+         for you, the driver. <b>IBIS code</b> drives the destination display and the
+         automatic announcements — this is for passengers.</p>
+      <p>They often differ. A tram showing <i>Cornbrook</i> to passengers may be routed
+         beyond it, into the siding. FiveLink shows you both, side by side.</p>
+
+      <h4>Route / platform</h4>
+      <table id="sufTbl"></table>
+
+      <h4>City crossings</h4>
+      <p>The same pair of stations can be run either way when there is disruption,
+         and each way has its own IBIS code.</p>
+      <table>
+        <tr><td>1CC</td><td>via <b>Market St</b> — St Peter's Sq · Market St ·
+            Shudehill · VIC</td></tr>
+        <tr><td>2CC</td><td>via <b>Exchange Sq</b> — St Peter's Sq · Exchange Sq · VIC</td></tr>
+        <tr><td>1CC via<br>Piccadilly</td><td>the 1CC branch through Piccadilly Gardens
+            — the Ashton line, the Altrincham extension after 8pm on weekdays, and the
+            MediaCityUK&nbsp;–&nbsp;Etihad Campus service</td></tr>
+      </table>
+      <p>What matters when you pick a code is 1CC against 2CC, since that is what pairs
+         the IBIS code with the right TMS code. The same station pair can run either
+         way during disruption, each with its own code. 2CC has no branch.</p>
+      <p>An IBIS code and a TMS code only belong together if they are the same
+         crossing. FiveLink pairs them, and warns you when the table has no code for
+         your crossing on a particular leg.</p>
+
+      <h4>One journey, one IBIS code</h4>
+      <p>One IBIS code covers the whole journey from A to B — whatever it runs through
+         on the way, and whether or not it reverses. A line + route code is different:
+         it covers a <b>single direction with no turnback</b>, so a journey that
+         reverses needs <b>two sets</b> of line + route code, sometimes more.</p>
+      <p>MediaCityUK is the case you meet in service: every tram runs Harbour City to
+         MediaCityUK, changes ends, then goes on to Broadway, and the reverse. So
+         Ashton via MediaCityUK to Eccles is <i>one</i> IBIS code but <i>two</i> TMS
+         codes — Ashton to MediaCityUK, then MediaCityUK to Eccles. FiveLink splits
+         these automatically and will not offer you the direct code, which is a
+         different journey.</p>
+
+      <h4>Early Airport Services</h4>
+      <p>The Airport line runs only as far as Victoria. To carry on to Bury or Rochdale
+         passengers change trams there, so an Airport&nbsp;–&nbsp;Rochdale code is for
+         the special case rather than the timetable — it is here so you can find it and
+         set it straight away when you need it.</p>
+      <p>Where the same journey and crossing has two codes, the one marked
+         <b>DEFAULT</b> is the normal one and the <b>EAS</b> one is the Early Airport
+         Services alternative. Manchester Airport to Victoria on 1CC, for instance, is
+         <b>7011</b> by default and <b>7211</b> on EAS.</p>
+
+      <h4>Running to a depot</h4>
+      <p>A depot has no passenger destination of its own, so IBIS goes to the last stop
+         before the gate and everybody comes off there. Which stop that is depends on
+         the line you are coming off — FiveLink works it out from the other end of your
+         journey and says which line the rule belongs to.</p>
+      <p>Off the Rochdale line, Monsall is the last stop for anywhere between Victoria
+         and Rochdale. Off the Bury line the depot comes before the city, so Abraham
+         Moss is the last stop. Off every other line, Queens Road Depot is reached
+         through Victoria and that is where passengers come off. Queens Road itself is
+         for emergency or disruption only.</p>
+      <p>Because the run on to the depot still calls at Queens Road, that leg goes
+         <b>IBIS 2 — Not In Service</b>. Set it before you leave the detrain stop.</p>
+      <p>The same applies to a move within one station — Victoria centre platform into
+         Millgate siding, say. No passengers are carried, so it runs
+         <b>IBIS 2 — Not In Service</b>.</p>
+
+      <h4>Sidings and turnbacks</h4>
+      <p>Station lists hold stations, not sidings. Sidings appear only as TMS
+         endpoints, and FiveLink spells them out in full:</p>
+      <table>
+        <tr><td>IWM(TB)</td><td>siding after Imperial War Museum</td></tr>
+        <tr><td>VEL(TB)</td><td>siding between Etihad Campus and Velopark</td></tr>
+        <tr><td>CNK(SG)</td><td>Cornbrook siding</td></tr>
+        <tr><td>PIC(SS)</td><td>Sheffield Street siding</td></tr>
+        <tr><td>VIC(MG)</td><td>Millgate siding</td></tr>
+        <tr><td>CLA(TB)</td><td>Clayton Hall turnback</td></tr>
+      </table>
+      <p>Bury to Piccadilly is the pattern to watch: passengers are detrained at
+         Piccadilly, so IBIS reads PIC, but the line + route code takes the tram on
+         into Sheffield Street siding.</p>
+      <p>A turnback can also be made by routing onto the opposite direction — QNS(IB)
+         and QNS(OB) — and where a station has more than two platforms the centre one
+         may serve as a siding or a terminal, such as VIC(CT) and DCF(CT).</p>
+
+      <h4>Via markers</h4>
+      <table id="viaTbl"></table>
+
+      <h4>Other</h4>
+      <table>
+        <tr><td>Any line</td><td>TMS line shown as “~” — any line may be used</td></tr>
+        <tr><td>v MEC</td><td>Service runs via MediaCityUK</td></tr>
+        <tr><td>EAS</td><td>Early Airport Services</td></tr>
+        <tr><td>MDTB</td><td>Monsall Depot Exit turnback</td></tr>
+        <tr><td>QRD / TRD</td><td>Queens Road Depot / Trafford Depot</td></tr>
+      </table>
+
+      <h4>Special instructions</h4>
+      <p><b>VEL(TB):</b> use code “To VEL(TB)” to get to Velopark, then “From VEL(TB)”
+         to get into the siding. <b>Do not sync until Etihad Campus.</b></p>
+      <p><b>QRD → QNS:</b> use any line with Code 48 to get from QRD to QNS I/B, then
+         change to a valid inbound code.</p>
+      <p><b>VIC(CT) → VIC(MG):</b> route from Victoria centre platform to Millgate
+         siding via the stabling area. <b>VIC(CT/OB) → VIC(MG):</b> from centre or
+         outbound platform via the outbound line.</p>
+
+      <h4>Important</h4>
+      <p>FiveLink reads the published TMS and IBIS tables directly. Where no single
+         code covers your journey it suggests a code change, calculated from the same
+         tables. <b>Always confirm against current instructions and signalling.</b></p>
+    </div>
+  </details>
+
+  <footer>
+    Works offline · no internet needed<br>
+    Add to Home Screen for one-tap access
+  </footer>
+</div>
+
+<!-- station picker -->
+<div class="ov" id="ov">
+  <div class="ovh">
+    <button onclick="closePicker()">‹ Back</button>
+    <div class="ttl" id="ovTitle">Choose station</div>
+  </div>
+  <div class="ovs">
+    <input id="ovSearch" type="search" placeholder="Type a code or station name…"
+           autocomplete="off" autocorrect="off" spellcheck="false">
+  </div>
+  <div class="ovl" id="ovList"></div>
+</div>
+
+<script>
+const D = /*__DATA__*/null;
+
+/* ------------------------------------------------------------------ utils */
+const $  = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const nameOf = c => (D.stations[c] && D.stations[c].name) || c;
+const lineOf = l => (l === '~' ? 'Any' : l);
+
+/* Human label for an exact TMS token, e.g. CNK(SG) -> "CNK (Siding)" */
+function tok(t){
+  const m = t.match(/^([^(]+)(?:\(([^)]+)\))?$/);
+  if (!m) return t;
+  const b = m[1].trim(), s = m[2];
+  return s ? `${b} <small style="opacity:.75">(${esc(D.suffix[s] || s)})</small>` : b;
+}
+function viaText(marks){
+  return (marks || []).map(m => D.viaMarkers[m] || m).join(' · ');
+}
+
+/* Where passengers come off for a depot move. The stop depends on the line the tram
+   is coming off, so the other end of the journey selects the rule. If that end is on
+   no line we recognise, every option is offered rather than a guess. */
+function detrainFor(depot, other){
+  const rules = D.depotRules[depot];
+  if (!rules) return null;
+  const lines = D.stationLines[other] || [];
+  const hit = rules.filter(r => !r.lines.length || r.lines.some(l => lines.includes(l)));
+  const use = hit.length ? hit : rules;
+  const stops = [], emerg = [], notes = {}, via = {}, nis = {};
+  use.forEach(r => r.stops.forEach(s => {
+    const bucket = r.emergency ? emerg : stops;
+    if (!bucket.includes(s)) bucket.push(s);
+    if (r.note && !(s in notes)) notes[s] = r.note;
+    if (r.lines.length && !(s in via)) via[s] = r.lines;
+    if (r.notInService) nis[s] = true;
+  }));
+  /* if only emergency rules matched, they are all there is */
+  return { stops: stops.length ? stops : emerg,
+           emerg: stops.length ? emerg : [],
+           notes, via, nis, unsure: !hit.length };
+}
+
+/* Any qualification attached to a detrain stop — the line it applies to, and
+   whether it is only available on the last trip. */
+function depotQual(d, stop){
+  const bits = [];
+  if (d.via && d.via[stop])
+    bits.push('Applies to the ' + d.via[stop].map(l => D.lineNames[l]).join(' / ') + '.');
+  if (d.notes && d.notes[stop])
+    bits.push('<b>' + esc(d.notes[stop]) + '.</b>');
+  if (d.emerg && d.emerg.length)
+    bits.push('In an emergency or during disruption you may detrain at '
+      + d.emerg.map(s => `<b>${esc(s)}</b> (${esc(nameOf(s))})`).join(' or ') + ' instead.');
+  if (d.unsure)
+    bits.push('Line not recognised from the other end of this journey — all options shown.');
+  return bits.length ? `<div style="margin-top:6px">${bits.join(' ')}</div>` : '';
+}
+
+/* The depot run itself, once everybody is off. Where it still calls at a passenger
+   stop the display has to read Not In Service. */
+function nisBlock(d, stop, depot){
+  if (!d.nis || !d.nis[stop]) return '';
+  return `<div class="blk ibis" style="padding-top:12px">
+    <span class="tag i" style="background:var(--mute)">IBIS — DEPOT RUN</span>
+    <div class="big i" style="color:var(--mute)">${esc(D.notInService)}</div>
+    <div class="od">${esc(stop)} <span class="arw">→</span> ${esc(depot)}</div>
+    <div class="sub"><b>NOT IN SERVICE</b> — this leg still calls at a passenger stop,
+      so set it before leaving ${esc(nameOf(stop))}.</div></div>`;
+}
+
+/* Which way this service crosses the city centre. The branch splits again at
+   Piccadilly Gardens, but which way is routing detail a driver doesn't act on — both
+   forms show simply "via Piccadilly". What matters is 1CC vs 2CC, since that is what
+   pairs the IBIS code with the right TMS code. */
+function ccLabel(cc, path){
+  return cc + ({
+    market:   ' · via Market St',
+    branch:   ' · via Piccadilly',
+    both:     ' · via Piccadilly',
+    exchange: ' · via Exchange Sq',
+  }[path] || '');
+}
+
+const baseOf = t => t.split('(')[0];
+const sufOf  = t => { const m = t.match(/\(([^)]+)\)/); return m ? m[1] : ''; };
+
+/* Does a table row's endpoint answer to the point the driver picked? A bare station
+   code means any platform; a specific one must agree. VIC(CT/OB) satisfies a pick of
+   either VIC(CT) or VIC(OB). Where the row itself is unqualified it is still shown —
+   the exact token is always printed, so nothing is passed off as more precise than
+   the table actually is. */
+function tokMatch(rowTok, sel){
+  if (baseOf(rowTok) !== baseOf(sel)) return false;
+  const ss = sufOf(sel), rs = sufOf(rowTok);
+  if (!ss || !rs) return true;
+  return rs === ss || rs.split('/').includes(ss) || ss.split('/').includes(rs);
+}
+
+/* Every selectable point, station by station, variants under their station. */
+const POINTS = (() => {
+  const out = [];
+  Object.keys(D.points).sort().forEach(b => D.points[b].forEach(t => out.push(t)));
+  return out;
+})();
+const USED = POINTS;
+
+/* "Queens Road · Outbound platform" */
+function pointLabel(t){
+  const s = sufOf(t);
+  return nameOf(baseOf(t)) + (s ? ' · ' + (D.suffix[s] || s) : '');
+}
+
+let sel = { from: null, to: null };
+
+/* --------------------------------------------------------------- routing */
+/* Stations each service actually serves, taken from its own IBIS block.
+   A code change can only happen somewhere the tram genuinely calls. */
+const SVC_STOPS = (() => {
+  const m = {};
+  D.ibis.forEach(e => { (m[e.grp] = m[e.grp] || new Set()).add(e.f); m[e.grp].add(e.t); });
+  return m;
+})();
+
+/* Shortest chain of TMS route-setting points.
+   Never routed through a depot, and — when the service is known — never through
+   a station that service does not call at. Without that second guard the search
+   happily returns geographically impossible paths. */
+function findChain(start, goal, allow){
+  if (start === goal) return null;
+  const q = [[start, [start]]], seen = new Set([start]);
+  while (q.length){
+    const [n, path] = q.shift();
+    if (path.length > 4) continue;
+    for (const m of (D.graph[n] || [])){
+      if (m === goal) return path.concat(m);
+      if (seen.has(m)) continue;
+      if (D.noThrough.includes(m)) continue;   // depot: not a change point
+      if (allow && !allow.has(m)) continue;    // not on this service
+      seen.add(m);
+      q.push([m, path.concat(m)]);
+    }
+  }
+  return null;
+}
+
+/* All TMS rows for one leg, filtered to the service's city crossing where possible.
+   If the table has rows but none for that crossing, they are still returned — with
+   .mismatch set, so the driver is told rather than shown the wrong variant silently. */
+function legRows(a, b, cc){
+  let r = D.tms.filter(e => tokMatch(e.f, a) && tokMatch(e.t, b));
+  let mismatch = false;
+  if (cc && r.length){
+    const m = r.filter(e => e.cc === cc || e.cc === '');
+    if (m.length) r = m; else mismatch = true;
+  }
+  r.mismatch = mismatch;
+  return r;
+}
+
+function ccWarn(rows, cc){
+  return rows.mismatch
+    ? `<div class="chg">⚠ No ${esc(cc)} code published for this leg — the code shown
+       is the only one in the table.</div>`
+    : '';
+}
+
+/* ---------------------------------------------------------------- render */
+function render(){
+  const box = $('results');
+  const { from, to } = sel;
+
+  if (!from || !to){
+    box.innerHTML = `<div class="empty-state">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+        <circle cx="11" cy="11" r="7"/><path d="M20 20l-4.5-4.5"/></svg>
+      <div>Choose <b>From</b> and <b>To</b> to see the codes.</div></div>`;
+    return;
+  }
+  if (from === to){
+    box.innerHTML = `<div class="empty-state">Origin and destination are the same.</div>`;
+    return;
+  }
+
+  /* IBIS names stations, never platforms, so it is always looked up on the bare
+     station code even when the driver has picked a specific platform or siding. */
+  const fB = baseOf(from), tB = baseOf(to);
+
+  /* A depot has no IBIS destination of its own — passengers are detrained at the
+     stop before the gate — so IBIS is looked up against that stop instead. Which
+     stop it is depends on the line the tram is coming off. */
+  const fD = detrainFor(fB, tB), tD = detrainFor(tB, fB);
+  const fEnds = fD ? fD.stops : [fB];
+  const tEnds = tD ? tD.stops : [tB];
+
+  const ibisRows = D.ibis
+    .filter(e => fEnds.includes(e.f) && tEnds.includes(e.t))
+    .sort((a, b) => (fEnds.indexOf(a.f) - fEnds.indexOf(b.f))
+                 || (tEnds.indexOf(a.t) - tEnds.indexOf(b.t))
+                 || (+a.code - +b.code));
+
+  /* Where the same journey and crossing has both a normal and an Early Airport
+     Services code, the normal one is the default and the EAS one the alternative. */
+  const defaults = new Set();
+  const byCc = {};
+  ibisRows.forEach(e => (byCc[e.cc] = byCc[e.cc] || []).push(e));
+  Object.values(byCc).forEach(g => {
+    if (g.some(e => e.note === 'EAS') && g.some(e => e.note !== 'EAS'))
+      g.forEach(e => { if (e.note !== 'EAS') defaults.add(e.code); });
+  });
+
+  let html = '';
+
+  if (ibisRows.length){
+    /* group by service, so each IBIS code sits next to the TMS route that runs it */
+    const byGrp = {};
+    ibisRows.forEach(e => (byGrp[e.grp] = byGrp[e.grp] || []).push(e));
+
+    Object.keys(byGrp)
+      .sort((a, b) => ibisRows.indexOf(byGrp[a][0]) - ibisRows.indexOf(byGrp[b][0]))
+      .forEach(g => { html += renderService(byGrp[g], D.services[g], from, to, fD, tD, defaults); });
+
+    /* If this journey crosses the city but only one way is published, say the other is
+       not there — so during disruption the driver knows the alternative isn't an option
+       rather than hunting for a code that doesn't exist. */
+    const cx = new Set(ibisRows.map(e => e.cc).filter(Boolean));
+    let onlyNote = '';
+    if (cx.size === 1){
+      const only = [...cx][0];
+      /* A 1CC service that runs via the Piccadilly branch has no 2CC counterpart at
+         all — 2CC never serves Piccadilly — so its absence is structural, not a gap
+         worth flagging. Only note a missing crossing where one could genuinely exist. */
+      const viaPicc = only === '1CC' && ibisRows
+        .filter(e => e.cc === '1CC')
+        .every(e => D.ccPath[e.grp] === 'branch' || D.ccPath[e.grp] === 'both');
+      if (!viaPicc){
+        const missing = only === '1CC' ? '2CC' : '1CC';
+        onlyNote = `<div class="card"><div class="blk"><div class="note">
+          <span class="ic">!</span><div>No <b>${missing}</b> code published for this
+          journey — the crossing shown is the only one in the table.</div></div></div></div>`;
+      }
+    }
+
+    html = `<div class="sec"><div class="sech">Results — ${esc(from)} to ${esc(to)}</div>${html}${onlyNote}</div>`;
+  } else {
+    /* no IBIS record. A move within one station carries no passengers, so it runs
+       Not In Service rather than having no code at all. */
+    const head = fB === tB
+      ? `<div class="blk ibis">
+          <span class="tag i" style="background:var(--mute)">IBIS — NOT IN SERVICE</span>
+          <div class="big i" style="color:var(--mute)">${esc(D.notInService)}</div>
+          <div class="od">${tok(from)} <span class="arw">→</span> ${tok(to)}</div>
+          <div class="sub">A move within ${esc(nameOf(fB))}. No passengers are carried,
+            so the display reads <b>Not In Service</b>.</div></div>`
+      : `<div class="blk">
+          <div class="note"><span class="ic">!</span><div>
+            <b>No IBIS code published</b> for ${esc(fB)} → ${esc(tB)}.
+            There may be no through service between these two points.
+          </div></div></div>`;
+    html = `<div class="sec"><div class="sech">Results — ${esc(from)} to ${esc(to)}</div>
+      <div class="card">${head}${renderTmsFor(from, to, '', null, null)}</div></div>`;
+  }
+
+  box.innerHTML = html;
+}
+
+function renderService(rows, svc, from, to, fD, tD, defaults){
+  const cc = rows[0].cc;
+  const fB = baseOf(from), tB = baseOf(to);
+
+  /* IBIS block — one or more codes for this service */
+  let ib = '';
+  rows.forEach(e => {
+    const pills = [];
+    if (defaults && defaults.has(e.code)) pills.push('DEFAULT');
+    if (e.cc)   pills.push(ccLabel(e.cc, D.ccPath[e.grp]));
+    if (e.vmec) pills.push('via MediaCityUK');
+    if (e.note) pills.push(e.note);
+
+    /* selected endpoint is a depot → this code names the detrain stop instead */
+    let dn = '';
+    if (e.t !== tB && tD){
+      dn = `<div class="note"><span class="ic">!</span><div>
+        <b>${esc(tB)}</b> — ${esc(nameOf(tB))} — is a depot and has no passenger
+        destination. Set IBIS to <b>${esc(e.t)}</b> (${esc(nameOf(e.t))}), the last
+        stop before the gate. <b>Detrain all passengers there.</b>
+        ${depotQual(tD, e.t)}</div></div>`;
+    } else if (e.f !== fB && fD){
+      dn = `<div class="note"><span class="ic">!</span><div>
+        <b>${esc(fB)}</b> — ${esc(nameOf(fB))} — is a depot. This code runs from
+        <b>${esc(e.f)}</b> (${esc(nameOf(e.f))}), the first stop after the gate.
+        ${depotQual(fD, e.f)}</div></div>`;
+    }
+
+    ib += `<div class="blk ibis">
+      <span class="tag i">IBIS — PASSENGER DISPLAY</span>
+      <div class="big i">${esc(e.code)}</div>
+      <div class="od">${esc(e.f)} <span class="arw">→</span> ${esc(e.t)}</div>
+      <div class="sub">${esc(nameOf(e.f))} to ${esc(nameOf(e.t))}</div>
+      <div>${pills.map(p => `<span class="pill${p === 'DEFAULT' ? ' hi' : ''}">${esc(p)}</span>`).join('')}</div>
+      ${dn}
+    </div>` + (e.t !== tB && tD ? nisBlock(tD, e.t, tB) : '');
+  });
+
+  /* Which point must TMS actually be routed to? */
+  const destIsTmsPoint = D.tmsDest.includes(tB);
+  const anchor  = svc ? svc.to : null;
+  const target  = destIsTmsPoint ? to : (anchor || to);
+  const beyond  = baseOf(target) !== tB;
+
+  /* a "v MEC" service changes ends at MediaCityUK — force the split there */
+  const via = rows[0].vmec ? 'MEC' : null;
+  let tms = renderTmsFor(from, target, cc, beyond ? tB : null, rows[0].grp, via);
+
+  /* If the destination *is* a TMS point but the service runs further, offer that too.
+     Not for a depot move — there the driver is coming off service, not continuing. */
+  if (destIsTmsPoint && !via && !D.depotRules[tB] && anchor && anchor !== tB
+      && legRows(from, anchor, cc).length){
+    tms += `<div class="blk tms" style="padding-top:0">
+      <div class="sub" style="margin-bottom:8px">
+        If you are running the full service to <b>${esc(anchor)}</b>:</div>
+      ${tmsOptions(legRows(from, anchor, cc))}</div>`;
+  }
+
+  const hdr = svc
+    ? `<div class="svc"><span>Service <b>${svc.grp}xx</b> · ${esc(svc.from)} → ${esc(svc.to)}</span>
+       ${cc ? `<span>${esc(ccLabel(cc, D.ccPath[rows[0].grp]))}</span>` : ''}</div>`
+    : `<div class="svc"><span>Service <b>${rows[0].grp}xx</b></span>${cc ? `<span>${esc(ccLabel(cc, D.ccPath[rows[0].grp]))}</span>` : ''}</div>`;
+
+  return `<div class="card">${hdr}${ib}${tms}</div>`;
+}
+
+/* One line + route code covers one direction with no turnback. Where the journey
+   reverses — MediaCityUK, where every tram changes ends — it has to be routed in two,
+   even if the table happens to hold a direct code for the pair (that code is a
+   different, non-reversing journey). `via` forces the split. */
+function routePath(from, target, grp, via){
+  const hop = (a, b) => {
+    if (a === b) return [a];
+    if (legRows(a, b, '').length) return [a, b];
+    /* within one station and no row for it — there is no such move */
+    if (baseOf(a) === baseOf(b)) return null;
+    const c = findChain(baseOf(a), baseOf(b), grp != null ? SVC_STOPS[grp] : null);
+    if (!c) return null;
+    c[0] = a; c[c.length - 1] = b;          // keep the specific ends the driver picked
+    return c;
+  };
+  if (via && via !== from && via !== target){
+    const a = hop(from, via), b = hop(via, target);
+    return (a && b) ? a.concat(b.slice(1)) : null;
+  }
+  return hop(from, target);
+}
+
+/* TMS block: direct code, or a sequence of codes, plus the explanations */
+function renderTmsFor(from, target, cc, displayDest, grp, via){
+  const path = routePath(from, target, grp, via);
+
+  const beyond = displayDest
+    ? `<div class="note"><span class="ic">!</span><div>
+        Route is set to <b>${esc(target)}</b> — ${esc(nameOf(target))} — because
+        <b>${esc(displayDest)}</b> is not a TMS route-setting point. The tram is
+        routed beyond your passenger destination.</div></div>`
+    : '';
+
+  if (!path){
+    return `<div class="blk tms">
+      <span class="tag t">TMS — DRIVING ROUTE</span>
+      <div class="note"><span class="ic">!</span><div>
+        <b>The table has no route</b> from ${esc(from)} to ${esc(target)}${
+          via ? ` via ${esc(via)}` : ''}, and no combination of codes along this
+        service reaches it either. Set the route as far as you can and re-check on
+        arrival.</div></div>
+      ${browseFrom(from, cc)}</div>`;
+  }
+
+  if (path.length === 2){
+    const direct = legRows(from, target, cc);
+    return `<div class="blk tms">
+      <span class="tag t">TMS — DRIVING ROUTE</span>
+      ${tmsOptions(direct)}${ccWarn(direct, cc)}${rowNotes(direct)}${beyond}</div>`;
+  }
+
+  let steps = '';
+  for (let i = 0; i < path.length - 1; i++){
+    const a = path[i], b = path[i + 1];
+    const rows = legRows(a, b, cc);
+    const last = i === path.length - 2;
+    steps += `<div class="step">
+      <div class="n">${i + 1}</div>
+      <div class="b">
+        <div class="hd">${esc(a)} <span style="color:var(--mute)">→</span> ${esc(b)}
+          <span style="font-weight:400;color:var(--mute);font-size:13.5px">
+            — ${esc(nameOf(b))}</span></div>
+        ${tmsOptions(rows, true)}
+        ${ccWarn(rows, cc)}
+        ${rowNotes(rows)}
+        ${last ? '' : `<div class="chg">${b === via
+          ? `↻ Change ends at ${esc(b)}, then set the next line &amp; route code`
+          : `↻ Change line &amp; route code at ${esc(b)}`}</div>`}
+      </div></div>`;
+  }
+
+  const legs = path.length - 1;
+  const head = via
+    ? `<div class="note"><span class="ic">!</span><div>
+        <b>This service reverses at ${esc(via)}</b> — ${esc(nameOf(via))} — so it
+        needs <b>${legs} sets of line and route code</b>. The single IBIS code above
+        covers the whole journey.</div></div>`
+    : `<div class="note"><span class="ic">!</span><div>
+        <b>No single code covers this journey.</b>
+        This is a <b>suggested</b> combination worked out from the table — you change
+        the line and route code ${legs - 1 > 1 ? `${legs - 1} times` : 'once'} on the
+        way. Check it against current instructions before use.</div></div>`;
+
+  return `<div class="blk tms">
+    <span class="tag t">TMS — DRIVING ROUTE</span>
+    ${head}<div style="margin-top:11px">${steps}</div>${beyond}</div>`;
+}
+
+/* Last resort: every TMS route that can be set from where the driver is standing. */
+function browseFrom(from, cc){
+  let rows = D.tms.filter(e => tokMatch(e.f, from));
+  if (cc){
+    const m = rows.filter(e => e.cc === cc || e.cc === '');
+    if (m.length) rows = m;
+  }
+  if (!rows.length) return '';
+  const byDest = {};
+  rows.forEach(e => (byDest[e.t] = byDest[e.t] || []).push(e));
+  const list = Object.keys(byDest).sort().map(t => {
+    const codes = byDest[t]
+      .map(e => `Line ${esc(lineOf(e.line))} / Code ${esc(e.code)}`
+                + (e.marks.length ? ` <span style="opacity:.7">(${esc(viaText(e.marks))})</span>` : ''))
+      .join(' &nbsp;·&nbsp; ');
+    return `<div style="padding:8px 0;border-top:1px dashed var(--line)">
+      <div style="font-weight:700">${tok(t)}
+        <span style="font-weight:400;color:var(--mute);font-size:13.5px">
+          — ${esc(nameOf(t.split('(')[0]))}</span></div>
+      <div class="opt" style="margin-top:2px"><span class="k">${codes}</span></div>
+    </div>`;
+  }).join('');
+  return `<div style="margin-top:14px">
+    <div class="sub" style="font-weight:700;color:var(--ink);margin-bottom:4px">
+      Every route you can set from ${esc(from)}:</div>${list}</div>`;
+}
+
+/* The published instructions that apply to these rows, shown once each. */
+function rowNotes(rows){
+  const seen = new Set(), out = [];
+  rows.forEach(e => {
+    const n = D.rowNotes[e.f + '>' + e.t];
+    if (n && !seen.has(n)){ seen.add(n); out.push(n); }
+    [e.f, e.t].forEach(t => {
+      const p = D.pointNotes[t];
+      if (p && !seen.has(p)){ seen.add(p); out.push(p); }
+    });
+  });
+  return out.map(n => `<div class="note"><span class="ic">!</span><div>${n}</div></div>`).join('');
+}
+
+/* Render the individual Line/Code options for one leg */
+function tmsOptions(rows, compact){
+  if (!rows.length) return `<div class="sub">No code published for this leg.</div>`;
+  if (compact){
+    return rows.map(e => {
+      const v = viaText(e.marks);
+      return `<div class="opt">
+        <span class="k">Line ${esc(lineOf(e.line))} &nbsp;·&nbsp; Code ${esc(e.code)}</span>
+        &nbsp;<span style="color:var(--mute);font-size:13.5px">→ ${tok(e.t)}${v ? ' · ' + esc(v) : ''}</span>
+      </div>`;
+    }).join('');
+  }
+  return rows.map(e => {
+    const v = viaText(e.marks);
+    return `<div style="margin-bottom:14px">
+      <div class="lc">
+        <div><span class="u">LINE</span><span class="big t">${esc(lineOf(e.line))}</span></div>
+        <div><span class="u">CODE</span><span class="big t">${esc(e.code)}</span></div>
+      </div>
+      <div class="od">${tok(e.f)} <span class="arw">→</span> ${tok(e.t)}</div>
+      ${v ? `<div><span class="pill">${esc(v)}</span></div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+/* ---------------------------------------------------------------- picker */
+let pickMode = null;
+
+function openPicker(mode){
+  pickMode = mode;
+  $('ovTitle').textContent = mode === 'from' ? 'Where are you now?' : 'Where are you going?';
+  $('ovSearch').value = '';
+  buildList('');
+  $('ov').classList.add('on');
+  setTimeout(() => $('ovSearch').focus(), 60);
+}
+function closePicker(){ $('ov').classList.remove('on'); }
+
+function buildList(q){
+  q = q.trim().toLowerCase();
+  const items = POINTS.filter(c =>
+    !q || c.toLowerCase().includes(q) || pointLabel(c).toLowerCase().includes(q));
+  $('ovList').innerHTML = items.length
+    ? items.map(c => {
+        const st = D.stations[baseOf(c)], s = sufOf(c);
+        return `<div class="ovi" onclick="choose('${c}')">
+          <div class="c">${esc(baseOf(c))}</div>
+          <div class="n">${esc(nameOf(baseOf(c)))}
+            ${s ? `<small style="color:var(--tms);font-weight:700">${esc(D.suffix[s] || s)}</small>`
+                : (st && st.post ? `<small>${esc(st.post)}</small>` : '')}
+          </div></div>`;
+      }).join('')
+    : `<div style="padding:34px;text-align:center;color:var(--mute)">No station matches “${esc(q)}”.</div>`;
+}
+$('ovSearch').addEventListener('input', e => buildList(e.target.value));
+
+function choose(code){
+  sel[pickMode] = code;
+  closePicker();
+  paintButtons();
+  render();
+  save();
+}
+function paintButtons(){
+  [['from','btnFrom','Tap to choose your location'],
+   ['to','btnTo','Tap to choose destination']].forEach(([k, id, ph]) => {
+    const v = sel[k];
+    $(id).querySelector('.val').innerHTML = v
+      ? `<span class="code">${esc(baseOf(v))}</span> <span class="name">${esc(pointLabel(v))}</span>`
+      : `<span class="empty">${ph}</span>`;
+  });
+}
+function swap(){ [sel.from, sel.to] = [sel.to, sel.from]; paintButtons(); render(); save(); }
+function clearAll(){ sel = { from:null, to:null }; paintButtons(); render(); save(); }
+
+function save(){ try{ localStorage.setItem('fivelink', JSON.stringify(sel)); }catch(e){} }
+function load(){
+  try{
+    const s = JSON.parse(localStorage.getItem('fivelink') || '{}');
+    const ok = v => (v && POINTS.includes(v)) ? v : null;   // list may have changed
+    if (s) sel = { from: ok(s.from), to: ok(s.to) };
+  }catch(e){}
+}
+
+/* help tables */
+$('sufTbl').innerHTML = Object.entries(D.suffix)
+  .map(([k, v]) => `<tr><td>(${esc(k)})</td><td>${esc(v)}</td></tr>`).join('');
+$('viaTbl').innerHTML = Object.entries(D.viaMarkers)
+  .map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
+
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); });
+
+load(); paintButtons(); render();
+
+/* Register the service worker when served over http(s) — this is what caches the
+   whole app on the phone so it opens with no signal. Harmless (and skipped) on file://. */
+if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0){
+  navigator.serviceWorker.register('sw.js').catch(function(){});
+}
+</script>
+</body>
+</html>

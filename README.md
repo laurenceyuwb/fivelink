@@ -1,0 +1,158 @@
+# FiveLink
+
+A single-file offline lookup tool for Metrolink drivers. Pick **From** and **To**;
+it returns the **TMS** line + route code (driving) and the **IBIS** code (passenger
+display and auto-PA), and explains when the two do not point at the same place.
+
+## Using it
+
+`fivelink.html` is the whole app — HTML, CSS, JavaScript and all three tables in
+one file. No web server, no install, no internet.
+
+To share it: email or WhatsApp `fivelink.html`. The recipient opens it and it works.
+On a phone, open it once in the browser and use **Share → Add to Home Screen**; it
+then behaves like an app, with the red diamond as its icon, and still works with no
+signal — useful in tunnels and at Queens Road.
+
+## What it does
+
+**Direct code.** Where the table has a single line + route code for the journey, it
+shows it, with the exact endpoint spelled out — `CNK (Siding)` is not the same as
+`CNK (Inbound platform)`.
+
+**Routed beyond your destination.** Many IBIS destinations are not TMS route-setting
+points. IBIS codes are grouped in blocks of 100, one block per service, and the code
+ending in `00` is that service's full run — so `1011` (ALT → St Peters Square) sits in
+the `10xx` block whose full run is ALT → BRY. The app sets TMS towards BRY and says so.
+
+**City crossing.** `*1` and `*2` mean 1CC and 2CC, and an IBIS code only belongs with
+a TMS code on the same crossing, so the two are paired on it. The same station pair
+can be run either way during disruption, each with its own IBIS code.
+
+| | |
+|---|---|
+| 1CC | DCF · St Peter's Sq · **Market St** · Shudehill · VIC |
+| 2CC | DCF · St Peter's Sq · **Exchange Sq** · VIC |
+| 1CC branch, east ↔ north | PIC · Piccadilly Gdns · **Market St** · Shudehill · VIC — no call at St Peter's Square |
+| 1CC branch, east ↔ south/west | PIC · Piccadilly Gdns · **St Peter's Sq** · DCF and onward |
+
+The branch carries the Ashton line, the after-8pm Altrincham extension and the
+MediaCityUK – Etihad service; 2CC has no branch. The branch splits again at Piccadilly
+Gardens, but that is routing detail a driver does not act on, so both forms display as
+`via Piccadilly` — what matters when picking a code is 1CC against 2CC, since that is
+what pairs the IBIS code with the right TMS code. The classification is still derived
+per service from the stops in its own IBIS block; the sub-branch is kept internal.
+Where a leg has no code for your crossing, the app shows what there is and says so
+rather than passing off the other variant.
+
+**One journey, one IBIS code.** One IBIS code covers the whole journey from A to B —
+whatever it runs through on the way, and whether or not it reverses. A line + route
+code is different: it covers a single direction with no turnback, so a journey that
+reverses needs two sets, sometimes more. MediaCityUK is the case met in service —
+every tram changes ends there — so `v MEC` services are always split at MEC, and the
+direct code for the same pair is deliberately *not* offered, because it is a different
+journey. Ashton via MediaCityUK to Eccles is IBIS `5505`, TMS `Line 4 / Code 15` then
+`Line 4 / Code 4`. Bury via MediaCityUK to Eccles takes three: `5600`, then
+`Line 1 / Code 38`, `Line 4 / Code 11`, `Line 4 / Code 4`.
+
+**Platforms and sidings are separate places.** Where the table names one explicitly it
+gets its own entry in the From/To lists — Queens Road inbound and Queens Road outbound
+are two choices, not one, and so are the five Victoria points. A station that names any
+variant offers only its variants: there is no bare "Cornbrook", just inbound, outbound
+and siding. Rows the table leaves unqualified still surface under any variant of their
+station, so dropping the bare code hides nothing. IBIS is always looked up on the bare
+code, since it names stations and never platforms.
+
+This is what makes a move within one station reachable at all: `VIC(CT) → VIC(MG)`
+returns its ten codes and the stabling-area instruction, where before it was rejected
+as "origin and destination are the same".
+
+Sidings are always spelled out — `PIC (Sheffield Street siding)`, `CNK (Siding)`,
+`VEL (Turnback)`. Bury to Piccadilly is the pattern: IBIS reads PIC because passengers
+detrain there, while the line + route code takes the tram on into Sheffield Street.
+The instructions printed beside the table — Millgate via the stabling area, the
+VEL(TB) sync warning, QRD to QNS on Code 48 — are attached to the rows they govern in
+`ROW_NOTES` and `POINT_NOTES`, so they appear with the code rather than in a footnote.
+
+**Early Airport Services.** `EAS` in the IBIS note column means Early Airport
+Services. It sits on 63 rows, all of them in the four Airport ↔ Rochdale service
+blocks (`72xx`, `73xx`, `77xx`, `78xx`) — the Airport line normally runs only as far
+as Victoria, so those codes are for the special case rather than the timetable.
+
+Nineteen journeys have both a normal and an EAS code on the same crossing. The app
+badges the normal one **DEFAULT** and leaves `EAS` on the other, so Manchester Airport
+to Victoria on 1CC reads `7011` DEFAULT and `7211` EAS.
+
+**Depot moves.** A depot has no passenger destination, so IBIS is looked up against
+the stop before the gate — and which stop that is depends on the line the tram is
+coming off, so `DEPOT_RULES` holds one rule per line. EDD → TRD returns TMS
+`Line 5 / Code 80` and IBIS `6102` (EDD → Firswood), with a reminder to detrain there.
+Where a rule only applies to the last trip, the app says so.
+
+Trafford Depot (via Old Trafford, Firswood or Trafford Bar) and the Monsall turnback
+run straight in — no passenger stop between the detrain point and the gate, so no
+Not In Service leg. Queens Road Depot is the one exception: off the Rochdale line
+Monsall is the last stop, off the Bury line Abraham Moss is, and off every other line
+passengers come off at Victoria — but the run on to the depot still calls at Queens
+Road, so that leg goes **IBIS 2 — Not In Service**, shown as its own block. Queens Road
+itself is an emergency-and-disruption alternative, not the normal answer. `2` is not in
+IBIS.csv — the table starts at 1000 — so it lives in `NOT_IN_SERVICE`, and the same
+code covers a move within one station, which carries no passengers either.
+
+**Code changes en route.** Where no single code covers the journey, it searches the
+table for a combination and tells you which station to change at. The search is
+restricted to stations that service actually calls at — without that guard it returns
+paths that are valid on paper and impossible on the ground.
+
+**When the table has no answer.** For a fair number of journeys the published table
+simply has no route-setting path, and no honest combination exists either. The app
+says so and lists every route you *can* set from where you are, filtered to your city
+crossing, so you can pick the first leg yourself.
+
+## Rebuilding after a table change
+
+Edit the CSVs in `data/`, then:
+
+```
+python3 build.py
+```
+
+That regenerates `fivelink.html` from `app.template.html`. Nothing else to do.
+
+Three things in `build.py` are operational knowledge rather than table data, and are
+marked as such:
+
+- `DEPOT_RULES` — the detrain stop for each depot, per line. TRD takes Old Trafford or
+  Trafford Bar off the Altrincham line, Firswood or Trafford Bar off the Didsbury and
+  Airport lines, and Trafford Bar on the last trip of the Ashton and Trafford Park
+  lines. QRD takes Queens Road or Abraham Moss off the Bury line and on the last trip
+  of the Trafford Park line, Monsall off the Rochdale line, and Victoria off the
+  Airport line and on the last trip of the Ashton, Eccles and Didsbury lines.
+- `LINES` — which stops belong to which line, off the network map. Junction stops such
+  as Trafford Bar and Cornbrook appear on every line calling there, which is what lets
+  a depot rule be picked from the other end of the journey.
+- `NO_THROUGH` — depots, which may be an origin or a destination but are never a
+  code-change point mid-service.
+
+## Coverage
+
+480 TMS rows, 1067 IBIS rows, 102 stations, 64 services. Of the 1067
+origin/destination/service combinations, 268 have a direct TMS code, 202 resolve to a
+code change, and the rest fall back to the browse list. All 3422 station pairs render
+without error.
+
+## Caveat
+
+FiveLink reads the published tables and nothing else. Where it suggests a code change
+it says so explicitly — that part is calculated, not published. Always check against
+current instructions and signalling.
+
+## Files
+
+| | |
+|---|---|
+| `fivelink.html` | the app — this is the file you share |
+| `app.template.html` | source template |
+| `build.py` | generator |
+| `data/*.csv` | TMS, IBIS and station tables |
+| `index.html`, `codesearch.html` | earlier attempts, superseded — safe to delete |
