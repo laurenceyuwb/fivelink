@@ -81,6 +81,26 @@ def _network(lines, extra):
         adj[b].add(a)
     return {k: sorted(v) for k, v in adj.items()}
 
+
+# The three ways through town run in parallel between Deansgate and Victoria, which
+# makes shortest-path distance ambiguous there: a station on the 1CC platforms can look
+# no nearer than the same journey routed 2CC, and "which stop is behind me" stops
+# meaning anything. So besides the full mesh (used only to ask whether a run passes the
+# crossing at all), one network is built per crossing, each carrying just its own way
+# through — within one of these, distance is unambiguous again.
+STEM = [("CNK", "DCF"), ("DCF", "SPS"), ("VIC", "QNS"), ("VIC", "MON")]
+CROSSINGS = {
+    "1CC":    [("SPS", "MKT"), ("MKT", "SHL"), ("SHL", "VIC")],
+    "2CC":    [("SPS", "EXS"), ("EXS", "VIC")],
+    "branch": [("SPS", "PCG"), ("PCG", "PIC"),
+               ("PCG", "MKT"), ("MKT", "SHL"), ("SHL", "VIC")],
+}
+
+
+def _crossing_nets(lines, bypass):
+    return {cc: _network(lines, bypass + STEM + links)
+            for cc, links in CROSSINGS.items()}
+
 # A depot has no IBIS destination of its own. Running to one, you set IBIS to the last
 # passenger stop before the gate and detrain everybody there; leaving one, to the first
 # stop after. Which stop that is depends on the line you are coming off, so each depot
@@ -369,6 +389,7 @@ payload = {
     "notInService": NOT_IN_SERVICE,
     "stationLines": _station_lines(LINES),
     "net": _network(LINES, CITY_LINKS + BYPASS_LINKS),
+    "nets": _crossing_nets(LINES, BYPASS_LINKS),
     "lineSeq": {k: v.split() for k, v in LINES.items()},
     "lineNames": {k: k.replace("_", " ").title() + " line" for k in LINES},
     "ccPath": cc_path,
@@ -406,7 +427,7 @@ manifest = {
     "scope": ".",
     "display": "standalone",
     "orientation": "portrait",
-    "background_color": "#c0272d",
+    "background_color": "#0d0d0d",
     "theme_color": "#c0272d",
     "icons": [
         {"src": "icon-192.png", "sizes": "192x192", "type": "image/png",

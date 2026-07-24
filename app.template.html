@@ -380,33 +380,56 @@ function viaText(marks){
 }
 
 /* Stops away from `start`, counted over the physical network. */
-function netDist(start){
+function netDist(start, net){
+  net = net || D.net;
   const d = {}, q = [start];
   d[start] = 0;
   for (let i = 0; i < q.length; i++){
     const n = q[i];
-    for (const m of (D.net[n] || [])) if (!(m in d)){ d[m] = d[n] + 1; q.push(m); }
+    for (const m of (net[n] || [])) if (!(m in d)){ d[m] = d[n] + 1; q.push(m); }
   }
   return d;
 }
 
-/* Diverted mid-route, the driver needs an IBIS code for the new destination — but not
-   every station has one as a starting point. Any code for that destination announces
-   the same stops in the same order, so the driver can take one that starts further
-   back and wind it forward by hand. This finds the nearest station already passed that
-   has a code, which is the one needing fewest presses. */
-function upstreamIbis(cur, dest){
-  const dD = netDist(dest), dC = netDist(cur);
+/* An upstream lookup over one network: rows whose start is behind the driver on the
+   run to `dest` — the run from it must pass through where the driver stands — nearest
+   first. `keyOf`/`match` pick the origin field, so this serves both IBIS and TMS. */
+function upstreamOn(ccKey, net, cur, dest, rows, keyOf){
+  const dD = netDist(dest, net), dC = netDist(cur, net);
   if (!(cur in dD)) return null;
-  /* The candidate has to be behind the driver *on this route*: the run from it to the
-     destination must pass through where the driver is standing. Without that test a
-     station on some other branch can look "further from the destination" and get
-     offered — Sale to Bury would be answered with a code starting at MediaCityUK. */
-  const rows = D.ibis.filter(e =>
-    e.t === dest && (e.f in dC) && (e.f in dD) && dC[e.f] + dD[cur] === dD[e.f]);
-  if (!rows.length) return null;
-  const near = Math.min.apply(null, rows.map(e => dC[e.f]));
-  return { steps: near, rows: rows.filter(e => dC[e.f] === near) };
+  /* Only accept codes for this crossing — a Shudehill run is 1CC, so a 2CC code that
+     happens to start at a shared stop like Victoria must not be offered. Unmarked
+     codes (journeys clear of the crossing) belong to any. */
+  const okCc = ccKey === '2CC'
+    ? e => e.cc === '2CC' || !e.cc
+    : e => e.cc !== '2CC';
+  const on = rows.filter(e => {
+    const f = keyOf(e);
+    return okCc(e) && (f in dC) && (f in dD) && dC[f] + dD[cur] === dD[f];
+  });
+  if (!on.length) return null;
+  const near = Math.min.apply(null, on.map(e => dC[keyOf(e)]));
+  return { steps: near, rows: on.filter(e => dC[keyOf(e)] === near) };
+}
+
+/* Diverted mid-route, the driver needs a code for the new destination — but not every
+   station has one as a starting point. Any code for that destination announces the same
+   stops (or sets the same route) in the same order, so one that starts further back can
+   be wound / synced forward. This finds the nearest station already passed that has a
+   code. The three crossings run in parallel through town, so each is tried on its own
+   network and the nearest hit wins — otherwise a Shudehill run would be missed because
+   the same journey is shorter via Exchange Square. */
+function upstreamPick(cur, dest, rows, keyOf){
+  let best = null;
+  for (const cc in D.nets){
+    const cand = upstreamOn(cc, D.nets[cc], cur, dest, rows, keyOf);
+    if (cand && (!best || cand.steps < best.steps)) best = cand;
+  }
+  return best;
+}
+
+function upstreamIbis(cur, dest){
+  return upstreamPick(cur, dest, D.ibis.filter(e => e.t === dest), e => e.f);
 }
 
 /* 1CC against 2CC only decides how a tram gets through town. Once that is behind you —
@@ -434,13 +457,7 @@ function crossesCity(cur, dest){
    to the stop the tram is actually at, and the system works out the rest — so a code
    set from a point further back is still the right one. */
 function upstreamTms(cur, target){
-  const dD = netDist(target), dC = netDist(cur);
-  if (!(cur in dD)) return null;
-  const rows = D.tms.filter(e =>
-    e.tb === target && (e.fb in dC) && (e.fb in dD) && dC[e.fb] + dD[cur] === dD[e.fb]);
-  if (!rows.length) return null;
-  const near = Math.min.apply(null, rows.map(e => dC[e.fb]));
-  return { steps: near, rows: rows.filter(e => dC[e.fb] === near) };
+  return upstreamPick(cur, target, D.tms.filter(e => e.tb === target), e => e.fb);
 }
 
 /* Where passengers come off for a depot move. The stop depends on the line the tram
@@ -797,10 +814,58 @@ function routePath(from, target, grp, via){
   return hop(from, target);
 }
 
-/* TMS block: direct code, or a sequence of codes, plus the explanations */
-function renderTmsFor(from, target, cc, displayDest, grp, via){
-  const path = routePath(from, target, grp, via);
+/* A single line + route code, synced at the stop the tram is at, is what a driver wants
+   wherever one exists — a multi-code chain is only for journeys no single code can
+   cover. So try, in order: a code direct from here, the service's own default code, and
+   the nearest code behind on the route. Returns a rendered block or null. */
+function tmsSingle(from, target, cc, grp, beyond){
+  const fB = baseOf(from), tB = baseOf(target);
+  const cityAhead = crossesCity(fB, tB);
+  const useCc = cityAhead ? cc : '';     // crossing already spent — don't split on it
 
+  const direct = legRows(from, target, cc);
+  if (direct.length){
+    return `<div class="blk tms">
+      <span class="tag t">TMS — DRIVING ROUTE</span>
+      ${tmsOptions(direct)}${ccWarn(direct, cc)}${rowNotes(direct)}${beyond}</div>`;
+  }
+
+  let opts = null, src = null, dflt = false;
+  const svc = grp != null ? D.services[grp] : null;
+  if (svc){
+    const d = legRows(svc.from, target, useCc);
+    if (d.length){ opts = d; src = svc.from; dflt = true; }
+  }
+  if (!opts){
+    const up = upstreamTms(fB, tB);
+    if (up){
+      opts = up.rows;
+      if (useCc){
+        const m = opts.filter(e => e.cc === useCc || e.cc === '');
+        if (m.length) opts = m;
+      }
+      src = opts[0].fb;
+    }
+  }
+  if (opts){
+    const lines = [...new Set(opts.map(e => e.line))];
+    return `<div class="blk tms">
+      <span class="tag t">TMS — DRIVING ROUTE</span>
+      <div class="note"><span class="ic">!</span><div>
+        No specific Line Code and Route Code from <b>${esc(fB)}</b> —
+        the ${dflt ? 'default' : 'nearest'} one is from <b>${esc(src)}</b>.
+        ${!cityAhead ? `<br>This run does not pass the city crossing, so only the
+          destination has to match — <b>keep your line code${lines.length === 1
+          ? ` (Line ${esc(lineOf(lines[0]))})` : ''} and change the route code</b>.`
+          : ''}
+      </div></div>
+      <div style="margin-top:11px">${tmsOptions(opts)}</div>${beyond}</div>`;
+  }
+  return null;
+}
+
+/* TMS block: a single synced code where one exists, otherwise a code sequence. */
+function renderTmsFor(from, target, cc, displayDest, grp, via){
   const beyond = displayDest
     ? `<div class="note"><span class="ic">!</span><div>
         Route is set to <b>${esc(target)}</b> — ${esc(nameOf(target))} — because
@@ -808,47 +873,14 @@ function renderTmsFor(from, target, cc, displayDest, grp, via){
         routed beyond your passenger destination.</div></div>`
     : '';
 
-  if (!path){
-    /* Nothing can be set from here. A line + route code syncs at whatever stop the
-       tram reaches, so it only has to carry the right destination and crossing —
-       which means the service's own default code is the one to keep using. Only if
-       the service has none do we fall back to the nearest code behind. */
-    const cityAhead = crossesCity(baseOf(from), baseOf(target));
-    const useCc = cityAhead ? cc : '';        // crossing already spent — don't split on it
+  /* A non-reversing journey: prefer one synced code over any chain. */
+  if (!via){
+    const single = tmsSingle(from, target, cc, grp, beyond);
+    if (single) return single;
+  }
 
-    let opts = null, src = null, dflt = false;
-    const svc = grp != null ? D.services[grp] : null;
-    if (svc){
-      const d = legRows(svc.from, target, useCc);
-      if (d.length){ opts = d; src = svc.from; dflt = true; }
-    }
-    if (!opts){
-      const up = upstreamTms(baseOf(from), baseOf(target));
-      if (up){
-        opts = up.rows;
-        if (useCc){
-          const m = opts.filter(e => e.cc === useCc || e.cc === '');
-          if (m.length) opts = m;
-        }
-        src = opts[0].fb;
-      }
-    }
-    if (opts){
-      /* Keeping the line code is what a driver wants — only the route code should
-         change — so put any option on a single line first. */
-      const lines = [...new Set(opts.map(e => e.line))];
-      return `<div class="blk tms">
-        <span class="tag t">TMS — DRIVING ROUTE</span>
-        <div class="note"><span class="ic">!</span><div>
-          No specific Line Code and Route Code from <b>${esc(baseOf(from))}</b> —
-          the ${dflt ? 'default' : 'nearest'} one is from <b>${esc(src)}</b>.
-          ${!cityAhead ? `<br>This run does not pass the city crossing, so only the
-            destination has to match — <b>keep your line code${lines.length === 1
-            ? ` (Line ${esc(lineOf(lines[0]))})` : ''} and change the route code</b>.`
-            : ''}
-        </div></div>
-        <div style="margin-top:11px">${tmsOptions(opts)}</div>${beyond}</div>`;
-    }
+  const path = routePath(from, target, grp, via);
+  if (!path){
     return `<div class="blk tms">
       <span class="tag t">TMS — DRIVING ROUTE</span>
       <div class="note"><span class="ic">!</span><div>
