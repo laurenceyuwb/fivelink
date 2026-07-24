@@ -34,8 +34,10 @@ def _station_lines(lines):
 # These are in running order, outer end first. The order matters: it is what tells the
 # app which stations a tram has already passed, and so which IBIS code is the nearest
 # one behind the driver when none starts where they are standing.
+# Every line that reaches Cornbrook carries on to Deansgate-Castlefield, and the stop
+# after Deansgate is St Peter's Square, where the 1CC/2CC crossing begins.
 LINES = {
-    "altrincham":    "ALT NAV TMP BRK SAL DAN STR OLD TFB CNK",
+    "altrincham":    "ALT NAV TMP BRK SAL DAN STR OLD TFB CNK DCF",
     "bury":          "BRY RAD WFD BOB PRS HPK BKV CRP ABM QNS",
     "rochdale":      "RTC ROC NEB KIN MIL NEH SHC DER OHM OHC OHK WWD FRE SOC HOL "
                      "FAL NHM CEP MON",
@@ -43,12 +45,17 @@ LINES = {
     # St Werburgh's Road — not on the Didsbury branch, which runs Withington to
     # St Werburgh's Road direct. The two share everything from St Werburgh's Road in.
     "airport":       "AIR SHD PLH RBN WYC CRO BCH MAR RTH BAG MRD WPK NMR SWP BMR "
-                     "SWR CHO FIR TFB CNK",
-    "didsbury":      "EDD DDV BRT WDD WTH SWR CHO FIR TFB CNK",
-    "eccles":        "ECC LDW WST LGW BDW MEC HBC ANC SFQ EXQ POM CNK",
-    "trafford_park": "TRC EVC PWY VIL IWM WSD POM CNK",
+                     "SWR CHO FIR TFB CNK DCF",
+    "didsbury":      "EDD DDV WDD BRT WTH SWR CHO FIR TFB CNK DCF",
+    "eccles":        "ECC LDW WST LGW BDW MEC HBC ANC SFQ EXQ POM CNK DCF",
+    "trafford_park": "TRC EVC PWY VIL IWM WSD POM CNK DCF",
     "ashton":        "ASH ASW ASM AUD DYL CER EDL CLA VEL SPC HOT NIS PIC",
 }
+
+# MediaCityUK is a spur off the Eccles line. To make up time a tram can be sent
+# Broadway to Harbour City direct, missing it out — which needs a different route code
+# and a different IBIS code, so the link has to exist in the network.
+BYPASS_LINKS = [("BDW", "HBC")]
 
 # The city centre is a mesh rather than a line, so its links are listed as pairs.
 CITY_LINKS = [
@@ -101,10 +108,13 @@ DEPOT_RULES = {
                            "note": "", "emergency": True, "notInService": True},
     ],
     "TRD": [   # Trafford Depot
-        {"stops": ["OLD", "TFB"], "lines": ["altrincham"], "note": ""},
-        {"stops": ["FIR", "TFB"], "lines": ["didsbury", "airport"], "note": ""},
-        {"stops": ["TFB"],        "lines": ["ashton", "trafford_park"],
-                                  "note": "last trip only"},
+        {"stops": ["OLD"], "lines": ["altrincham"], "note": ""},
+        {"stops": ["FIR"], "lines": ["didsbury", "airport"], "note": ""},
+        {"stops": ["TFB"], "lines": ["ashton", "trafford_park"],
+                           "note": "last trip only"},
+        # Trafford Bar is the junction every approach passes, so it is the answer
+        # whatever line the tram is coming off — including the Bury line.
+        {"stops": ["TFB"], "lines": [], "note": ""},
     ],
     "MDTB": [  # Monsall Depot exit turnback
         {"stops": ["MON"], "lines": [], "note": ""},
@@ -133,15 +143,15 @@ EXTRA_STATIONS = {
     "MDTB": {"code": "MDTB", "name": "Monsall Depot Exit TB", "addr": "", "post": ""},
 }
 
-# What the From/To lists offer for a station, where the platforms the driver stands on
-# don't line up with the tokens the table happens to record. This replaces the derived
-# list outright. Deansgate has three platforms but the table names only the centre and
-# inbound as route-setting points, so the outbound is added by hand. Piccadilly's
-# inbound is never a terminal, so the platform (outbound) and the siding are all that
-# is offered.
+# What the From/To lists offer for a station, where the platforms a driver stands on
+# don't line up with the tokens the table happens to record. Replaces the derived list.
+# Inbound and outbound normally fold into the bare code, but at Queens Road both are
+# worked as turnbacks, so they are worth telling apart. Crumpsall and Shaw & Crompton
+# each have a third, turnback platform that the table never names.
 POINT_OVERRIDES = {
-    "DCF": ["DCF(CT)", "DCF(IB)", "DCF(OB)"],
-    "PIC": ["PIC(OB)", "PIC(SS)"],
+    "QNS": ["QNS(IB)", "QNS(OB)"],
+    "CRP": ["CRP", "CRP(TB)"],
+    "SHC": ["SHC", "SHC(TB)"],
 }
 
 SUFFIX = {
@@ -313,10 +323,27 @@ for b in list(points):
 # or siding is a different place and has to be picked as one. Rows that the table
 # leaves unqualified still surface under any variant of their station, so nothing is
 # hidden by dropping the bare code.
+def _entries(base_code, toks):
+    """What the From/To lists offer for one station.
+
+    The bare code covers the platforms: inbound and outbound are two faces of the same
+    stop and picking between them changes nothing you would search for. Anything that
+    is a different place — a siding, a turnback, a centre platform — earns its own
+    entry, so Velopark and the Velopark turnback are both on the list.
+    """
+    out = [base_code]
+    for t in sorted(toks):
+        suf = suffix_of(t)
+        if suf and suf not in ("IB", "OB"):
+            out.append(t)
+    return out
+
+
+for _c in stations:
+    points[_c].add(_c)          # every station is selectable, named by a code or not
+
 points = {
-    b: (POINT_OVERRIDES[b] if b in POINT_OVERRIDES
-        else sorted((t for t in v if not (t == b and len(v) > 1)),
-                    key=lambda t: ("(" in t, t)))
+    b: (POINT_OVERRIDES[b] if b in POINT_OVERRIDES else _entries(b, v))
     for b, v in points.items()
     if b in stations
 }
@@ -341,7 +368,7 @@ payload = {
     "depotRules": DEPOT_RULES,
     "notInService": NOT_IN_SERVICE,
     "stationLines": _station_lines(LINES),
-    "net": _network(LINES, CITY_LINKS),
+    "net": _network(LINES, CITY_LINKS + BYPASS_LINKS),
     "lineSeq": {k: v.split() for k, v in LINES.items()},
     "lineNames": {k: k.replace("_", " ").title() + " line" for k in LINES},
     "ccPath": cc_path,

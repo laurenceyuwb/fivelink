@@ -159,8 +159,8 @@ header .t{font-size:21px;font-weight:800;letter-spacing:.3px;line-height:1}
 }
 .ovi:active{background:var(--bg)}
 .ovi .c{
-  font-weight:800;font-size:15px;width:54px;flex:none;color:var(--red);
-  font-variant-numeric:tabular-nums;
+  font-weight:800;font-size:15px;width:62px;flex:none;color:var(--red);
+  font-variant-numeric:tabular-nums;line-height:1.15;
 }
 .ovi .n{flex:1;min-width:0;font-size:16px}
 .ovi .n small{display:block;color:var(--mute);font-size:12.5px}
@@ -225,20 +225,36 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;margin-top:26px;line
       <h4>City crossings</h4>
       <p>The same pair of stations can be run either way when there is disruption,
          and each way has its own IBIS code.</p>
+      <p>The city centre runs between <b>Deansgate-Castlefield</b>, <b>Victoria</b> and
+         <b>Piccadilly</b>. Three ways through it:</p>
       <table>
-        <tr><td>1CC</td><td>via <b>Market St</b> — St Peter's Sq · Market St ·
-            Shudehill · VIC</td></tr>
-        <tr><td>2CC</td><td>via <b>Exchange Sq</b> — St Peter's Sq · Exchange Sq · VIC</td></tr>
-        <tr><td>1CC via<br>Piccadilly</td><td>the 1CC branch through Piccadilly Gardens
-            — the Ashton line, the Altrincham extension after 8pm on weekdays, and the
+        <tr><td>1CC</td><td>DCF · SPS · <b>Market St</b> · Shudehill · VIC</td></tr>
+        <tr><td>2CC</td><td>DCF · SPS · <b>Exchange Sq</b> · VIC</td></tr>
+        <tr><td>1CC branch</td><td>DCF · SPS · <b>Piccadilly Gdns</b> · PIC — the Ashton
+            line, the Altrincham extension after 8pm on weekdays, and the
             MediaCityUK&nbsp;–&nbsp;Etihad Campus service</td></tr>
       </table>
-      <p>What matters when you pick a code is 1CC against 2CC, since that is what pairs
-         the IBIS code with the right TMS code. The same station pair can run either
-         way during disruption, each with its own code. 2CC has no branch.</p>
+      <p>1CC against 2CC is only a choice on the run between Deansgate and Victoria,
+         and it is what pairs the IBIS code with the right TMS code. The same station
+         pair can run either way during disruption, each with its own code. The branch
+         to Piccadilly has no 2CC counterpart. Once the crossing is behind you — or if
+         the run never reaches it — only the destination has to match.</p>
       <p>An IBIS code and a TMS code only belong together if they are the same
          crossing. FiveLink pairs them, and warns you when the table has no code for
          your crossing on a particular leg.</p>
+
+      <h4>Inbound and outbound</h4>
+      <p>A tram running <b>towards</b> the city centre is inbound; running <b>away</b>
+         from it, outbound. The turning point sits mid-way through the crossing:</p>
+      <table>
+        <tr><td>1CC</td><td>between Market Street and St Peter's Square</td></tr>
+        <tr><td>1CC branch</td><td>between Market Street and Piccadilly Gardens</td></tr>
+        <tr><td>2CC</td><td>between St Peter's Square and Exchange Square</td></tr>
+      </table>
+      <p>At most stops the two platforms are the same island and FiveLink lists them
+         under one entry. Where they are worked differently they are listed apart —
+         Queens Road turns back off either platform, and Crumpsall and Shaw &amp;
+         Crompton each have a third, turnback platform.</p>
 
       <h4>One journey, one IBIS code</h4>
       <p>One IBIS code covers the whole journey from A to B — whatever it runs through
@@ -395,8 +411,17 @@ function upstreamIbis(cur, dest){
 
 /* 1CC against 2CC only decides how a tram gets through town. Once that is behind you —
    or if the run never goes near it — the crossing is spent and only the destination has
-   to match, so the codes should not be split on it. */
-const CITY_STOPS = ['DCF', 'SPS', 'MKT', 'SHL', 'EXS', 'VIC', 'PCG', 'PIC'];
+   to match, so the codes should not be split on it.
+
+   The city centre is bounded by Deansgate-Castlefield, Victoria and Piccadilly:
+     1CC         DCF · SPS · MKT · SHL · VIC
+     2CC         DCF · SPS · EXS · VIC
+     1CC branch  DCF · SPS · PCG · PIC
+   A choice between 1CC and 2CC therefore only exists on the run between Deansgate and
+   Victoria, and Market Street, Shudehill and Exchange Square are the stops that tell
+   those two apart — so hitting one of them is the test. The branch to Piccadilly has
+   no 2CC counterpart, so it needs no choice either. */
+const CITY_STOPS = ['MKT', 'SHL', 'EXS'];
 function crossesCity(cur, dest){
   if (cur === dest) return false;
   const dC = netDist(cur), dD = netDist(dest);
@@ -493,7 +518,10 @@ const sufOf  = t => { const m = t.match(/\(([^)]+)\)/); return m ? m[1] : ''; };
 function tokMatch(rowTok, sel){
   if (baseOf(rowTok) !== baseOf(sel)) return false;
   const ss = sufOf(sel), rs = sufOf(rowTok);
-  if (!ss || !rs) return true;
+  /* The bare code means the platforms — inbound and outbound included, since they are
+     the same stop. A siding or turnback is somewhere else and has to be asked for. */
+  if (!ss) return !rs || rs === 'IB' || rs === 'OB';
+  if (!rs) return true;
   return rs === ss || rs.split('/').includes(ss) || ss.split('/').includes(rs);
 }
 
@@ -601,9 +629,14 @@ function render(){
 
   /* Nothing starts here — fall back to the nearest code behind the driver. */
   let advance = null;
-  if (!ibisRows.length && fB !== tB){
-    const up = upstreamIbis(fB, tB);
-    if (up){ ibisRows = up.rows.slice().sort((a, b) => +a.code - +b.code); advance = up; }
+  if (!ibisRows.length){
+    let best = null;
+    for (const f of fEnds) for (const t of tEnds){
+      if (f === t) continue;
+      const up = upstreamIbis(f, t);
+      if (up && (!best || up.steps < best.steps)) best = up;
+    }
+    if (best){ ibisRows = best.rows.slice().sort((a, b) => +a.code - +b.code); advance = best; }
   }
 
   /* Where the same journey and crossing has both a normal and an Early Airport
@@ -686,18 +719,19 @@ function renderService(rows, svc, from, to, fD, tD, defaults, advance){
 
     /* selected endpoint is a depot → this code names the detrain stop instead */
     let dn = '';
+    if (advance && e.f !== fB){
+      dn += `<div class="note"><span class="ic">!</span><div>
+        No specific IBIS code from <b>${esc(fB)}</b> — the nearest one is from
+        <b>${esc(e.f)}</b>.</div></div>`;
+    }
     if (e.t !== tB && tD){
-      dn = `<div class="note"><span class="ic">!</span><div>
+      dn += `<div class="note"><span class="ic">!</span><div>
         <b>${esc(tB)}</b> — ${esc(nameOf(tB))} — is a depot and has no passenger
         destination. Set IBIS to <b>${esc(e.t)}</b> (${esc(nameOf(e.t))}), the last
         stop before the gate. <b>Detrain all passengers there.</b>
         ${depotQual(tD, e.t)}</div></div>`;
-    } else if (advance && e.f !== fB){
-      dn = `<div class="note"><span class="ic">!</span><div>
-        No specific IBIS code from <b>${esc(fB)}</b> — the nearest one is from
-        <b>${esc(e.f)}</b>.</div></div>`;
-    } else if (e.f !== fB && fD){
-      dn = `<div class="note"><span class="ic">!</span><div>
+    } else if (!advance && e.f !== fB && fD){
+      dn += `<div class="note"><span class="ic">!</span><div>
         <b>${esc(fB)}</b> — ${esc(nameOf(fB))} — is a depot. This code runs from
         <b>${esc(e.f)}</b> (${esc(nameOf(e.f))}), the first stop after the gate.
         ${depotQual(fD, e.f)}</div></div>`;
@@ -959,7 +993,9 @@ function buildList(q){
     ? items.map(c => {
         const st = D.stations[baseOf(c)], s = sufOf(c);
         return `<div class="ovi" onclick="choose('${c}')">
-          <div class="c">${esc(baseOf(c))}</div>
+          <div class="c">${esc(baseOf(c))}${s
+            ? `<small style="display:block;font-size:11px;font-weight:700;opacity:.8">(${esc(s)})</small>`
+            : ''}</div>
           <div class="n">${esc(nameOf(baseOf(c)))}
             ${s ? `<small style="color:var(--tms);font-weight:700">${esc(D.suffix[s] || s)}</small>`
                 : (st && st.post ? `<small>${esc(st.post)}</small>` : '')}
@@ -981,7 +1017,7 @@ function paintButtons(){
    ['to','btnTo','Tap to choose destination']].forEach(([k, id, ph]) => {
     const v = sel[k];
     $(id).querySelector('.val').innerHTML = v
-      ? `<span class="code">${esc(baseOf(v))}</span> <span class="name">${esc(pointLabel(v))}</span>`
+      ? `<span class="code">${esc(v)}</span> <span class="name">${esc(pointLabel(v))}</span>`
       : `<span class="empty">${ph}</span>`;
   });
 }
