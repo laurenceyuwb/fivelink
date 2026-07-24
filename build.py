@@ -31,18 +31,48 @@ def _station_lines(lines):
 # Trafford Bar and Cornbrook appear on every line that calls there — that is correct,
 # and means a tram starting from one is offered every option that applies. The shared
 # city core is deliberately left out, since it identifies no particular line.
+# These are in running order, outer end first. The order matters: it is what tells the
+# app which stations a tram has already passed, and so which IBIS code is the nearest
+# one behind the driver when none starts where they are standing.
 LINES = {
     "altrincham":    "ALT NAV TMP BRK SAL DAN STR OLD TFB CNK",
     "bury":          "BRY RAD WFD BOB PRS HPK BKV CRP ABM QNS",
     "rochdale":      "RTC ROC NEB KIN MIL NEH SHC DER OHM OHC OHK WWD FRE SOC HOL "
                      "FAL NHM CEP MON",
-    "airport":       "AIR SHD PLH RBN WYC CRO BCH MAR BAG RTH MRD NMR SWP WPK BMR "
+    # Barlow Moor Road sits on the Airport branch, between Sale Water Park and
+    # St Werburgh's Road — not on the Didsbury branch, which runs Withington to
+    # St Werburgh's Road direct. The two share everything from St Werburgh's Road in.
+    "airport":       "AIR SHD PLH RBN WYC CRO BCH MAR RTH BAG MRD WPK NMR SWP BMR "
                      "SWR CHO FIR TFB CNK",
-    "didsbury":      "EDD DDV BRT WDD WTH BMR SWR CHO FIR TFB CNK",
+    "didsbury":      "EDD DDV BRT WDD WTH SWR CHO FIR TFB CNK",
     "eccles":        "ECC LDW WST LGW BDW MEC HBC ANC SFQ EXQ POM CNK",
     "trafford_park": "TRC EVC PWY VIL IWM WSD POM CNK",
     "ashton":        "ASH ASW ASM AUD DYL CER EDL CLA VEL SPC HOT NIS PIC",
 }
+
+# The city centre is a mesh rather than a line, so its links are listed as pairs.
+CITY_LINKS = [
+    ("CNK", "DCF"), ("DCF", "SPS"),                  # in from Cornbrook
+    ("SPS", "MKT"), ("MKT", "SHL"), ("SHL", "VIC"),  # 1CC
+    ("SPS", "EXS"), ("EXS", "VIC"),                  # 2CC
+    ("PIC", "PCG"), ("PCG", "SPS"), ("PCG", "MKT"),  # the Piccadilly branch, both ways
+    ("VIC", "QNS"),                                  # on to the Bury line
+    ("VIC", "MON"),                                  # on to the Rochdale line
+]
+
+
+def _network(lines, extra):
+    """Undirected station adjacency, from the running orders plus the city links."""
+    adj = defaultdict(set)
+    for codes in lines.values():
+        seq = codes.split()
+        for a, b in zip(seq, seq[1:]):
+            adj[a].add(b)
+            adj[b].add(a)
+    for a, b in extra:
+        adj[a].add(b)
+        adj[b].add(a)
+    return {k: sorted(v) for k, v in adj.items()}
 
 # A depot has no IBIS destination of its own. Running to one, you set IBIS to the last
 # passenger stop before the gate and detrain everybody there; leaving one, to the first
@@ -311,6 +341,8 @@ payload = {
     "depotRules": DEPOT_RULES,
     "notInService": NOT_IN_SERVICE,
     "stationLines": _station_lines(LINES),
+    "net": _network(LINES, CITY_LINKS),
+    "lineSeq": {k: v.split() for k, v in LINES.items()},
     "lineNames": {k: k.replace("_", " ").title() + " line" for k in LINES},
     "ccPath": cc_path,
     "points": points,

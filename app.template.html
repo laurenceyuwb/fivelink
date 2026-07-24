@@ -363,6 +363,61 @@ function viaText(marks){
   return (marks || []).map(m => D.viaMarkers[m] || m).join(' · ');
 }
 
+/* Stops away from `start`, counted over the physical network. */
+function netDist(start){
+  const d = {}, q = [start];
+  d[start] = 0;
+  for (let i = 0; i < q.length; i++){
+    const n = q[i];
+    for (const m of (D.net[n] || [])) if (!(m in d)){ d[m] = d[n] + 1; q.push(m); }
+  }
+  return d;
+}
+
+/* Diverted mid-route, the driver needs an IBIS code for the new destination — but not
+   every station has one as a starting point. Any code for that destination announces
+   the same stops in the same order, so the driver can take one that starts further
+   back and wind it forward by hand. This finds the nearest station already passed that
+   has a code, which is the one needing fewest presses. */
+function upstreamIbis(cur, dest){
+  const dD = netDist(dest), dC = netDist(cur);
+  if (!(cur in dD)) return null;
+  /* The candidate has to be behind the driver *on this route*: the run from it to the
+     destination must pass through where the driver is standing. Without that test a
+     station on some other branch can look "further from the destination" and get
+     offered — Sale to Bury would be answered with a code starting at MediaCityUK. */
+  const rows = D.ibis.filter(e =>
+    e.t === dest && (e.f in dC) && (e.f in dD) && dC[e.f] + dD[cur] === dD[e.f]);
+  if (!rows.length) return null;
+  const near = Math.min.apply(null, rows.map(e => dC[e.f]));
+  return { steps: near, rows: rows.filter(e => dC[e.f] === near) };
+}
+
+/* 1CC against 2CC only decides how a tram gets through town. Once that is behind you —
+   or if the run never goes near it — the crossing is spent and only the destination has
+   to match, so the codes should not be split on it. */
+const CITY_STOPS = ['DCF', 'SPS', 'MKT', 'SHL', 'EXS', 'VIC', 'PCG', 'PIC'];
+function crossesCity(cur, dest){
+  if (cur === dest) return false;
+  const dC = netDist(cur), dD = netDist(dest);
+  if (!(dest in dC)) return true;               // can't tell — assume it still matters
+  return CITY_STOPS.some(s =>
+    (s in dC) && (s in dD) && dC[s] + dD[s] === dC[dest]);
+}
+
+/* Same idea for the driving route. A line + route code entered mid-journey is synced
+   to the stop the tram is actually at, and the system works out the rest — so a code
+   set from a point further back is still the right one. */
+function upstreamTms(cur, target){
+  const dD = netDist(target), dC = netDist(cur);
+  if (!(cur in dD)) return null;
+  const rows = D.tms.filter(e =>
+    e.tb === target && (e.fb in dC) && (e.fb in dD) && dC[e.fb] + dD[cur] === dD[e.fb]);
+  if (!rows.length) return null;
+  const near = Math.min.apply(null, rows.map(e => dC[e.fb]));
+  return { steps: near, rows: rows.filter(e => dC[e.fb] === near) };
+}
+
 /* Where passengers come off for a depot move. The stop depends on the line the tram
    is coming off, so the other end of the journey selects the rule. If that end is on
    no line we recognise, every option is offered rather than a guess. */
@@ -538,11 +593,18 @@ function render(){
   const fEnds = fD ? fD.stops : [fB];
   const tEnds = tD ? tD.stops : [tB];
 
-  const ibisRows = D.ibis
+  let ibisRows = D.ibis
     .filter(e => fEnds.includes(e.f) && tEnds.includes(e.t))
     .sort((a, b) => (fEnds.indexOf(a.f) - fEnds.indexOf(b.f))
                  || (tEnds.indexOf(a.t) - tEnds.indexOf(b.t))
                  || (+a.code - +b.code));
+
+  /* Nothing starts here — fall back to the nearest code behind the driver. */
+  let advance = null;
+  if (!ibisRows.length && fB !== tB){
+    const up = upstreamIbis(fB, tB);
+    if (up){ ibisRows = up.rows.slice().sort((a, b) => +a.code - +b.code); advance = up; }
+  }
 
   /* Where the same journey and crossing has both a normal and an Early Airport
      Services code, the normal one is the default and the EAS one the alternative. */
@@ -563,7 +625,7 @@ function render(){
 
     Object.keys(byGrp)
       .sort((a, b) => ibisRows.indexOf(byGrp[a][0]) - ibisRows.indexOf(byGrp[b][0]))
-      .forEach(g => { html += renderService(byGrp[g], D.services[g], from, to, fD, tD, defaults); });
+      .forEach(g => { html += renderService(byGrp[g], D.services[g], from, to, fD, tD, defaults, advance); });
 
     /* If this journey crosses the city but only one way is published, say the other is
        not there — so during disruption the driver knows the alternative isn't an option
@@ -609,7 +671,7 @@ function render(){
   box.innerHTML = html;
 }
 
-function renderService(rows, svc, from, to, fD, tD, defaults){
+function renderService(rows, svc, from, to, fD, tD, defaults, advance){
   const cc = rows[0].cc;
   const fB = baseOf(from), tB = baseOf(to);
 
@@ -630,6 +692,10 @@ function renderService(rows, svc, from, to, fD, tD, defaults){
         destination. Set IBIS to <b>${esc(e.t)}</b> (${esc(nameOf(e.t))}), the last
         stop before the gate. <b>Detrain all passengers there.</b>
         ${depotQual(tD, e.t)}</div></div>`;
+    } else if (advance && e.f !== fB){
+      dn = `<div class="note"><span class="ic">!</span><div>
+        No specific IBIS code from <b>${esc(fB)}</b> — the nearest one is from
+        <b>${esc(e.f)}</b>.</div></div>`;
     } else if (e.f !== fB && fD){
       dn = `<div class="note"><span class="ic">!</span><div>
         <b>${esc(fB)}</b> — ${esc(nameOf(fB))} — is a depot. This code runs from
@@ -709,6 +775,46 @@ function renderTmsFor(from, target, cc, displayDest, grp, via){
     : '';
 
   if (!path){
+    /* Nothing can be set from here. A line + route code syncs at whatever stop the
+       tram reaches, so it only has to carry the right destination and crossing —
+       which means the service's own default code is the one to keep using. Only if
+       the service has none do we fall back to the nearest code behind. */
+    const cityAhead = crossesCity(baseOf(from), baseOf(target));
+    const useCc = cityAhead ? cc : '';        // crossing already spent — don't split on it
+
+    let opts = null, src = null, dflt = false;
+    const svc = grp != null ? D.services[grp] : null;
+    if (svc){
+      const d = legRows(svc.from, target, useCc);
+      if (d.length){ opts = d; src = svc.from; dflt = true; }
+    }
+    if (!opts){
+      const up = upstreamTms(baseOf(from), baseOf(target));
+      if (up){
+        opts = up.rows;
+        if (useCc){
+          const m = opts.filter(e => e.cc === useCc || e.cc === '');
+          if (m.length) opts = m;
+        }
+        src = opts[0].fb;
+      }
+    }
+    if (opts){
+      /* Keeping the line code is what a driver wants — only the route code should
+         change — so put any option on a single line first. */
+      const lines = [...new Set(opts.map(e => e.line))];
+      return `<div class="blk tms">
+        <span class="tag t">TMS — DRIVING ROUTE</span>
+        <div class="note"><span class="ic">!</span><div>
+          No specific Line Code and Route Code from <b>${esc(baseOf(from))}</b> —
+          the ${dflt ? 'default' : 'nearest'} one is from <b>${esc(src)}</b>.
+          ${!cityAhead ? `<br>This run does not pass the city crossing, so only the
+            destination has to match — <b>keep your line code${lines.length === 1
+            ? ` (Line ${esc(lineOf(lines[0]))})` : ''} and change the route code</b>.`
+            : ''}
+        </div></div>
+        <div style="margin-top:11px">${tmsOptions(opts)}</div>${beyond}</div>`;
+    }
     return `<div class="blk tms">
       <span class="tag t">TMS — DRIVING ROUTE</span>
       <div class="note"><span class="ic">!</span><div>
@@ -838,7 +944,10 @@ function openPicker(mode){
   $('ovSearch').value = '';
   buildList('');
   $('ov').classList.add('on');
-  setTimeout(() => $('ovSearch').focus(), 60);
+  /* Deliberately not focusing the search box: the keyboard would cover the list and
+     make this feel like a search when it is meant to read as a menu you scroll.
+     Tap the box to type — both ways in, neither forced. */
+  $('ovList').scrollTop = 0;
 }
 function closePicker(){ $('ov').classList.remove('on'); }
 
