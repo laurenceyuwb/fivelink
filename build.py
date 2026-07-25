@@ -57,6 +57,15 @@ LINES = {
 # and a different IBIS code, so the link has to exist in the network.
 BYPASS_LINKS = [("BDW", "HBC")]
 
+# Signalled turnback points (Type 1) — where a tram reverses under signal, so the points
+# a driving route can be set to terminate at, and the stops a short service can announce
+# to. Manual turnbacks (Type 2: Sale Water Park, Roundthorn, Wythenshawe …) need the
+# driver to walk the points by hand and carry no route code, so they are left out. The
+# natural line ends and the depots are terminals too.
+TURNBACKS = ("BDW CLA CNK CRP DCF IWM OLD PIC QNS VEL VIC "     # signalled turnbacks
+             "ALT BRY AIR ECC RTC EDD ASH TRC "                # line ends
+             "TRD QRD").split()                                # depots
+
 # Most stations are never a destination in their own right — you cannot show "to
 # Baguley", because no service terminates there. To carry passengers to such a stop you
 # run the line's normal terminal service and detrain at the stop with the display set to
@@ -406,6 +415,7 @@ payload = {
     "nets": _crossing_nets(LINES, BYPASS_LINKS),
     "ibisDests": sorted({e["t"] for e in ibis}),
     "terminalLines": TERMINAL_LINES,
+    "turnbacks": sorted(set(TURNBACKS)),
     "lineSeq": {k: v.split() for k, v in LINES.items()},
     "lineNames": {k: k.replace("_", " ").title() + " line" for k in LINES},
     "ccPath": cc_path,

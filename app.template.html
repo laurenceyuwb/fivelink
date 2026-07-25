@@ -598,12 +598,14 @@ const SVC_STOPS = (() => {
   return m;
 })();
 
-/* Shortest chain of TMS route-setting points.
-   Never routed through a depot, and — when the service is known — never through
-   a station that service does not call at. Without that second guard the search
-   happily returns geographically impossible paths. */
+/* Shortest chain of TMS route-setting points, always moving toward the goal. Every hop
+   must bring the tram physically nearer the destination — a tram carrying passengers
+   only reverses at MediaCityUK, so a chain that doubles back (Altrincham → Bury → Sale)
+   is never right. Depots are never a change point, and where the service is known the
+   chain stays on the stops it calls at. */
 function findChain(start, goal, allow){
   if (start === goal) return null;
+  const dGoal = netDist(goal);
   const q = [[start, [start]]], seen = new Set([start]);
   while (q.length){
     const [n, path] = q.shift();
@@ -613,6 +615,7 @@ function findChain(start, goal, allow){
       if (seen.has(m)) continue;
       if (D.noThrough.includes(m)) continue;   // depot: not a change point
       if (allow && !allow.has(m)) continue;    // not on this service
+      if (!(m in dGoal) || !(n in dGoal) || dGoal[m] >= dGoal[n]) continue;  // must go forward
       seen.add(m);
       q.push([m, path.concat(m)]);
     }
@@ -641,14 +644,15 @@ function ccWarn(rows, cc){
     : '';
 }
 
-/* The nearest station the IBIS table can announce to that lies beyond the mid-line stop
-   — the one needing the least over-run before the driver sets Not In Service. */
+/* The nearest signalled turnback beyond the mid-line stop — the least the tram must
+   over-run before it can reverse. Manual turnbacks are not signalled, so they don't
+   count. Old Trafford, not Sale, is the answer for Altrincham → Brooklands. */
 function nearestTerminal(from, mid){
   let best = null;
   for (const cc in D.nets){
     const net = D.nets[cc], dF = netDist(from, net), dM = netDist(mid, net);
     if (!(mid in dF)) continue;
-    for (const T of D.ibisDests){
+    for (const T of D.turnbacks){
       if (T === mid || T === from) continue;
       if ((T in dF) && (T in dM) && dF[mid] + dM[T] === dF[T] && (!best || dM[T] < best.d))
         best = { T: T, d: dM[T] };
