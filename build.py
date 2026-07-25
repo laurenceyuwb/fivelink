@@ -443,7 +443,7 @@ manifest = {
     "scope": ".",
     "display": "standalone",
     "orientation": "portrait",
-    "background_color": "#0d0d0d",
+    "background_color": "#ffffff",
     "theme_color": "#c0272d",
     "icons": [
         {"src": "icon-192.png", "sizes": "192x192", "type": "image/png",
