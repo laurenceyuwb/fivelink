@@ -432,6 +432,32 @@ function upstreamIbis(cur, dest){
   return upstreamPick(cur, dest, D.ibis.filter(e => e.t === dest), e => e.f);
 }
 
+/* Most stops are never a destination — no service ends at Baguley. To reach one you run
+   the line's terminal service and detrain there, display set to Not In Service. This
+   returns the terminal to announce to: the far end of a terminal pair, past the stop
+   the driver wants, on the run from where they are. Pairs are tried in order of how
+   normal each is, so ALT → somewhere mid-line gives Bury before Piccadilly. */
+function terminalBeyond(from, mid){
+  /* A terminal pair names one line's two ends. It applies only when both the driver and
+     the stop they want sit on that line's corridor — otherwise any terminal reachable
+     through the stop would qualify, and Baguley would be sent to Bury. The terminal is
+     then the far end, in the direction of travel. Pairs are tried in listed order, so a
+     stop served by several lines gets the most normal one. Per-crossing nets are used so
+     the parallel ways through town don't make the corridor distances ambiguous. */
+  for (const [A, B] of D.terminalLines){
+    for (const cc in D.nets){
+      const net = D.nets[cc], dA = netDist(A, net);
+      if (!(from in dA) || !(mid in dA) || !(B in dA)) continue;
+      const dB = netDist(B, net);
+      const onCorridor = x => dA[x] + dB[x] === dA[B];   // x between A and B
+      if (!onCorridor(from) || !onCorridor(mid) || mid === from) continue;
+      if (dA[mid] > dA[from]) return B;                   // travelling A → B
+      if (dA[mid] < dA[from]) return A;                   // travelling B → A
+    }
+  }
+  return null;
+}
+
 /* 1CC against 2CC only decides how a tram gets through town. Once that is behind you —
    or if the run never goes near it — the crossing is spent and only the destination has
    to match, so the codes should not be split on it.
@@ -629,7 +655,17 @@ function render(){
 
   /* IBIS names stations, never platforms, so it is always looked up on the bare
      station code even when the driver has picked a specific platform or siding. */
-  const fB = baseOf(from), tB = baseOf(to);
+  const fB = baseOf(from), tB0 = baseOf(to);
+
+  /* Most stops are never a destination in their own right. To carry passengers to one,
+     run the line's terminal service and detrain there with the display Not In Service.
+     So the lookup is redirected to that terminal, and a note tells the driver to set 2
+     on arrival. Depots are handled separately (they have their own detrain stop). */
+  let midTerm = null, tB = tB0;
+  if (!D.ibisDests.includes(tB0) && !D.depotRules[tB0] && fB !== tB0){
+    const term = terminalBeyond(fB, tB0);
+    if (term){ midTerm = tB0; tB = term; }
+  }
 
   /* A depot has no IBIS destination of its own — passengers are detrained at the
      stop before the gate — so IBIS is looked up against that stop instead. Which
@@ -666,6 +702,17 @@ function render(){
       g.forEach(e => { if (e.note !== 'EAS') defaults.add(e.code); });
   });
 
+  /* When the destination is a mid-line stop, the lookup ran to the terminal — so the
+     cards must show the terminal as their destination, and a note explains the swap. */
+  const effTo = midTerm ? tB : to;
+  const midNote = midTerm
+    ? `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span><div>
+        <b>${esc(midTerm)}</b> — ${esc(nameOf(midTerm))} — is not a destination on its
+        own. Run to <b>${esc(tB)}</b> (${esc(nameOf(tB))}) as below, and set
+        <b>IBIS 2 — Not In Service</b> when you reach ${esc(nameOf(midTerm))}.
+        </div></div></div></div>`
+    : '';
+
   let html = '';
 
   if (ibisRows.length){
@@ -675,7 +722,7 @@ function render(){
 
     Object.keys(byGrp)
       .sort((a, b) => ibisRows.indexOf(byGrp[a][0]) - ibisRows.indexOf(byGrp[b][0]))
-      .forEach(g => { html += renderService(byGrp[g], D.services[g], from, to, fD, tD, defaults, advance); });
+      .forEach(g => { html += renderService(byGrp[g], D.services[g], from, effTo, fD, tD, defaults, advance); });
 
     /* If this journey crosses the city but only one way is published, say the other is
        not there — so during disruption the driver knows the alternative isn't an option
@@ -698,7 +745,7 @@ function render(){
       }
     }
 
-    html = `<div class="sec"><div class="sech">Results — ${esc(from)} to ${esc(to)}</div>${html}${onlyNote}</div>`;
+    html = `<div class="sec"><div class="sech">Results — ${esc(from)} to ${esc(to)}</div>${midNote}${html}${onlyNote}</div>`;
   } else {
     /* no IBIS record. A move within one station carries no passengers, so it runs
        Not In Service rather than having no code at all. */
@@ -715,7 +762,7 @@ function render(){
             There may be no through service between these two points.
           </div></div></div>`;
     html = `<div class="sec"><div class="sech">Results — ${esc(from)} to ${esc(to)}</div>
-      <div class="card">${head}${renderTmsFor(from, to, '', null, null)}</div></div>`;
+      ${midNote}<div class="card">${head}${renderTmsFor(from, effTo, '', null, null)}</div></div>`;
   }
 
   box.innerHTML = html;
@@ -848,6 +895,13 @@ function tmsSingle(from, target, cc, grp, beyond){
     }
   }
   if (opts){
+    /* src === here means a code does start here after all (the destination was a bare
+       terminal that only its platform tokens matched) — show it plainly, no note. */
+    if (src === fB){
+      return `<div class="blk tms">
+        <span class="tag t">TMS — DRIVING ROUTE</span>
+        ${tmsOptions(opts)}${beyond}</div>`;
+    }
     const lines = [...new Set(opts.map(e => e.line))];
     return `<div class="blk tms">
       <span class="tag t">TMS — DRIVING ROUTE</span>

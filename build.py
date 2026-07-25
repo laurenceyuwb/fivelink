@@ -57,6 +57,20 @@ LINES = {
 # and a different IBIS code, so the link has to exist in the network.
 BYPASS_LINKS = [("BDW", "HBC")]
 
+# Most stations are never a destination in their own right — you cannot show "to
+# Baguley", because no service terminates there. To carry passengers to such a stop you
+# run the line's normal terminal service and detrain at the stop with the display set to
+# Not In Service. These are the terminal pairs, in order of how normal each is; the far
+# end of a pair, past the stop the driver wants, is the terminal to announce to.
+TERMINAL_LINES = [
+    ("ALT", "BRY"), ("ALT", "PIC"), ("ALT", "VEL"),
+    ("BRY", "PIC"),
+    ("ECC", "ASH"), ("MEC", "ASH"), ("MEC", "VEL"),
+    ("EDD", "SHC"), ("EDD", "RTC"),
+    ("TRC", "DCF"), ("TRC", "CRP"),
+    ("AIR", "VIC"),
+]
+
 # The city centre is a mesh rather than a line, so its links are listed as pairs.
 CITY_LINKS = [
     ("CNK", "DCF"), ("DCF", "SPS"),                  # in from Cornbrook
@@ -390,6 +404,8 @@ payload = {
     "stationLines": _station_lines(LINES),
     "net": _network(LINES, CITY_LINKS + BYPASS_LINKS),
     "nets": _crossing_nets(LINES, BYPASS_LINKS),
+    "ibisDests": sorted({e["t"] for e in ibis}),
+    "terminalLines": TERMINAL_LINES,
     "lineSeq": {k: v.split() for k, v in LINES.items()},
     "lineNames": {k: k.replace("_", " ").title() + " line" for k in LINES},
     "ccPath": cc_path,
