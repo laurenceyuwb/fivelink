@@ -843,6 +843,26 @@ function ibisTierCard(label, tag, rows, subNote){
     </div></div>`;
 }
 
+/* Which face of a station a journey arrives at is a fact of direction: heading toward
+   town it is the inbound platform, away from town the outbound. A journey arrives at
+   `tB` heading inbound exactly when `tB` lies on its way to the heart of the crossing
+   (St Peter's Square) — tried on each crossing's own network. So a pick of PIC(IB)
+   from Bury can be refused outright: from that side the tram arrives outbound, and
+   only a turnback would ever put it on the inbound face. */
+function arrivalMatches(fB, tB, sfx){
+  let seen = false;
+  for (const cc in D.nets){
+    const net = D.nets[cc], dF = netDist(fB, net);
+    if (!(tB in dF) || !('SPS' in dF)) continue;
+    const dT = netDist(tB, net);
+    if (!('SPS' in dT)) continue;
+    seen = true;
+    const inboundAtT = dF[tB] + dT['SPS'] === dF['SPS'];
+    if (sfx === 'IB' ? inboundAtT : !inboundAtT) return true;
+  }
+  return seen ? false : true;    // can't tell — don't block
+}
+
 /* ---------------------------------------------------------------- render */
 function render(){
   const box = $('results');
@@ -861,6 +881,30 @@ function render(){
   }
 
   const fB = baseOf(from), tB0 = baseOf(to);
+
+  /* A platform pick means that platform — never silently answered with another one.
+     With no row setting to the picked face: an inbound/outbound face the journey's
+     direction cannot arrive at is refused outright (only a turnback would reach it);
+     otherwise the station's real routes are shown under a note naming the mismatch. */
+  const toSfx = sufOf(to);
+  if (toSfx && fB !== tB0 && !D.depotGates[tB0] && !legRows(from, to, '').length){
+    if ((toSfx === 'IB' || toSfx === 'OB') && !arrivalMatches(fB, tB0, toSfx)){
+      box.innerHTML = `<div class="sec">
+        <div class="sech">Results — ${esc(from)} to ${esc(to)}</div>
+        <div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
+          <div>${tok(to)} <b>cannot be reached from ${esc(fB)}</b> in this direction —
+          only a turnback would put the tram on that face. No single code sets it.
+          </div></div>${browseFrom(from, '')}</div></div></div>`;
+      return;
+    }
+    const body = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
+        <div>No route code sets to ${tok(to)} itself — the routes serving
+        <b>${esc(tB0)}</b> from ${esc(fB)}:</div></div></div></div>`
+      + renderJourney(from, tB0);
+    box.innerHTML = `<div class="sec">
+      <div class="sech">Results — ${esc(from)} to ${esc(to)}</div>${body}</div>`;
+    return;
+  }
 
   /* If no driving route sets to `to` (it's a mid-line stop, not a turnback), show the
      codes in one order — specific, then nearest turnback, then full line, then every

@@ -57,6 +57,7 @@ _2026-07-26 · 每條規則後面括住 app 目前嘅做法，方便你逐條對
 25. 表入面有寫明 IB/OB/CT 嘅，係**有意思、唔同位置**：QNS 兩邊月台都做調頭 → QNS(IB)/QNS(OB) 分開揀；CRP、SHC 各有第三個 TB 月台。
 26. IB/OB 一般情況摺埋入純站名（唔影響搜尋）；siding/TB/CT 就獨立列出。
 26a. **市中心邊界站要 IB/OB/CT 齊晒獨立揀**：**PIC**(IB/OB/SS)、**VIC**(IB/CT/OB/MG)、**DCF**(IB/OB/CT)。VIC(CT/OB) 只係表入面嘅記法，揀 CT 或 OB 都配到佢。
+26c. **月台揀咗就要當真**：揀咗嘅月台冇碼設到時 —— 方向到唔到嘅 IB/OB 面（例：BRY→PIC(IB)、BRY→DCF(IB)、ALT→DCF(OB)）直接答「呢個方向到唔到，要調頭，冇單一碼」；方向到得到但冇專屬碼嘅（例：BRY→DCF(OB)）就註明「冇碼設到呢個面」再列出該站真正有嘅路線（會顯示真實月台 token，如 DCF (Centre platform)）。判斷方法：到站嗰刻向城 = IB 面、離城 = OB 面（以去 SPS 嘅路徑計，每條過城網獨立試）。
 26b. **月台一律由司機自己揀，app 唔好自動按方向推算** —— 終站往往用 CT（例：機場線 LN 6／RC 2／IBIS 7011 終 VIC(CT)），disruption 時又會改道去 VIC(CT)，方向推算唔可靠。
 27. 站名清單只有車站、冇 siding —— siding 只喺 TMS 出現：IWM(TB)、VEL(TB)（喺 SPC 同 VEL 之間，去嗰度 = 服務喺 SPC 完、之後入 TB）、CNK(SG)、PIC(SS)（起點 siding，下一站 PIC(IB)）、VIC(MG) 等。
 28. **PIC 做總站只用 PIC(OB)**，PIC(IB) 從來唔做總站。DCF 有三個月台（CT/IB/OB）。
