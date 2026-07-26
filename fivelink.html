@@ -492,10 +492,18 @@ function upstreamOn(ccKey, net, cur, dest, rows, keyOf){
    network and the nearest hit wins — otherwise a Shudehill run would be missed because
    the same journey is shorter via Exchange Square. */
 function upstreamPick(cur, dest, rows, keyOf){
+  /* The crossings tie when the same journey exists both ways (Bury to Trafford Bar is
+     1507 on 1CC and 1607 on 2CC, same distance) — merge equal-steps results so the
+     driver sees both options, not just whichever crossing was tried first. */
   let best = null;
   for (const cc in D.nets){
     const cand = upstreamOn(cc, D.nets[cc], cur, dest, rows, keyOf);
-    if (cand && (!best || cand.steps < best.steps)) best = cand;
+    if (!cand) continue;
+    if (!best || cand.steps < best.steps){
+      best = { steps: cand.steps, rows: cand.rows.slice() };
+    } else if (cand.steps === best.steps){
+      for (const r of cand.rows) if (best.rows.indexOf(r) < 0) best.rows.push(r);
+    }
   }
   return best;
 }
@@ -812,7 +820,13 @@ function renderJourney(from, to){
           <b>No IBIS code published</b> for ${esc(fB)} → ${esc(tB)}.
           There may be no through service between these two points.
         </div></div></div>`;
-  return `<div class="card">${head}${renderTmsFor(from, to, '', null, null)}</div>`;
+  /* renderTmsFor returns {codes, notes} — lay them out the same way as a service card */
+  const t = renderTmsFor(from, to, '', null, null);
+  const pair = t.codes
+    ? `<div class="pair"><div class="half t"><div class="plab">LN / RC</div>${t.codes}</div></div>`
+    : '';
+  return `<div class="card">${head}${pair}${
+    t.notes ? `<div class="notes">${t.notes}</div>` : ''}</div>`;
 }
 
 /* The nearest terminal is only an IBIS choice — no route is ever set "to Sale" from
