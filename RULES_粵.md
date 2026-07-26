@@ -47,8 +47,7 @@ _2026-07-26 · 每條規則後面括住 app 目前嘅做法，方便你逐條對
     - 由 **EDD/AIR 方向**返 → …SWR…**FIR** → TRD（閘 3）
     - 由**其他任何方向（經市區）** → …CNK、**TFB** → TRD（閘 2）
     所以 Ashton 線、Rochdale 線（或 SHC 短版）去 TRD 都係 **TFB** 清客。三個閘之後**直入廠，唔使 NIS**。
-    - **ECC 班次**：同 TRD 相反方向（匯合 POM 入城），預設喺 **VEL(TB) 調頭或行到 ASH** 先返廠（即 TFB）；disruption 時可用其他有 signal 掉頭點。
-    - **TRC 班次**：同 TRD 相反方向，預設喺 **DCF 調頭**（或行到 **CRP** 折返）再入 TRD；disruption 時可用其他有 signal 掉頭點。
+    - **ECC／TRC 班次**（營運知識，app 唔顯示提示）：兩者匯合 POM 入城，同 TRD **相反方向**，必須先調頭。預設：TRC 喺 **DCF**（或行到 **CRP** 折返）；ECC 喺 **VEL(TB)** 或行到 **ASH**。Disruption 時可用其他有 signal 掉頭點 —— 呢個正正係要 TMS code 嘅原因。司機識做，app 只需照常俾第二段嘅碼（如 DCF→TRD、ASH→TRD）。
 23. **QRD**：Bury 方向 → **ABM**；Rochdale 方向 → **MON**；經市區 → **VIC** 清客。ABM／VIC 之後嗰段**仲會經 QNS，要 IBIS 2（NIS）**；MON 入 Monsall 閘唔使。QNS 只係緊急/受阻時嘅清客選擇。
 24. QRD→QNS(IB)：任何 LN 配 RC 48，到 QNS IB 月台再改下一個 RC。
 24a. IBIS 本質係**一個站名清單**，顯示可以向前或向後 roll（實體調頭就只有 MEC）。
@@ -70,6 +69,7 @@ _2026-07-26 · 每條規則後面括住 app 目前嘅做法，方便你逐條對
     4. 之後先顯示「Every route you can set from X」俾司機自己揀
 33. 上面所有建議必須**同一條路線、同一方向**。
 34. IBIS 揾唔到專屬碼 → 提示：「No specific IBIS code from X — the nearest one is from Y」（唔使解釋機制，司機識）。
+34a. **借用嘅 IBIS**（唔係專屬、又唔係全線預設，即由後面站借嚟）顯示時**加星號**，例：`1607*`。專屬碼／全線預設碼無星。
 35. TMS 揾唔到專屬碼 → 提示：「There is no specific TMS code for the journey from A to B — please set the code as far as you can and re-check on arrival」。
 36. 中途站（冇 RC set 到嘅站，例：BRK、DAN）→「No specific route code sets to X…Run a terminal service…set IBIS 2 on arrival」，然後照次序 32 顯示。
 37. 司機通常只有 **5–10 秒**揾碼 —— 碼要大、要靚、要快揾到。
