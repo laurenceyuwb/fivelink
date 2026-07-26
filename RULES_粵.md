@@ -47,8 +47,8 @@ _2026-07-26 · 每條規則後面括住 app 目前嘅做法，方便你逐條對
     - 由 **EDD/AIR 方向**返 → …SWR…**FIR** → TRD（閘 3）
     - 由**其他任何方向（經市區）** → …CNK、**TFB** → TRD（閘 2）
     所以 Ashton 線、Rochdale 線（或 SHC 短版）去 TRD 都係 **TFB** 清客。三個閘之後**直入廠，唔使 NIS**。
-    - **ECC 班次**：通常先喺 **ASH 調頭**，變咗「Ashton 線」先返廠（即 TFB）。
-    - **TRC 班次**：先去 **CRP**（延長版終點）再 CRP→TRD，或者喺 **DCF 調頭**再 DCF→TRD。
+    - **ECC 班次**：同 TRD 相反方向（匯合 POM 入城），預設喺 **VEL(TB) 調頭或行到 ASH** 先返廠（即 TFB）；disruption 時可用其他有 signal 掉頭點。
+    - **TRC 班次**：同 TRD 相反方向，預設喺 **DCF 調頭**（或行到 **CRP** 折返）再入 TRD；disruption 時可用其他有 signal 掉頭點。
 23. **QRD**：Bury 方向 → **ABM**；Rochdale 方向 → **MON**；經市區 → **VIC** 清客。ABM／VIC 之後嗰段**仲會經 QNS，要 IBIS 2（NIS）**；MON 入 Monsall 閘唔使。QNS 只係緊急/受阻時嘅清客選擇。
 24. QRD→QNS(IB)：任何 LN 配 RC 48，到 QNS IB 月台再改下一個 RC。
 24a. IBIS 本質係**一個站名清單**，顯示可以向前或向後 roll（實體調頭就只有 MEC）。

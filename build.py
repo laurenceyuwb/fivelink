@@ -162,6 +162,23 @@ DEPOT_GATES = {
     ],
 }
 
+# From the Eccles / Trafford Park corridor the tram merges at Pomona heading INTO town —
+# the opposite direction to Trafford Depot — so it must reverse somewhere first, then
+# approach through Trafford Bar. The defaults: a TRC tram turns at Deansgate (or runs to
+# Crumpsall and back); an ECC tram turns at the Velopark turnback or runs through to
+# Ashton. In disruption any signalled turnback may be used instead — which is exactly
+# why the TMS codes exist. `show` = which second-leg journeys to lay out in full.
+DEPOT_REVERSAL = {
+    "TRD": [
+        {"stops": "TRC EVC PWY VIL IWM WSD POM".split(),
+         "show": ["DCF", "CRP"],
+         "text": "turn back at DCF, or run to CRP and come back"},
+        {"stops": "ECC LDW WST LGW BDW MEC HBC ANC SFQ EXQ".split(),
+         "show": ["ASH"],
+         "text": "turn back at VEL(TB), or run through to ASH"},
+    ],
+}
+
 # Instructions that sit beside the TMS table, tied to the rows they belong to.
 ROW_NOTES = {
     "VIC(CT)>VIC(MG)": "Route from Victoria centre platform to Millgate siding via "
@@ -407,6 +424,7 @@ payload = {
     "tmsOrig": sorted(tms_orig),
     "noThrough": sorted(NO_THROUGH),
     "depotGates": DEPOT_GATES,
+    "depotReversal": DEPOT_REVERSAL,
     "notInService": NOT_IN_SERVICE,
     "stationLines": _station_lines(LINES),
     "net": _network(LINES, CITY_LINKS + BYPASS_LINKS),
