@@ -600,17 +600,11 @@ function detrainFor(depot, other){
 
 /* Any qualification attached to a detrain stop — the line it applies to, and
    whether it is only available on the last trip. */
-function depotQual(d, stop){
-  /* Which line / which trip a rule belongs to is routing detail the driver doesn't
-     need on screen — the detrain stop itself is the answer. Only the emergency
-     alternative (and the rare can't-tell fallback) are worth words. */
-  const bits = [];
-  if (d.emerg && d.emerg.length)
-    bits.push('In an emergency or during disruption you may detrain at '
-      + d.emerg.map(s => `<b>${esc(s)}</b> (${esc(nameOf(s))})`).join(' or ') + ' instead.');
-  if (d.unsure)
-    bits.push('Line not recognised from the other end of this journey — all options shown.');
-  return bits.length ? `<div style="margin-top:6px">${bits.join(' ')}</div>` : '';
+function depotQual(){
+  /* The detrain stop itself is the whole answer — which line, which trip, and the
+     emergency alternatives are all knowledge the driver already carries, so the note
+     stays to one sentence. */
+  return '';
 }
 
 /* The depot run itself, once everybody is off. Where it still calls at a passenger
