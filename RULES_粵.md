@@ -40,11 +40,18 @@ _2026-07-26 · 每條規則後面括住 app 目前嘅做法，方便你逐條對
 19. **MEC 特例**：所有車 Harbour City→MEC 之後**調頭**先去 Broadway（反方向同理）。所以 `v MEC` 班次 = **一個 IBIS 碼 + 兩組 LN/RC**（喺 MEC 斬開），**直達碼唔可以攞嚟用**。
 20. 趕時間時可以跳過 MEC：**BDW ↔ HBC 直達**（要另一組 RC + 另一個 IBIS）。
 
-## E. 車廠（Depot）
-21. 車廠冇乘客目的地 —— IBIS set 去**閘前最後一個客站**，喺嗰度**清晒客**。
-22. **TRD**：Altrincham 線 → OLD **或 TFB**；Didsbury/Airport 線 → FIR **或 TFB**；Ashton/Trafford Park → TFB。**TFB 係所有入 TRD 路線共同嘅閘前站**。OLD/FIR/TFB 之後**直入廠，唔使 NIS**。
-23. **QRD**：除 Rochdale 線（→MON）同 Bury 線（→ABM，入城前）外，一律經 VIC 清客。**清客站→QRD 嗰段中途仲有 QNS，所以要 IBIS 2（NIS）**。QNS 本身只係緊急/受阻時嘅清客選擇。
+## E. 車廠（Depot）— 按「路線方向入邊個閘」，唔係按線名
+21. 車廠冇乘客目的地 —— IBIS set 去**閘前最後一個客站**，喺嗰度**清晒客**。清客站由 **from→to 條路實際入邊個閘**決定（睇中途站、單一方向），線名只係大約講法。
+22. **TRD** 位於 OLD、TFB、FIR 三者之間，三個閘：
+    - 由 **ALT 方向**返 → …**OLD** → TRD（閘 1）
+    - 由 **EDD/AIR 方向**返 → …SWR…**FIR** → TRD（閘 3）
+    - 由**其他任何方向（經市區）** → …CNK、**TFB** → TRD（閘 2）
+    所以 Ashton 線、Rochdale 線（或 SHC 短版）去 TRD 都係 **TFB** 清客。三個閘之後**直入廠，唔使 NIS**。
+    - **ECC 班次**：通常先喺 **ASH 調頭**，變咗「Ashton 線」先返廠（即 TFB）。
+    - **TRC 班次**：先去 **CRP**（延長版終點）再 CRP→TRD，或者喺 **DCF 調頭**再 DCF→TRD。
+23. **QRD**：Bury 方向 → **ABM**；Rochdale 方向 → **MON**；經市區 → **VIC** 清客。ABM／VIC 之後嗰段**仲會經 QNS，要 IBIS 2（NIS）**；MON 入 Monsall 閘唔使。QNS 只係緊急/受阻時嘅清客選擇。
 24. QRD→QNS(IB)：任何 LN 配 RC 48，到 QNS IB 月台再改下一個 RC。
+24a. IBIS 本質係**一個站名清單**，顯示可以向前或向後 roll（實體調頭就只有 MEC）。
 
 ## F. 月台／側線
 25. 表入面有寫明 IB/OB/CT 嘅，係**有意思、唔同位置**：QNS 兩邊月台都做調頭 → QNS(IB)/QNS(OB) 分開揀；CRP、SHC 各有第三個 TB 月台。

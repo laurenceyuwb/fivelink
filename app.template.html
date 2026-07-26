@@ -575,27 +575,30 @@ function tmsReaches(from, to){
   return legRows(from, to, '').length > 0 || !!upstreamTms(from, to);
 }
 
-/* Where passengers come off for a depot move. The stop depends on the line the tram
-   is coming off, so the other end of the journey selects the rule. If that end is on
-   no line we recognise, every option is offered rather than a guess. */
+/* Where passengers come off for a depot move. A depot is entered through one of its
+   gates, and which gate is a fact of the route's direction, never of a line name — so
+   the gate is chosen by which gate-stop the journey from `other` reaches first over the
+   real network. Trafford Depot: OLD from the Altrincham side, FIR from the East
+   Didsbury / Airport side, TFB from town. Queens Road Depot: ABM from Bury, MON from
+   Rochdale, and from town the detrain is Victoria with the leg past Queens Road run
+   Not In Service. */
 function detrainFor(depot, other){
-  const rules = D.depotRules[depot];
-  if (!rules) return null;
-  const lines = D.stationLines[other] || [];
-  const hit = rules.filter(r => !r.lines.length || r.lines.some(l => lines.includes(l)));
-  const use = hit.length ? hit : rules;
-  const stops = [], emerg = [], notes = {}, via = {}, nis = {};
-  use.forEach(r => r.stops.forEach(s => {
-    const bucket = r.emergency ? emerg : stops;
-    if (!bucket.includes(s)) bucket.push(s);
-    if (r.note && !(s in notes)) notes[s] = r.note;
-    if (r.lines.length && !(s in via)) via[s] = r.lines;
-    if (r.notInService) nis[s] = true;
-  }));
-  /* if only emergency rules matched, they are all there is */
-  return { stops: stops.length ? stops : emerg,
-           emerg: stops.length ? emerg : [],
-           notes, via, nis, unsure: !hit.length };
+  const gates = D.depotGates && D.depotGates[depot];
+  if (!gates) return null;
+  let best = null;
+  for (const g of gates){
+    let dmin = Infinity;
+    for (const cc in D.nets){
+      const d = netDist(other, D.nets[cc]);
+      if ((g.stop in d) && d[g.stop] < dmin) dmin = d[g.stop];
+    }
+    if (dmin < Infinity && (!best || dmin < best.d)) best = { d: dmin, g };
+  }
+  if (!best) return null;
+  /* standing at the gate stop itself (e.g. at QNS for QRD), that IS the detrain */
+  const stop = (other === best.g.stop) ? best.g.stop : best.g.detrain;
+  const nis = {}; if (best.g.nis) nis[stop] = true;
+  return { stops: [stop], emerg: [], notes: {}, via: {}, nis: nis, unsure: false };
 }
 
 /* Any qualification attached to a detrain stop — the line it applies to, and
@@ -864,7 +867,7 @@ function render(){
      route the driver could set — so whatever they need is found in a few seconds. A
      dedicated IBIS for the stop itself (Sale has 1010) still shows, as the specific
      tier. Stops a route can reach, and depots, keep the normal single card. */
-  const needsTerminal = !D.depotRules[tB0] && fB !== tB0 && !tmsReaches(fB, tB0);
+  const needsTerminal = !D.depotGates[tB0] && fB !== tB0 && !tmsReaches(fB, tB0);
   let dflt = null, near = null;
   if (needsTerminal){
     near = nearestTerminal(fB, tB0);
@@ -952,7 +955,7 @@ function renderService(rows, svc, from, to, fD, tD, defaults, advance){
   let tmsCells = t.codes, tmsNotes = t.notes;
 
   /* If the destination *is* a TMS point but the service runs further, offer that too. */
-  if (destIsTmsPoint && !via && !D.depotRules[tB] && anchor && anchor !== tB
+  if (destIsTmsPoint && !via && !D.depotGates[tB] && anchor && anchor !== tB
       && legRows(from, anchor, cc).length){
     tmsNotes += `<div class="note"><span class="ic">!</span><div>If running the full
       service to <b>${esc(anchor)}</b>, the codes are:</div></div>

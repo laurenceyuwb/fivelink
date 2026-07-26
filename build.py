@@ -133,32 +133,32 @@ def _crossing_nets(lines, bypass):
 # display has to read Not In Service to stop anyone boarding.
 NOT_IN_SERVICE = "2"
 
-_QRD_ALL = ["bury", "altrincham", "trafford_park", "airport",
-            "ashton", "eccles", "didsbury"]
-
-DEPOT_RULES = {
-    "QRD": [   # Queens Road Depot
-        {"stops": ["MON"], "lines": ["rochdale"], "note":
-            "last stop for anywhere between Victoria and Rochdale"},
-        # off the Bury line the depot is reached before the city — Abraham Moss is the
-        # last stop, no need to run down to Victoria at all
-        {"stops": ["ABM"], "lines": ["bury"], "note": "", "notInService": True},
-        {"stops": ["VIC"], "lines": ["altrincham", "trafford_park", "airport"],
-                           "note": "", "notInService": True},
-        {"stops": ["VIC"], "lines": ["ashton", "eccles", "didsbury"],
-                           "note": "last trip only", "notInService": True},
-        {"stops": ["QNS"], "lines": _QRD_ALL,
-                           "note": "", "emergency": True, "notInService": True},
+# A depot's detrain stop depends on which GATE the route arrives at, and that is a fact
+# of direction, not of line name — a Rochdale tram and an Ashton tram both reach Trafford
+# Depot through town and Trafford Bar. So each depot lists its gates: the stop just
+# outside each gate, the stop passengers actually come off at, and whether the remaining
+# run still passes a platform (Not In Service). The app picks the gate nearest the
+# journey's origin over the real network — from→to decides, never the line name.
+#   TRD sits between OLD (gate 1, from the Altrincham side), TFB (gate 2, from town)
+#   and FIR (gate 3, from the East Didsbury / Airport side).
+#   QRD: ABM from the Bury side (still passes Queens Road → NIS), MON from the Rochdale
+#   side, and from town the detrain is VIC with the QNS-passing leg run Not In Service.
+DEPOT_GATES = {
+    "TRD": [
+        {"stop": "OLD", "detrain": "OLD", "nis": False},
+        {"stop": "TFB", "detrain": "TFB", "nis": False},
+        {"stop": "FIR", "detrain": "FIR", "nis": False},
     ],
-    "TRD": [   # Trafford Depot — TFB is the shared junction, a valid last stop off
-        #          every approach; OLD / FIR are the line-specific alternatives.
-        {"stops": ["OLD", "TFB"], "lines": ["altrincham"], "note": ""},
-        {"stops": ["FIR", "TFB"], "lines": ["didsbury", "airport"], "note": ""},
-        {"stops": ["TFB"], "lines": ["ashton", "trafford_park"], "note": ""},
-        {"stops": ["TFB"], "lines": [], "note": ""},
+    # QNS is listed before MON: both sit one stop off Victoria, so from town they tie
+    # on distance, and the town approach enters by the Queens Road gate — first-listed
+    # wins a tie. From the Rochdale side MON is strictly nearer, so it still wins there.
+    "QRD": [
+        {"stop": "ABM", "detrain": "ABM", "nis": True},
+        {"stop": "QNS", "detrain": "VIC", "nis": True},
+        {"stop": "MON", "detrain": "MON", "nis": False},
     ],
-    "MDTB": [  # Monsall Depot exit turnback
-        {"stops": ["MON"], "lines": [], "note": ""},
+    "MDTB": [
+        {"stop": "MON", "detrain": "MON", "nis": False},
     ],
 }
 
@@ -406,7 +406,7 @@ payload = {
     "tmsDest": sorted(tms_dest),
     "tmsOrig": sorted(tms_orig),
     "noThrough": sorted(NO_THROUGH),
-    "depotRules": DEPOT_RULES,
+    "depotGates": DEPOT_GATES,
     "notInService": NOT_IN_SERVICE,
     "stationLines": _station_lines(LINES),
     "net": _network(LINES, CITY_LINKS + BYPASS_LINKS),
