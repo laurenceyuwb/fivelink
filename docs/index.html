@@ -933,16 +933,10 @@ function renderService(rows, svc, from, to, fD, tD, defaults, advance){
         No specific IBIS code from <b>${esc(fB)}</b> — the nearest one is from
         <b>${esc(e.f)}</b>.</div></div>`;
     }
+    /* A depot destination: the codes say it all — the IBIS names the detrain stop and
+       the Not In Service leg is shown as its own code below. No reminder text. */
     if (e.t !== tB && tD){
-      ibNotes += `<div class="note"><span class="ic">!</span><div>
-        Remember to detrain passengers at <b>${esc(e.t)}</b> (${esc(nameOf(e.t))}) — the
-        last stop before the ${esc(tB)} gate.${depotQual(tD, e.t)}</div></div>`
-        + nisBlock(tD, e.t, tB);
-    } else if (!advance && e.f !== fB && fD){
-      ibNotes += `<div class="note"><span class="ic">!</span><div>
-        <b>${esc(fB)}</b> — ${esc(nameOf(fB))} — is a depot. This code runs from
-        <b>${esc(e.f)}</b> (${esc(nameOf(e.f))}), the first stop after the gate.
-        ${depotQual(fD, e.f)}</div></div>`;
+      ibNotes += nisBlock(tD, e.t, tB);
     }
   });
 
