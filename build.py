@@ -199,6 +199,16 @@ POINT_OVERRIDES = {
     # right. From the Bury side a tram reaches OLD by running the Altrincham service
     # through the outbound platform — no code names OLD(OB), so plain OLD covers that.
     "OLD": ["OLD", "OLD(IB)"],
+    # Piccadilly's three positions are all real choices. Moving away from town a tram
+    # passes PIC(OB); moving toward town, PIC(IB) — except that a tram terminating AT
+    # Piccadilly always takes the outbound platform, which is why the terminal routes
+    # in the table are ASH→PIC(OB) and the siding beyond is PIC(SS).
+    "PIC": ["PIC(IB)", "PIC(OB)", "PIC(SS)"],
+    # Victoria's four positions. VIC(CT/OB) is a table token, not a place — a row so
+    # marked answers to a pick of either the centre or the outbound platform.
+    "VIC": ["VIC(IB)", "VIC(CT)", "VIC(OB)", "VIC(MG)"],
+    # Deansgate-Castlefield's three platforms.
+    "DCF": ["DCF(IB)", "DCF(OB)", "DCF(CT)"],
 }
 
 SUFFIX = {
