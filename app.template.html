@@ -601,11 +601,10 @@ function detrainFor(depot, other){
 /* Any qualification attached to a detrain stop — the line it applies to, and
    whether it is only available on the last trip. */
 function depotQual(d, stop){
+  /* Which line / which trip a rule belongs to is routing detail the driver doesn't
+     need on screen — the detrain stop itself is the answer. Only the emergency
+     alternative (and the rare can't-tell fallback) are worth words. */
   const bits = [];
-  if (d.via && d.via[stop])
-    bits.push('Applies to the ' + d.via[stop].map(l => D.lineNames[l]).join(' / ') + '.');
-  if (d.notes && d.notes[stop])
-    bits.push('<b>' + esc(d.notes[stop]) + '.</b>');
   if (d.emerg && d.emerg.length)
     bits.push('In an emergency or during disruption you may detrain at '
       + d.emerg.map(s => `<b>${esc(s)}</b> (${esc(nameOf(s))})`).join(' or ') + ' instead.');
