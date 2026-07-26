@@ -868,7 +868,7 @@ function render(){
   if (dflt){
     const specific = D.ibis.filter(e => e.f === fB && e.t === tB0);
     const note = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-      <div>No driving route sets to <b>${esc(tB0)}</b> — ${esc(nameOf(tB0))}. Run a
+      <div>No specific route code sets to <b>${esc(tB0)}</b> — ${esc(nameOf(tB0))}. Run a
       terminal service below and set <b>IBIS 2 — Not In Service</b> on arrival${
         specific.length ? `, or use the dedicated ${esc(tB0)} display` : ''}.</div></div></div></div>`;
 
