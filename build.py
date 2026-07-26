@@ -150,13 +150,11 @@ DEPOT_RULES = {
         {"stops": ["QNS"], "lines": _QRD_ALL,
                            "note": "", "emergency": True, "notInService": True},
     ],
-    "TRD": [   # Trafford Depot
-        {"stops": ["OLD"], "lines": ["altrincham"], "note": ""},
-        {"stops": ["FIR"], "lines": ["didsbury", "airport"], "note": ""},
-        {"stops": ["TFB"], "lines": ["ashton", "trafford_park"],
-                           "note": "last trip only"},
-        # Trafford Bar is the junction every approach passes, so it is the answer
-        # whatever line the tram is coming off — including the Bury line.
+    "TRD": [   # Trafford Depot — TFB is the shared junction, a valid last stop off
+        #          every approach; OLD / FIR are the line-specific alternatives.
+        {"stops": ["OLD", "TFB"], "lines": ["altrincham"], "note": ""},
+        {"stops": ["FIR", "TFB"], "lines": ["didsbury", "airport"], "note": ""},
+        {"stops": ["TFB"], "lines": ["ashton", "trafford_park"], "note": ""},
         {"stops": ["TFB"], "lines": [], "note": ""},
     ],
     "MDTB": [  # Monsall Depot exit turnback

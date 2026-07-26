@@ -42,7 +42,7 @@ _2026-07-26 · 每條規則後面括住 app 目前嘅做法，方便你逐條對
 
 ## E. 車廠（Depot）
 21. 車廠冇乘客目的地 —— IBIS set 去**閘前最後一個客站**，喺嗰度**清晒客**。
-22. **TRD**：Altrincham 線 → OLD；Didsbury/Airport 線 → FIR；Ashton/Trafford Park（尾班）→ TFB。OLD/FIR/TFB 之後**直入廠，唔使 NIS**。
+22. **TRD**：Altrincham 線 → OLD **或 TFB**；Didsbury/Airport 線 → FIR **或 TFB**；Ashton/Trafford Park → TFB。**TFB 係所有入 TRD 路線共同嘅閘前站**。OLD/FIR/TFB 之後**直入廠，唔使 NIS**。
 23. **QRD**：除 Rochdale 線（→MON）同 Bury 線（→ABM，入城前）外，一律經 VIC 清客。**清客站→QRD 嗰段中途仲有 QNS，所以要 IBIS 2（NIS）**。QNS 本身只係緊急/受阻時嘅清客選擇。
 24. QRD→QNS(IB)：任何 LN 配 RC 48，到 QNS IB 月台再改下一個 RC。
 
