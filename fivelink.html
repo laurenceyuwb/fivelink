@@ -894,9 +894,9 @@ function renderService(rows, svc, from, to, fD, tD, defaults, advance){
   /* Left = driving (LN/RC), right = IBIS. IBIS alone if there are no simple codes. */
   const pair = tmsCells
     ? `<div class="pair">
-        <div class="half t"><div class="plab">Driving · LN / RC</div>${tmsCells}</div>
+        <div class="half t"><div class="plab">LN / RC</div>${tmsCells}</div>
         <div class="half i"><div class="plab">IBIS</div>${ibCells}</div></div>`
-    : `<div class="pair"><div class="half i"><div class="plab">IBIS — passenger display</div>${ibCells}</div></div>`;
+    : `<div class="pair"><div class="half i"><div class="plab">IBIS</div>${ibCells}</div></div>`;
 
   const notes = (ibNotes + tmsNotes)
     ? `<div class="notes">${ibNotes}${tmsNotes}</div>` : '';
