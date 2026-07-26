@@ -862,26 +862,6 @@ function render(){
 
   const fB = baseOf(from), tB0 = baseOf(to);
 
-  /* From the Eccles / Trafford Park corridor the tram merges at Pomona heading INTO
-     town — the opposite direction to Trafford Depot — so it must reverse first, then
-     approach through Trafford Bar. Show the default turnback plan, then the second
-     leg in full. In disruption any signalled turnback does the same job. */
-  const rev = D.depotReversal && D.depotReversal[tB0]
-    && D.depotReversal[tB0].find(r => r.stops.indexOf(fB) >= 0);
-  if (rev){
-    let body = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-      <div>From <b>${esc(fB)}</b> the tram runs in the <b>opposite direction</b> to
-      ${esc(tB0)} — <b>${esc(rev.text)}</b>, then approach ${esc(tB0)} as below. During
-      disruption any signalled turnback may be used instead.</div></div></div></div>`;
-    rev.show.forEach(v => {
-      body += `<div class="optlbl">After turning back — ${esc(v)} → ${esc(tB0)}</div>`
-        + renderJourney(v, to);
-    });
-    box.innerHTML = `<div class="sec">
-      <div class="sech">Results — ${esc(from)} to ${esc(to)}</div>${body}</div>`;
-    return;
-  }
-
   /* If no driving route sets to `to` (it's a mid-line stop, not a turnback), show the
      codes in one order — specific, then nearest turnback, then full line, then every
      route the driver could set — so whatever they need is found in a few seconds. A
@@ -938,8 +918,11 @@ function renderService(rows, svc, from, to, fD, tD, defaults, advance){
     if (e.vmec) pills.push('via MediaCityUK');
     if (e.note) pills.push(e.note);
 
+    /* a borrowed code — neither specific to this journey nor its full-line default —
+       is starred, so the driver sees at a glance it starts from somewhere behind */
+    const star = advance && e.f !== fB ? '*' : '';
     ibCells += `<div class="ibc">
-      <div class="code">${esc(e.code)}</div>
+      <div class="code">${esc(e.code)}${star}</div>
       <div class="od">${esc(e.f)} <span class="arw">→</span> ${esc(e.t)}</div>
       <div class="sub">${esc(nameOf(e.f))} to ${esc(nameOf(e.t))}</div>
       <div>${pills.map(p => `<span class="pill${p === 'DEFAULT' ? ' hi' : ''}">${esc(p)}</span>`).join('')}</div>
