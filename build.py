@@ -194,6 +194,11 @@ POINT_OVERRIDES = {
     "QNS": ["QNS(IB)", "QNS(OB)"],
     "CRP": ["CRP", "CRP(TB)"],
     "SHC": ["SHC", "SHC(TB)"],
+    # Old Trafford is a signalled turnback worked on the inbound platform: the route to
+    # it is CNK→OLD(IB) (LN 1/2/3, RC 29), so OLD(IB) must be pickable in its own
+    # right. From the Bury side a tram reaches OLD by running the Altrincham service
+    # through the outbound platform — no code names OLD(OB), so plain OLD covers that.
+    "OLD": ["OLD", "OLD(IB)"],
 }
 
 SUFFIX = {

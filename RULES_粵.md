@@ -57,6 +57,7 @@ _2026-07-26 · 每條規則後面括住 app 目前嘅做法，方便你逐條對
 26. IB/OB 一般情況摺埋入純站名（唔影響搜尋）；siding/TB/CT 就獨立列出。
 27. 站名清單只有車站、冇 siding —— siding 只喺 TMS 出現：IWM(TB)、VEL(TB)（喺 SPC 同 VEL 之間，去嗰度 = 服務喺 SPC 完、之後入 TB）、CNK(SG)、PIC(SS)（起點 siding，下一站 PIC(IB)）、VIC(MG) 等。
 28. **PIC 做總站只用 PIC(OB)**，PIC(IB) 從來唔做總站。DCF 有三個月台（CT/IB/OB）。
+28a. **OLD(IB)** 係有 signal 掉頭路線嘅目標（CNK→OLD(IB)：LN 1/2/3、RC 29），要獨立揀得到。由 BRY 方向去 OLD 係行 ALT 服務經 OLD(OB) 月台 —— OLD(OB) 冇專屬碼，揀「OLD」就會出 BRY→OLD（1508/1608）+ 全線 ALT 選項。
 29. **BRY↔PIC 例子**：乘客 IBIS 報 PIC（喺 PIC 清客），但 LN+RC 帶車入 PIC(SS)。
 30. VEL(TB)：用「To VEL(TB)」碼去到 Velopark，再用「From VEL(TB)」碼入 siding，**未到 Etihad Campus 唔好 sync**。
 31. VIC(CT)→VIC(MG) 經 stabling area；VIC(CT/OB)→VIC(MG) 經 outbound line。
