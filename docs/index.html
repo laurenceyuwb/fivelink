@@ -199,6 +199,27 @@ details.help table{width:100%;border-collapse:collapse;font-size:14px}
 details.help td{padding:4px 0;vertical-align:top}
 details.help td:first-child{font-weight:800;color:var(--ink);width:74px;white-space:nowrap}
 footer{text-align:center;color:var(--mute);font-size:12.5px;margin-top:26px;line-height:1.7}
+footer .disc{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:11px 14px;
+  font-size:13px;line-height:1.5;font-weight:600;margin:0 0 16px;text-align:left}
+
+/* install button + sheet */
+.ibtn{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));
+  background:rgba(255,255,255,.18);border:0;color:#fff;font:800 13px/1 inherit;
+  padding:9px 13px;border-radius:9px;cursor:pointer}
+.ibtn:active{background:rgba(255,255,255,.3)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:70;display:none;
+  align-items:flex-end}
+.sheet.on{display:flex}
+.sheet .card{background:var(--card);border-radius:16px 16px 0 0;width:100%;max-width:640px;
+  margin:0 auto;padding:20px 18px calc(24px + env(safe-area-inset-bottom));
+  max-height:85vh;overflow-y:auto;box-shadow:0 -4px 24px rgba(0,0,0,.3)}
+.sheet h3{margin:0 0 4px;font-size:19px}
+.sheet .os{font-weight:800;font-size:13px;letter-spacing:.5px;text-transform:uppercase;
+  color:var(--red);margin:18px 0 8px}
+.sheet ol{margin:0;padding-left:20px;font-size:15px;line-height:1.65}
+.sheet ol b{color:var(--ink)}
+.sheet .close{width:100%;min-height:48px;margin-top:20px;border:0;border-radius:11px;
+  background:var(--red);color:#fff;font:700 16px/1 inherit;cursor:pointer}
 </style>
 </head>
 <body>
@@ -211,7 +232,34 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;margin-top:26px;line
           fill="#c0272d" text-anchor="middle">5</text>
   </svg>
   <div class="t">Code Finder</div>
+  <button class="ibtn" onclick="openSheet()">Install</button>
 </header>
+
+<div class="sheet" id="sheet" onclick="if(event.target===this)closeSheet()">
+  <div class="card">
+    <h3>Add to your Home Screen</h3>
+    <div class="sub">Once added it opens full-screen and works with no signal — in
+      tunnels and everywhere on the network.</div>
+
+    <div class="os">iPhone / iPad — use Safari</div>
+    <ol>
+      <li>Open this page in <b>Safari</b> (not Chrome).</li>
+      <li>Tap the <b>Share</b> button at the bottom (a square with an up arrow).</li>
+      <li>Scroll down and tap <b>Add to Home Screen</b>.</li>
+      <li>Tap <b>Add</b> — the red “5” icon appears on your home screen.</li>
+    </ol>
+
+    <div class="os">Android — use Chrome</div>
+    <ol>
+      <li>Open this page in <b>Chrome</b>.</li>
+      <li>Tap the <b>⋮</b> menu (top right).</li>
+      <li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li>
+      <li>Tap <b>Install</b> — the red “5” icon appears on your home screen.</li>
+    </ol>
+
+    <button class="close" onclick="closeSheet()">Got it</button>
+  </div>
+</div>
 
 <div class="wrap">
 
@@ -365,6 +413,8 @@ footer{text-align:center;color:var(--mute);font-size:12.5px;margin-top:26px;line
   </details>
 
   <footer>
+    <div class="disc">These codes are for reference only. Always check against the
+      Green Book, and call the NMC if you are in any doubt.</div>
     Works offline · no internet needed<br>
     Add to Home Screen for one-tap access
   </footer>
@@ -1133,6 +1183,9 @@ function openPicker(mode){
 }
 function closePicker(){ $('ov').classList.remove('on'); }
 
+function openSheet(){ $('sheet').classList.add('on'); }
+function closeSheet(){ $('sheet').classList.remove('on'); }
+
 function buildList(q){
   q = q.trim().toLowerCase();
   const items = POINTS.filter(c =>
@@ -1187,7 +1240,7 @@ $('sufTbl').innerHTML = Object.entries(D.suffix)
 $('viaTbl').innerHTML = Object.entries(D.viaMarkers)
   .map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('');
 
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closePicker(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape'){ closePicker(); closeSheet(); } });
 
 load(); paintButtons(); render();
 
