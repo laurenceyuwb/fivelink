@@ -26,6 +26,7 @@ _2026-07-26 · 每條規則後面括住 app 目前嘅做法，方便你逐條對
     - **1CC**：DCF > SPS > MKT > SHL > VIC
     - **2CC**：DCF > SPS > EXS > VIC
     - **1CC 支線**：DCF > SPS > PCG > PIC（Ashton 線、平日 8pm 後 Altrincham 延長線、MediaCity–Etihad）
+12a. **三條過城路各自雙向，每個方向係一條獨立路線**（即共六條有方向嘅路，例：DCF>SPS>MKT>SHL>VIC 同 VIC>SHL>MKT>SPS>DCF 係兩條路）。**所有路線都有方向** —— app 每次查詢由 from→to 推導方向，所有「後面／借碼／chain」判斷都以該方向為準。
 13. `*1` = 1CC，`*2` = 2CC。**支線冇 2CC 對應**（唔使顯示「No 2CC」提示）。
 14. 同一對站可以行 1CC 或 2CC（服務受阻用）—— **兩組碼都要顯示**，日常正常行車先用 1CC/支線（例外：EDD↔SHC、EDD↔RTC、延長版 Trafford Park→CRP 正常都行 2CC）。
 15. 行程**已經過咗**過城段（或者根本唔經 MKT/SHL/EXS），就只需目的地啱，唔使分 1CC/2CC。
