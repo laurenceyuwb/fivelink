@@ -88,6 +88,25 @@ header .t{font-size:21px;font-weight:800;letter-spacing:.3px;line-height:1}
   text-transform:uppercase;margin:16px 4px 4px;
 }
 .optlbl span{color:var(--mute);font-weight:600;letter-spacing:0;text-transform:none}
+
+/* two-column code row: driving (LN/RC) on the left, IBIS on the right */
+.pair{display:flex;align-items:stretch;border-bottom:1px solid var(--line)}
+.pair:last-child{border-bottom:0}
+.half{flex:1;min-width:0;padding:13px 14px}
+.half.t{background:var(--tms-bg)}
+.half.i{background:var(--ibis-bg);border-left:1px solid var(--line)}
+.plab{font-size:10.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin-bottom:9px}
+.half.t .plab{color:var(--tms)} .half.i .plab{color:var(--ibis)}
+.rc{margin-bottom:13px} .rc:last-child{margin-bottom:0}
+.rc .n{display:flex;gap:16px}
+.rc .u{font-size:10px;font-weight:800;letter-spacing:.6px;color:var(--mute);display:block;margin-bottom:1px}
+.rc .v{font-size:30px;font-weight:800;line-height:1;color:var(--tms);font-variant-numeric:tabular-nums;letter-spacing:-.5px}
+.rc .e{font-size:12px;color:var(--mute);margin-top:4px;line-height:1.35}
+.ibc{margin-bottom:13px} .ibc:last-child{margin-bottom:0}
+.ibc .code{font-size:38px;font-weight:800;line-height:1;color:var(--ibis);font-variant-numeric:tabular-nums;letter-spacing:-1px}
+.ibc .od{font-size:14.5px;margin-top:7px} .ibc .sub{font-size:12.5px}
+.notes{padding:12px 0 2px} .notes .note{margin:0 15px 11px} .notes .note:last-child{margin-bottom:14px}
+.notes .blk{padding:0 15px 12px}
 .card{background:var(--card);border-radius:14px;box-shadow:var(--shadow);overflow:hidden;margin-bottom:13px}
 .svc{
   padding:9px 15px;font-size:13px;font-weight:700;
@@ -814,8 +833,8 @@ function renderService(rows, svc, from, to, fD, tD, defaults, advance){
   const cc = rows[0].cc;
   const fB = baseOf(from), tB = baseOf(to);
 
-  /* IBIS block — one or more codes for this service */
-  let ib = '';
+  /* IBIS — code cells (right column) and any notes (shown below, full width) */
+  let ibCells = '', ibNotes = '';
   rows.forEach(e => {
     const pills = [];
     if (defaults && defaults.has(e.code)) pills.push('DEFAULT');
@@ -823,34 +842,29 @@ function renderService(rows, svc, from, to, fD, tD, defaults, advance){
     if (e.vmec) pills.push('via MediaCityUK');
     if (e.note) pills.push(e.note);
 
-    /* selected endpoint is a depot → this code names the detrain stop instead */
-    let dn = '';
+    ibCells += `<div class="ibc">
+      <div class="code">${esc(e.code)}</div>
+      <div class="od">${esc(e.f)} <span class="arw">→</span> ${esc(e.t)}</div>
+      <div class="sub">${esc(nameOf(e.f))} to ${esc(nameOf(e.t))}</div>
+      <div>${pills.map(p => `<span class="pill${p === 'DEFAULT' ? ' hi' : ''}">${esc(p)}</span>`).join('')}</div>
+    </div>`;
+
     if (advance && e.f !== fB){
-      dn += `<div class="note"><span class="ic">!</span><div>
+      ibNotes += `<div class="note"><span class="ic">!</span><div>
         No specific IBIS code from <b>${esc(fB)}</b> — the nearest one is from
         <b>${esc(e.f)}</b>.</div></div>`;
     }
     if (e.t !== tB && tD){
-      dn += `<div class="note"><span class="ic">!</span><div>
-        <b>${esc(tB)}</b> — ${esc(nameOf(tB))} — is a depot and has no passenger
-        destination. Set IBIS to <b>${esc(e.t)}</b> (${esc(nameOf(e.t))}), the last
-        stop before the gate. <b>Detrain all passengers there.</b>
-        ${depotQual(tD, e.t)}</div></div>`;
+      ibNotes += `<div class="note"><span class="ic">!</span><div>
+        Remember to detrain passengers at <b>${esc(e.t)}</b> (${esc(nameOf(e.t))}) — the
+        last stop before the ${esc(tB)} gate.${depotQual(tD, e.t)}</div></div>`
+        + nisBlock(tD, e.t, tB);
     } else if (!advance && e.f !== fB && fD){
-      dn += `<div class="note"><span class="ic">!</span><div>
+      ibNotes += `<div class="note"><span class="ic">!</span><div>
         <b>${esc(fB)}</b> — ${esc(nameOf(fB))} — is a depot. This code runs from
         <b>${esc(e.f)}</b> (${esc(nameOf(e.f))}), the first stop after the gate.
         ${depotQual(fD, e.f)}</div></div>`;
     }
-
-    ib += `<div class="blk ibis">
-      <span class="tag i">IBIS — PASSENGER DISPLAY</span>
-      <div class="big i">${esc(e.code)}</div>
-      <div class="od">${esc(e.f)} <span class="arw">→</span> ${esc(e.t)}</div>
-      <div class="sub">${esc(nameOf(e.f))} to ${esc(nameOf(e.t))}</div>
-      <div>${pills.map(p => `<span class="pill${p === 'DEFAULT' ? ' hi' : ''}">${esc(p)}</span>`).join('')}</div>
-      ${dn}
-    </div>` + (e.t !== tB && tD ? nisBlock(tD, e.t, tB) : '');
   });
 
   /* Which point must TMS actually be routed to? */
@@ -861,16 +875,15 @@ function renderService(rows, svc, from, to, fD, tD, defaults, advance){
 
   /* a "v MEC" service changes ends at MediaCityUK — force the split there */
   const via = rows[0].vmec ? 'MEC' : null;
-  let tms = renderTmsFor(from, target, cc, beyond ? tB : null, rows[0].grp, via);
+  const t = renderTmsFor(from, target, cc, beyond ? tB : null, rows[0].grp, via);
+  let tmsCells = t.codes, tmsNotes = t.notes;
 
-  /* If the destination *is* a TMS point but the service runs further, offer that too.
-     Not for a depot move — there the driver is coming off service, not continuing. */
+  /* If the destination *is* a TMS point but the service runs further, offer that too. */
   if (destIsTmsPoint && !via && !D.depotRules[tB] && anchor && anchor !== tB
       && legRows(from, anchor, cc).length){
-    tms += `<div class="blk tms" style="padding-top:0">
-      <div class="sub" style="margin-bottom:8px">
-        If you are running the full service to <b>${esc(anchor)}</b>:</div>
-      ${tmsOptions(legRows(from, anchor, cc))}</div>`;
+    tmsNotes += `<div class="note"><span class="ic">!</span><div>If running the full
+      service to <b>${esc(anchor)}</b>, the codes are:</div></div>
+      <div class="blk">${tmsCodeCells(legRows(from, anchor, cc))}</div>`;
   }
 
   const hdr = svc
@@ -878,7 +891,17 @@ function renderService(rows, svc, from, to, fD, tD, defaults, advance){
        ${cc ? `<span>${esc(ccLabel(cc, D.ccPath[rows[0].grp]))}</span>` : ''}</div>`
     : `<div class="svc"><span>Service <b>${rows[0].grp}xx</b></span>${cc ? `<span>${esc(ccLabel(cc, D.ccPath[rows[0].grp]))}</span>` : ''}</div>`;
 
-  return `<div class="card">${hdr}${ib}${tms}</div>`;
+  /* Left = driving (LN/RC), right = IBIS. IBIS alone if there are no simple codes. */
+  const pair = tmsCells
+    ? `<div class="pair">
+        <div class="half t"><div class="plab">Driving · LN / RC</div>${tmsCells}</div>
+        <div class="half i"><div class="plab">IBIS</div>${ibCells}</div></div>`
+    : `<div class="pair"><div class="half i"><div class="plab">IBIS — passenger display</div>${ibCells}</div></div>`;
+
+  const notes = (ibNotes + tmsNotes)
+    ? `<div class="notes">${ibNotes}${tmsNotes}</div>` : '';
+
+  return `<div class="card">${hdr}${pair}${notes}</div>`;
 }
 
 /* One line + route code covers one direction with no turnback. Where the journey
@@ -914,9 +937,7 @@ function tmsSingle(from, target, cc, grp, beyond){
 
   const direct = legRows(from, target, cc);
   if (direct.length){
-    return `<div class="blk tms">
-      <span class="tag t">TMS — DRIVING ROUTE</span>
-      ${tmsOptions(direct)}${ccWarn(direct, cc)}${rowNotes(direct)}${beyond}</div>`;
+    return { codes: tmsCodeCells(direct), notes: ccWarn(direct, cc) + rowNotes(direct) + beyond };
   }
 
   let opts = null, src = null, dflt = false;
@@ -937,30 +958,22 @@ function tmsSingle(from, target, cc, grp, beyond){
     }
   }
   if (opts){
-    /* src === here means a code does start here after all (the destination was a bare
-       terminal that only its platform tokens matched) — show it plainly, no note. */
-    if (src === fB){
-      return `<div class="blk tms">
-        <span class="tag t">TMS — DRIVING ROUTE</span>
-        ${tmsOptions(opts)}${beyond}</div>`;
-    }
+    /* src === here means a code does start here after all — show it plainly. */
+    if (src === fB) return { codes: tmsCodeCells(opts), notes: beyond };
     const lines = [...new Set(opts.map(e => e.line))];
-    return `<div class="blk tms">
-      <span class="tag t">TMS — DRIVING ROUTE</span>
-      <div class="note"><span class="ic">!</span><div>
-        No specific Line Code and Route Code from <b>${esc(fB)}</b> —
-        the ${dflt ? 'default' : 'nearest'} one is from <b>${esc(src)}</b>.
+    const note = `<div class="note"><span class="ic">!</span><div>
+        No specific LN and RC from <b>${esc(fB)}</b> — the ${dflt ? 'default' : 'nearest'}
+        one is from <b>${esc(src)}</b>.
         ${!cityAhead ? `<br>This run does not pass the city crossing, so only the
-          destination has to match — <b>keep your line code${lines.length === 1
-          ? ` (Line ${esc(lineOf(lines[0]))})` : ''} and change the route code</b>.`
-          : ''}
-      </div></div>
-      <div style="margin-top:11px">${tmsOptions(opts)}</div>${beyond}</div>`;
+          destination has to match — <b>keep your LN${lines.length === 1
+          ? ` (LN ${esc(lineOf(lines[0]))})` : ''} and change the RC</b>.` : ''}
+      </div></div>`;
+    return { codes: tmsCodeCells(opts), notes: note + beyond };
   }
   return null;
 }
 
-/* TMS block: a single synced code where one exists, otherwise a code sequence. */
+/* TMS for one journey → { codes, notes }. codes goes in the left column, notes below. */
 function renderTmsFor(from, target, cc, displayDest, grp, via){
   const beyond = displayDest
     ? `<div class="note"><span class="ic">!</span><div>
@@ -969,7 +982,6 @@ function renderTmsFor(from, target, cc, displayDest, grp, via){
         routed beyond your passenger destination.</div></div>`
     : '';
 
-  /* A non-reversing journey: prefer one synced code over any chain. */
   if (!via){
     const single = tmsSingle(from, target, cc, grp, beyond);
     if (single) return single;
@@ -977,21 +989,16 @@ function renderTmsFor(from, target, cc, displayDest, grp, via){
 
   const path = routePath(from, target, grp, via);
   if (!path){
-    return `<div class="blk tms">
-      <span class="tag t">TMS — DRIVING ROUTE</span>
-      <div class="note"><span class="ic">!</span><div>
-        <b>The table has no route</b> from ${esc(from)} to ${esc(target)}${
-          via ? ` via ${esc(via)}` : ''}, and no combination of codes along this
-        service reaches it either. Set the route as far as you can and re-check on
-        arrival.</div></div>
-      ${browseFrom(from, cc)}</div>`;
+    return { codes: '', notes: `<div class="note"><span class="ic">!</span><div>
+        There is no specific TMS code for the journey from <b>${esc(baseOf(from))}</b>
+        to <b>${esc(baseOf(target))}</b>${via ? ` via ${esc(via)}` : ''} — please set
+        the code as far as you can and re-check on arrival.</div></div>
+      ${browseFrom(from, cc)}` };
   }
 
   if (path.length === 2){
     const direct = legRows(from, target, cc);
-    return `<div class="blk tms">
-      <span class="tag t">TMS — DRIVING ROUTE</span>
-      ${tmsOptions(direct)}${ccWarn(direct, cc)}${rowNotes(direct)}${beyond}</div>`;
+    return { codes: tmsCodeCells(direct), notes: ccWarn(direct, cc) + rowNotes(direct) + beyond };
   }
 
   let steps = '';
@@ -1009,8 +1016,8 @@ function renderTmsFor(from, target, cc, displayDest, grp, via){
         ${ccWarn(rows, cc)}
         ${rowNotes(rows)}
         ${last ? '' : `<div class="chg">${b === via
-          ? `↻ Change ends at ${esc(b)}, then set the next line &amp; route code`
-          : `↻ Change line &amp; route code at ${esc(b)}`}</div>`}
+          ? `↻ Change ends at ${esc(b)}, then set the next LN &amp; RC`
+          : `↻ Change LN &amp; RC at ${esc(b)}`}</div>`}
       </div></div>`;
   }
 
@@ -1018,17 +1025,30 @@ function renderTmsFor(from, target, cc, displayDest, grp, via){
   const head = via
     ? `<div class="note"><span class="ic">!</span><div>
         <b>This service reverses at ${esc(via)}</b> — ${esc(nameOf(via))} — so it
-        needs <b>${legs} sets of line and route code</b>. The single IBIS code above
-        covers the whole journey.</div></div>`
+        needs <b>${legs} sets of LN and RC</b>. The single IBIS code covers the whole
+        journey.</div></div>`
     : `<div class="note"><span class="ic">!</span><div>
         <b>No single code covers this journey.</b>
         This is a <b>suggested</b> combination worked out from the table — you change
-        the line and route code ${legs - 1 > 1 ? `${legs - 1} times` : 'once'} on the
-        way. Check it against current instructions before use.</div></div>`;
+        the LN and RC ${legs - 1 > 1 ? `${legs - 1} times` : 'once'} on the way. Check
+        it against current instructions before use.</div></div>`;
 
-  return `<div class="blk tms">
-    <span class="tag t">TMS — DRIVING ROUTE</span>
-    ${head}<div style="margin-top:11px">${steps}</div>${beyond}</div>`;
+  return { codes: '', notes: head + `<div class="blk" style="padding-top:0">${steps}</div>` + beyond };
+}
+
+/* LN/RC code cells for the left column. */
+function tmsCodeCells(rows){
+  if (!rows.length) return `<div class="sub">No code published for this leg.</div>`;
+  return rows.map(e => {
+    const v = viaText(e.marks);
+    return `<div class="rc">
+      <div class="n">
+        <div><span class="u">LN</span><span class="v">${esc(lineOf(e.line))}</span></div>
+        <div><span class="u">RC</span><span class="v">${esc(e.code)}</span></div>
+      </div>
+      <div class="e">${tok(e.f)} <span class="arw">→</span> ${tok(e.t)}${v ? ' · ' + esc(v) : ''}</div>
+    </div>`;
+  }).join('');
 }
 
 /* Last resort: every TMS route that can be set from where the driver is standing. */
@@ -1043,7 +1063,7 @@ function browseFrom(from, cc){
   rows.forEach(e => (byDest[e.t] = byDest[e.t] || []).push(e));
   const list = Object.keys(byDest).sort().map(t => {
     const codes = byDest[t]
-      .map(e => `Line ${esc(lineOf(e.line))} / Code ${esc(e.code)}`
+      .map(e => `LN ${esc(lineOf(e.line))} / RC ${esc(e.code)}`
                 + (e.marks.length ? ` <span style="opacity:.7">(${esc(viaText(e.marks))})</span>` : ''))
       .join(' &nbsp;·&nbsp; ');
     return `<div style="padding:8px 0;border-top:1px dashed var(--line)">
@@ -1053,7 +1073,7 @@ function browseFrom(from, cc){
       <div class="opt" style="margin-top:2px"><span class="k">${codes}</span></div>
     </div>`;
   }).join('');
-  return `<div style="margin-top:14px">
+  return `<div class="blk" style="margin-top:6px">
     <div class="sub" style="font-weight:700;color:var(--ink);margin-bottom:4px">
       Every route you can set from ${esc(from)}:</div>${list}</div>`;
 }
@@ -1079,7 +1099,7 @@ function tmsOptions(rows, compact){
     return rows.map(e => {
       const v = viaText(e.marks);
       return `<div class="opt">
-        <span class="k">Line ${esc(lineOf(e.line))} &nbsp;·&nbsp; Code ${esc(e.code)}</span>
+        <span class="k">LN ${esc(lineOf(e.line))} &nbsp;·&nbsp; RC ${esc(e.code)}</span>
         &nbsp;<span style="color:var(--mute);font-size:13.5px">→ ${tok(e.t)}${v ? ' · ' + esc(v) : ''}</span>
       </div>`;
     }).join('');
