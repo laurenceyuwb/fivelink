@@ -560,6 +560,15 @@ function upstreamTms(cur, target){
   return upstreamPick(cur, target, D.tms.filter(e => e.tb === target), e => e.fb);
 }
 
+/* Can a driving route be set to reach `to` in this direction — either directly, or a
+   code from behind that syncs to it? If not, `to` is a mid-line stop: no route ends
+   there, so the driver runs to a turnback instead. This, not "has an IBIS code", is
+   what decides whether to offer the nearest/full-line terminal tiers — Sale has an IBIS
+   code (1010) but no route sets to it, so it still needs them, just like Dane Road. */
+function tmsReaches(from, to){
+  return legRows(from, to, '').length > 0 || !!upstreamTms(from, to);
+}
+
 /* Where passengers come off for a depot move. The stop depends on the line the tram
    is coming off, so the other end of the journey selects the rule. If that end is on
    no line we recognise, every option is offered rather than a guess. */
@@ -811,20 +820,19 @@ function renderJourney(from, to){
 /* The nearest terminal is only an IBIS choice — no route is ever set "to Sale" from
    Altrincham, it is reached on the run to the line terminal. So it shows as passenger
    codes alone; the driving route comes from the full-line journey below it. */
-function nearestIbisCard(term, mid, fB){
-  const rows = D.ibis.filter(e => e.f === fB && e.t === term).sort((a, b) => +a.code - +b.code);
+function ibisTierCard(label, tag, rows, subNote){
   if (!rows.length) return '';
-  const codes = rows.map(e => `<div style="margin:6px 0 0">
-      <span class="big i">${esc(e.code)}</span>
-      <span class="od" style="margin-left:8px">${esc(e.f)} <span class="arw">→</span> ${esc(e.t)}${
-        e.cc ? ` <span class="pill">${esc(ccLabel(e.cc, D.ccPath[e.grp]))}</span>` : ''}</span>
+  const codes = rows.slice().sort((a, b) => +a.code - +b.code).map(e => `<div class="ibc">
+      <div class="code">${esc(e.code)}</div>
+      <div class="od">${esc(e.f)} <span class="arw">→</span> ${esc(e.t)}</div>
+      <div class="sub">${esc(nameOf(e.f))} to ${esc(nameOf(e.t))}${
+        e.cc ? ' · ' + esc(ccLabel(e.cc, D.ccPath[e.grp])) : ''}</div>
     </div>`).join('');
-  return `<div class="optlbl">Nearest — run to ${esc(term)} — ${esc(nameOf(term))}
-      <span>(least over-run)</span></div>
-    <div class="card"><div class="blk ibis">
-      <span class="tag i">IBIS — PASSENGER DISPLAY</span>${codes}
-      <div class="sub">Set <b>IBIS 2 — Not In Service</b> at ${esc(nameOf(mid))}. The
-        driving route is the one shown below.</div></div></div>`;
+  return `<div class="optlbl">${label} <span>${tag}</span></div>
+    <div class="card"><div class="half i" style="border:0">
+      <div class="plab">IBIS</div>${codes}
+      ${subNote ? `<div class="sub" style="margin-top:8px">${subNote}</div>` : ''}
+    </div></div>`;
 }
 
 /* ---------------------------------------------------------------- render */
@@ -846,31 +854,41 @@ function render(){
 
   const fB = baseOf(from), tB0 = baseOf(to);
 
-  /* Most stops are never a destination in their own right. To carry passengers to one,
-     run a terminal service past it and set Not In Service on arrival. The nearest stop
-     the IBIS table can announce to (least over-run) is offered first, as a passenger
-     code only — the driving route is always the run to the line's full terminal, shown
-     below it in full. Depots are handled on their own. */
-  let midTerm = null, primaryTo = to, nearCard = '';
-  if (!D.ibisDests.includes(tB0) && !D.depotRules[tB0] && fB !== tB0){
-    const near = nearestTerminal(fB, tB0);
-    const dflt = terminalBeyond(fB, tB0) || near;
-    if (dflt){
-      midTerm = tB0;
-      primaryTo = dflt;
-      if (near && near !== dflt) nearCard = nearestIbisCard(near, tB0, fB);
-    }
+  /* If no driving route sets to `to` (it's a mid-line stop, not a turnback), show the
+     codes in one order — specific, then nearest turnback, then full line, then every
+     route the driver could set — so whatever they need is found in a few seconds. A
+     dedicated IBIS for the stop itself (Sale has 1010) still shows, as the specific
+     tier. Stops a route can reach, and depots, keep the normal single card. */
+  const needsTerminal = !D.depotRules[tB0] && fB !== tB0 && !tmsReaches(fB, tB0);
+  let dflt = null, near = null;
+  if (needsTerminal){
+    near = nearestTerminal(fB, tB0);
+    dflt = terminalBeyond(fB, tB0) || near;
   }
 
   let body;
-  if (midTerm){
-    body = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-      <div><b>${esc(midTerm)}</b> — ${esc(nameOf(midTerm))} — is not a destination on its
-      own. Run a terminal service and set <b>IBIS 2 — Not In Service</b> when you reach
-      ${esc(nameOf(midTerm))}.</div></div></div></div>`
-      + nearCard
-      + `<div class="optlbl">Full line — run to ${esc(primaryTo)} — ${esc(nameOf(primaryTo))}</div>`
-      + renderJourney(from, primaryTo);
+  if (dflt){
+    const specific = D.ibis.filter(e => e.f === fB && e.t === tB0);
+    const note = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
+      <div>No driving route sets to <b>${esc(tB0)}</b> — ${esc(nameOf(tB0))}. Run a
+      terminal service below and set <b>IBIS 2 — Not In Service</b> on arrival${
+        specific.length ? `, or use the dedicated ${esc(tB0)} display` : ''}.</div></div></div></div>`;
+
+    const specificCard = ibisTierCard(
+      `To ${esc(tB0)} — ${esc(nameOf(tB0))}`, '(specific)', specific,
+      `Dedicated passenger display for ${esc(nameOf(tB0))}.`);
+
+    const nearCard = (near && near !== dflt && near !== tB0)
+      ? ibisTierCard(`Run to ${esc(near)} — ${esc(nameOf(near))}`, '(nearest turnback)',
+          D.ibis.filter(e => e.f === fB && e.t === near),
+          `Set <b>IBIS 2 — Not In Service</b> at ${esc(nameOf(tB0))}. Driving route below.`)
+      : '';
+
+    const browse = browseFrom(from, '');
+    body = note + specificCard + nearCard
+      + `<div class="optlbl">Run to ${esc(dflt)} — ${esc(nameOf(dflt))} <span>(full line)</span></div>`
+      + renderJourney(from, dflt)
+      + (browse ? `<div class="card">${browse}</div>` : '');
   } else {
     body = renderJourney(from, to);
   }
