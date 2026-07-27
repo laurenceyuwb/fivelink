@@ -78,8 +78,8 @@ IWM(IB),WSD,through,
 # during disruption, which is what BDW(IB) is for. So from Harbour City there are three
 # ways on: bypass to Eccles, turn back at Broadway, or via MediaCityUK and on to Eccles.
 LGW,BDW(IB),through,
-HBC(OB),BDW(IB),term,turning back at Broadway
-MEC,BDW(IB),term,turning back at Broadway
+HBC(OB),BDW(IB),term,turning back at Broadway — BDW(IB) is then where the return starts
+MEC,BDW(IB),term,turning back at Broadway — BDW(IB) is then where the return starts
 MEC,BDW(OB),through,running on towards Eccles
 BDW(IB),MEC,through,
 MEC,HBC(IB),through,
