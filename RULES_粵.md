@@ -67,6 +67,8 @@ _2026-07-26 · 每條規則後面括住 app 目前嘅做法，方便你逐條對
 26g. **借後面嘅碼一定要夾啱月台面**：揀咗 DCF(IB) 唔可以借一個設到 DCF(CT) 嘅碼。表上有嗰個面嘅 row 就只借嗰啲；完全冇先退返落淨碼。
 26e. **Chain 唔可以行過目的地再折返**：一段 leg 如果物理上經過目的地（如 ALT→CNK 經過 OLD），唔可以當去嗰個目的地嘅一步。
 26b. **月台一律由司機自己揀，app 唔好自動按方向推算** —— 終站往往用 CT（例：機場線 LN 6／RC 2／IBIS 7011 終 VIC(CT)），disruption 時又會改道去 VIC(CT)，方向推算唔可靠。
+26h. **同一個站入面嘅移動：表上有明碼先出，冇就當同一個地方**（你 2026-07-27 定）。起點同終點係同一個站（例：VIC(CT)→VIC(IB)、PIC(IB)→PIC(SS)、OLD(IB)→OLD(OB)、CNK→CNK(SG)），**淨係當 TMS 表真係有嗰一行先俾碼**；冇就直接答「Origin and destination are the same.」，唔准借後面嘅碼、唔准砌 chain。理由：司機已經企咗喺佢揀嗰個位，砌出嚟嗰啲係另一段行程冒認呢一段，反而製造混亂。
+    - 全網而家只有 **2 個**同站移動有明碼：`VIC(CT)→VIC(MG)`、`VIC(OB)→VIC(MG)`（即表上 VIC(CT/OB) 嗰行，見第 31 條）。其餘 36 對一律答「同一個地方」。
 27. 站名清單只有車站、冇 siding —— siding 只喺 TMS 出現：IWM(TB)、VEL(TB)（喺 SPC 同 VEL 之間，去嗰度 = 服務喺 SPC 完、之後入 TB）、CNK(SG)、PIC(SS)（起點 siding，下一站 PIC(IB)）、VIC(MG) 等。
 28. **PIC 做總站只用 PIC(OB)**，PIC(IB) 從來唔做總站。DCF 有三個月台（CT/IB/OB）。
 28a. **OLD 兩個面都要揀得到**：`OLD(IB)` 同 `OLD(OB)`，冇淨碼「OLD」（同 PIC/VIC/DCF/QNS 一致）。方向：**入城 = IB、離城 = OB**（你 2026-07-27 確認）—— ALT→OLD 停 OLD(IB)、BRY→OLD 停 OLD(OB)。`CNK→OLD(IB)`（LN 1/2/3、RC 29）係掉頭路線：由城嗰邊出嚟，過渡線埋入城軌嗰個 IB 月台，再開返入城。OLD(OB) 冇專屬碼，揀佢就出服務 OLD 嗰啲路線（BRY→OLD 1508/1608 等）。由 TFB 之前任何一點去 OLD **有兩個可能終點**：OLD(OB) = 正常過站，OLD(IB) = 掉頭（見 26f）。地圖：Trafford Bar Junction Gate 1，points OLD02M/OLD03M/OLD11M，O/B 喺上、I/B 喺下。ALT→TRD 實際行 `ALT > NAV … STR > OLD(IB) > TRD`。
