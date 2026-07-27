@@ -38,7 +38,7 @@ PIC(OB),ALT,ALT(OB),default,PIC(SS),out via the Sheffield Street siding and back
 PIC(IB),ALT,ALT(OB),default,-,straight out through Piccadilly Gardens
 QNS(OB),ALT,ALT(OB),default,QNS(IB),cross to the inbound platform first — RC 48
 QNS(IB),ALT,ALT(OB),default,-,
-BRY,OLD(IB),OLD(IB),default,OLD(IB),the RC 29 turnback at Trafford Bar
+BRY,OLD(IB),OLD(IB),default,-,RC 29 runs there in one — the crossover is at Trafford Bar, the driver does not change ends
 BRY,OLD(OB),OLD(OB),default,-,the ordinary run
 ALT,OLD(OB),OLD(OB),default,TRD,in at Trafford Depot gate 1, change ends, out to the outbound face
 ALT,OLD(IB),OLD(IB),default,-,

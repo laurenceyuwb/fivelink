@@ -66,8 +66,9 @@ rows = [r for r in csv.DictReader(
     if l.strip() and not l.startswith("#"))]
 
 def reversals(path):
+    """Turns with journey still to come. Arriving is not a turn."""
     out = []
-    for i in range(len(path) - 1):
+    for i in range(len(path) - 2):
         if NET[path[i]][path[i + 1]] >= 50:
             at = plain(path[i + 1])
             if not out or out[-1] != at:

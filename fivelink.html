@@ -947,10 +947,13 @@ function platRoute(from, to){
   return null;
 }
 
-/* Where a run has to reverse, named by the platform it reverses onto. */
+/* Where a run has to stop, change ends and set a new code. Arriving is not one of them:
+   the last leg ends the journey, so a route that sets to a turnback face — Cornbrook to
+   OLD(IB) on RC 29 — is one code and one direction however the platform is worked, and
+   a run into a depot ends there. Only a turn with more journey after it counts. */
 function reversalPoints(path){
   const out = [];
-  for (let i = 0; i < path.length - 1; i++)
+  for (let i = 0; i < path.length - 2; i++)
     if (D.pnet[path[i]][path[i + 1]] >= SPECIAL_STEP){
       const at = plainNode(path[i + 1]);
       if (out[out.length - 1] !== at) out.push(at);
@@ -1010,6 +1013,19 @@ function render(){
     box.innerHTML = `<div class="empty-state">Origin and destination are the same.</div>`;
     return;
   }
+
+  /* Where the tram actually goes, platform by platform. This is the only thing that
+     knows a tram at Queens Road outbound faces Abraham Moss, and so cannot set off for
+     Altrincham without turning round first — which the driver has to be told, rather
+     than handed a code that reads as though it were a straight run. */
+  const rt = platRoute(from, to);
+  const revs = rt ? reversalPoints(rt.path) : [];
+  const turnNote = revs.length
+    ? `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
+        <div>From ${tok(from)} this is <b>not a straight run</b> — the tram has to turn
+        round at <b>${revs.map(r => esc(plainNode(r))).join('</b>, then <b>')}</b>.
+        Each turn needs its own LN and RC.</div></div></div></div>`
+    : '';
 
   /* A platform pick means that platform — never silently answered with another one.
      With no row setting to the picked face: a face the journey arrives at is simply
@@ -1111,7 +1127,7 @@ function render(){
   }
 
   box.innerHTML = `<div class="sec">
-    <div class="sech">Results — ${esc(from)} to ${esc(to)}</div>${sfxNote}${body}</div>`;
+    <div class="sech">Results — ${esc(from)} to ${esc(to)}</div>${turnNote}${sfxNote}${body}</div>`;
 }
 
 function renderService(rows, svc, from, to, fD, tD, defaults, advance){

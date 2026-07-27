@@ -94,7 +94,9 @@ ALT→BRY :  ALT … OLD(IB) TFB CNK(IB) DCF(IB) SPS(IB) │ MKT(OB) SHL(OB) VIC
 26o. **「要入幾多次 RC」由 TMS 表決定，唔係由路網決定。** 路網只答「方向啱唔啱、要唔要掉頭」。有冇單一碼覆蓋成程，睇表：
     - `ALT → QRD` 表上有（LN 2 · RC 90／94）→ **一個碼**入到車廠
     - `TRD → ALT` 表上有（LN 2 · RC 6）→ **一個碼**出到 ALT
-    - `QRD → ALT` 表上**冇** → 要 `QRD → QNS(IB)`（RC 48）+ `QNS(IB) → ALT`，**兩個碼**
+    **出車廠唔係一定要換碼**（你 2026-07-27 更正咗我）—— 睇方向：
+    - **QRD → Bury 方向**：表上有直接碼（`QRD→BRY` RC 56／57、`QRD→CRP` RC 89、`QRD→WFD` RC 55），一個碼就得
+    - **QRD → 市中心方向**：**一定要先用 RC 48 出到 inbound line（QNS(IB)），再喺 QNS 換碼**
 26n. **`CNK > OLD(IB)`（RC 29）唔可以跳過 TFB**：實際路徑係 `CNK(OB) > TFB(OB) > OLD(IB)` —— 喺 **Trafford Bar 嘅過渡線**（Gate 1 圖上 OLD02M／OLD03M／OLD11M）過去 inbound 軌，先埋到 Old Trafford 嘅 IB 月台。表上寫「CNK → OLD(IB)」係碼嘅寫法，唔係實際跳站。
 26e. **Chain 唔可以行過目的地再折返**：一段 leg 如果物理上經過目的地（如 ALT→CNK 經過 OLD），唔可以當去嗰個目的地嘅一步。
 26b. **月台一律由司機自己揀，app 唔好自動按方向推算** —— 終站往往用 CT（例：機場線 LN 6／RC 2／IBIS 7011 終 VIC(CT)），disruption 時又會改道去 VIC(CT)，方向推算唔可靠。
