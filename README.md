@@ -141,6 +141,22 @@ origin/destination/service combinations, 268 have a direct TMS code, 202 resolve
 code change, and the rest fall back to the browse list. All 3422 station pairs render
 without error.
 
+## Checking a build
+
+Both need `playwright` and run against the built `fivelink.html`:
+
+```bash
+python3 build.py
+python3 tools/verify_pairs.py     # every pair renders            → 0 failures
+python3 tools/coverage_rows.py    # every table row is reachable   → 0 not covered
+```
+
+`verify_pairs` catches a change that breaks the page. `coverage_rows` catches the
+opposite — a row in the tables that no From/To choice can bring up, so a published
+code would be invisible to the driver. It matches a TMS row on its LN, RC *and* its
+own endpoints, because three LN+RC combinations are shared by more than one row and
+would otherwise vouch for each other.
+
 ## Caveat
 
 FiveLink reads the published tables and nothing else. Where it suggests a code change
@@ -155,4 +171,6 @@ current instructions and signalling.
 | `app.template.html` | source template |
 | `build.py` | generator |
 | `data/*.csv` | TMS, IBIS and station tables |
+| `tools/verify_pairs.py` | renders every ordered From/To pair, reports throws and blank panes |
+| `tools/coverage_rows.py` | checks every TMS and IBIS row can actually be surfaced in the app |
 | `index.html`, `codesearch.html` | earlier attempts, superseded — safe to delete |
