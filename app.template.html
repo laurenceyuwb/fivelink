@@ -887,12 +887,77 @@ function ibisTierCard(label, tag, rows, subNote){
     </div></div>`;
 }
 
-/* Which face of a station a journey arrives at is a fact of direction: heading toward
-   town it is the inbound platform, away from town the outbound. A journey arrives at
-   `tB` heading inbound exactly when `tB` lies on its way to the heart of the crossing
-   (St Peter's Square) — tried on each crossing's own network. So a pick of PIC(IB)
-   from Bury can be refused outright: from that side the tram arrives outbound, and
-   only a turnback would ever put it on the inbound face. */
+/* ------------------------------------------------------------ platform routing */
+/* Which platform a tram is standing on decides what it can do next, and the stop-level
+   map cannot say. `D.pnet` can: its nodes are platforms and its links have a direction,
+   so a run is possible exactly when there is a path, and the path's ends name the
+   platform it leaves from and the one it arrives at. Links that are a turnback, a
+   siding or a line-end reversal are priced far above a plain step, so the cheapest path
+   is the ordinary run and the special ones are counted rather than stumbled into. */
+const PLATS = (() => {
+  const s = new Set(Object.keys(D.pnet));
+  for (const k in D.pnet) for (const y in D.pnet[k]) s.add(y);
+  return [...s];
+})();
+const SPECIAL_STEP = 50;
+
+/* A siding or centre platform is held as two nodes, one for each way the tram can be
+   facing, so that turning round on it costs what a turnback costs. `#IB`/`#OB` is that
+   bookkeeping and never reaches the driver. */
+const plainNode = n => n.split('#')[0];
+
+/* The platforms a From/To choice can mean: a named face is that face, a bare stop is
+   any of its platforms. */
+function platsFor(tok){
+  const named = PLATS.filter(n => plainNode(n) === tok);
+  if (tok.indexOf('(') >= 0 && named.length) return named;
+  const b = baseOf(tok);
+  return PLATS.filter(n => plainNode(n) === b || plainNode(n).indexOf(b + '(') === 0);
+}
+
+/* Cheapest run between two picks. A depot is where a run starts or ends, never
+   somewhere it passes through — entering one drops the route code, so a run in and out
+   again is two journeys, not one. Returns the path and how many special moves it
+   needs; nought means the tram just drives there. */
+function platRoute(from, to){
+  const goals = platsFor(to);
+  if (!goals.length) return null;
+  const isGoal = {}; goals.forEach(g => isGoal[g] = 1);
+  const dist = {}, prev = {}, q = [];
+  platsFor(from).forEach(s => { dist[s] = 0; prev[s] = null; q.push([0, s]); });
+  while (q.length){
+    q.sort((a, b) => a[0] - b[0]);
+    const [d, x] = q.shift();
+    if (d > dist[x]) continue;
+    if (isGoal[x]){
+      const path = [];
+      for (let n = x; n !== null; n = prev[n]) path.unshift(n);
+      let special = 0;
+      for (let i = 0; i < path.length - 1; i++)
+        if (D.pnet[path[i]][path[i + 1]] >= SPECIAL_STEP) special++;
+      return { path, cost: d, special, stops: path.map(plainNode) };
+    }
+    const nbrs = D.pnet[x] || {};
+    for (const y in nbrs){
+      if (D.noThrough.includes(y) && !isGoal[y]) continue;
+      const nd = d + nbrs[y];
+      if (!(y in dist) || nd < dist[y]){ dist[y] = nd; prev[y] = x; q.push([nd, y]); }
+    }
+  }
+  return null;
+}
+
+/* Where a run has to reverse, named by the platform it reverses onto. */
+function reversalPoints(path){
+  const out = [];
+  for (let i = 0; i < path.length - 1; i++)
+    if (D.pnet[path[i]][path[i + 1]] >= SPECIAL_STEP){
+      const at = plainNode(path[i + 1]);
+      if (out[out.length - 1] !== at) out.push(at);
+    }
+  return out;
+}
+
 function arrivalMatches(fB, tB, sfx){
   let seen = false;
   for (const cc in D.nets){

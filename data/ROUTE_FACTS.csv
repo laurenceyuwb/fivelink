@@ -1,34 +1,46 @@
-From,To,Arrives,Kind,Note
+From,To,Arrives,Kind,Reverses,Note
 # Journeys the driver has confirmed, and the platform each one arrives at. Run by
 # tools/check_routes.py against the platform network, so a change that breaks any of
 # them is caught rather than shipped. Add a row whenever a new fact is settled.
 #
-ALT,OLD,OLD(IB),default,toward town at Old Trafford is the inbound face
-BRY,OLD,OLD(OB),default,away from town is the outbound face
-CNK(SG),OLD(IB),OLD(IB),default,the Old Trafford turnback — LN 1/2/3 RC 29
-CNK,TFB,TFB(OB),default,the turnback crosses over at Trafford Bar — it cannot jump it
-ASH,PIC,PIC(IB),default,
-BRY,QNS,QNS(IB),default,
-ALT,QNS,QNS(OB),default,
-AIR,VIC,VIC(OB),default,
-MEC,BDW,BDW(OB),default,running on towards Eccles
-BDW(IB),HBC,HBC(IB),default,the bypass, missing MediaCityUK out
-HBC(OB),MEC,MEC,default,into the stub
-EDL,CLA,CLA(IB),default,
-SPC,VEL,VEL(OB),default,
-WSD,IWM,IWM(OB),default,
-DER,SHC,SHC(OB),default,
-ABM,CRP,CRP(OB),default,
-BKV,CRP,CRP(IB),default,
-NEH,SHC,SHC(IB),default,
-QRD,QNS(IB),QNS(IB),default,out of the depot by the main gate — RC 48
-TRD,FIR,FIR(OB),default,out of the depot by gate 3 — TRD>FIR>>>AIR is LN 6 RC 73
-TRD,AIR,AIR(OB),default,gate 3 and on to the Airport
-LGW,BDW,BDW(IB),default,
-SHL,VIC,VIC(OB),default,
-VIC,SHL,SHL(IB),default,
-BRY,OLD(OB),OLD(OB),reachable,the ordinary run past Cornbrook
-BRY,OLD(IB),OLD(IB),reachable,the RC 29 turnback — both faces must be offerable
-ALT,OLD(IB),OLD(IB),reachable,
-ALT,DCF(CT),DCF(CT),reachable,a through code takes IB or CT as they come free
-ALT,DCF(IB),DCF(IB),reachable,
+ALT,OLD,OLD(IB),default,,toward town at Old Trafford is the inbound face
+BRY,OLD,OLD(OB),default,,away from town is the outbound face
+CNK(SG),OLD(IB),OLD(IB),default,,the Old Trafford turnback — LN 1/2/3 RC 29
+CNK,TFB,TFB(OB),default,,the turnback crosses over at Trafford Bar — it cannot jump it
+ASH,PIC,PIC(IB),default,,
+BRY,QNS,QNS(IB),default,,
+ALT,QNS,QNS(OB),default,,
+AIR,VIC(CT),VIC(CT),reachable,,the Airport line terminates on the centre platform — LN 6 RC 2 IBIS 7011
+MEC,BDW,BDW(OB),default,,running on towards Eccles
+BDW(IB),HBC,HBC(IB),default,,the bypass, missing MediaCityUK out
+HBC(OB),MEC,MEC,default,,into the stub
+EDL,CLA,CLA(IB),default,,
+SPC,VEL,VEL(OB),default,,
+WSD,IWM,IWM(OB),default,,
+DER,SHC,SHC(OB),default,,
+ABM,CRP,CRP(OB),default,,
+BKV,CRP,CRP(IB),default,,
+NEH,SHC,SHC(IB),default,,
+QRD,QNS(IB),QNS(IB),default,,out of the depot by the main gate — RC 48
+TRD,FIR,FIR(OB),default,,out of the depot by gate 3 — TRD>FIR>>>AIR is LN 6 RC 73
+TRD,AIR,AIR(OB),default,,gate 3 and on to the Airport
+LGW,BDW,BDW(IB),default,,
+SHL,VIC,VIC(OB),default,,
+VIC,SHL,SHL(IB),default,,
+BRY,OLD(OB),OLD(OB),reachable,,the ordinary run past Cornbrook
+BRY,OLD(IB),OLD(IB),reachable,,the RC 29 turnback — both faces must be offerable
+ALT,OLD(IB),OLD(IB),reachable,,
+ALT,DCF(CT),DCF(CT),reachable,,a through code takes IB or CT as they come free
+ALT,DCF(IB),DCF(IB),reachable,,
+# Journeys that need a reversal, and where. `Reverses` is the platform the tram swings
+# round on; `-` means it must get there without turning at all.
+PIC(OB),ALT,ALT(OB),default,PIC(SS),out via the Sheffield Street siding and back through PIC(IB)
+PIC(IB),ALT,ALT(OB),default,-,straight out through Piccadilly Gardens
+QNS(OB),ALT,ALT(OB),default,QNS(IB),cross to the inbound platform first — RC 48
+QNS(IB),ALT,ALT(OB),default,-,
+BRY,OLD(IB),OLD(IB),default,OLD(IB),the RC 29 turnback at Trafford Bar
+BRY,OLD(OB),OLD(OB),default,-,the ordinary run
+ALT,OLD(OB),OLD(OB),default,CNK(SG),from Altrincham the outbound face needs a turn at Cornbrook
+ALT,OLD(IB),OLD(IB),default,-,
+ALT,BRY,BRY(OB),default,-,
+ECC,ASH,ASH(OB),default,-,arriving at a line end is the outbound face — the inbound one is for leaving

@@ -177,22 +177,38 @@ def _plat_seq_dir(a, b, lines):
 # links keeps the plain route plain while leaving the special one available when it is
 # the only way, or the thing actually asked for.
 #
-# Deansgate-Castlefield's centre platform is not one of them. A route code that runs
-# through Deansgate takes the inbound or the centre platform as they come free, so the
-# centre is an ordinary choice there — only a code that terminates at Deansgate is
-# always the centre. Faces that work like that are listed here and cost a normal step.
-_STEP, _SPECIAL = 1, 50
-_ORDINARY_FACES = {"DCF(CT)"}
+# A centre platform or a siding is not itself expensive — a code running through
+# Deansgate-Castlefield takes the inbound or the centre platform as they come free. What
+# is expensive is turning round on one. Left as a single node, Cornbrook inbound to the
+# centre platform and out to Cornbrook outbound would reverse the tram for nothing, so
+# each of these is held as two: facing in and facing out, with a turnback between them.
+# A plain step; arriving on a siding or centre platform, which is not a turnback but is
+# not the ordinary way through either — enough to break the tie so a run across town is
+# shown on the through platforms, with the centre still there when it is asked for; and
+# a turnback, which is a different kind of thing altogether.
+_STEP, _ASIDE, _SPECIAL = 1, 2, 50
 
 
-def _plat_cost(a, b, kind):
-    if kind == "term":
-        return _SPECIAL
-    for tok in (a, b):
-        s = re.search(r"\(([^)]+)\)", tok)
-        if s and s.group(1) not in ("IB", "OB") and tok not in _ORDINARY_FACES:
-            return _SPECIAL
-    return _STEP
+def _plat_face(tok):
+    s = re.search(r"\(([^)]+)\)", tok)
+    return s.group(1) if s else ""
+
+
+def _plat_id(tok, d):
+    """The node for `tok` on a run facing `d`. Platforms named inbound or outbound say
+    which way they face already; a siding or centre platform has one node per way."""
+    f = _plat_face(tok)
+    return f"{tok}#{d}" if f and f not in ("IB", "OB") else tok
+
+
+def _plat_cost(kind, into):
+    # Running into a siding or centre platform is not itself the turnback — the turnback
+    # is swinging round on it, and that is charged between the two facings. Charging the
+    # way in as well would price the move twice, and send a tram from Piccadilly
+    # outbound all the way to Ashton to turn instead of using the siding it is next to.
+    if "#" in into:
+        return _ASIDE
+    return _SPECIAL if kind == "term" else _STEP
 
 
 def _plat_net(lines, extra, links, same_place):
@@ -290,12 +306,29 @@ def _plat_net(lines, extra, links, same_place):
         return f"{tok}({d})", True
 
     unresolved = []
+    twoway = set()
     for a, b, kind in links:
         ra, oka = _resolve(a, b, True)
         rb, okb = _resolve(b, a, False)
         if not (oka and okb):
             unresolved.append((a, b))
-        net[ra][rb] = min(net[ra].get(rb, 99), _plat_cost(ra, rb, kind))
+        # which way the run is facing over this link: whichever end says so, else the
+        # stops themselves; a move inside one stop into a siding is facing outward
+        d = _plat_face(ra) if _plat_face(ra) in ("IB", "OB") else (
+            _plat_face(rb) if _plat_face(rb) in ("IB", "OB") else None)
+        if d is None:
+            ab, bb = ra.split("(")[0], rb.split("(")[0]
+            d = "OB" if ab == bb else (_plat_seq_dir(ab, bb, lines) or "OB")
+        ia, ib_ = _plat_id(ra, d), _plat_id(rb, d)
+        for n, tok in ((ia, ra), (ib_, rb)):
+            if "#" in n:
+                twoway.add(tok)
+        net[ia][ib_] = min(net[ia].get(ib_, 99), _plat_cost(kind, ib_))
+
+    # turning round on a siding or a centre platform is a turnback like any other
+    for tok in twoway:
+        net[f"{tok}#IB"][f"{tok}#OB"] = _SPECIAL
+        net[f"{tok}#OB"][f"{tok}#IB"] = _SPECIAL
 
     for e in LINE_ENDS:
         net[f"{e}(OB)"][f"{e}(IB)"] = _SPECIAL

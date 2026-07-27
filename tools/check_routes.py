@@ -19,14 +19,18 @@ NET = D["pnet"]
 NODES = set(NET) | {y for v in NET.values() for y in v}
 
 
+plain = lambda n: n.split("#")[0]
+
+
 def nodes_for(tok):
     """The platforms a From/To choice can mean. A named face means that face; a bare
-    stop means any of its platforms."""
-    exact = [n for n in NODES if n == tok]
-    if "(" in tok and exact:
-        return exact
+    stop means any of its platforms. `#IB`/`#OB` marks the two ways a siding or centre
+    platform can be faced and is internal."""
+    named = [n for n in NODES if plain(n) == tok]
+    if "(" in tok and named:
+        return named
     base = tok.split("(")[0]
-    return [n for n in NODES if n == base or n.startswith(base + "(")]
+    return [n for n in NODES if plain(n) == base or plain(n).startswith(base + "(")]
 
 
 DEPOTS = set(D["noThrough"])
@@ -66,6 +70,16 @@ rows = [r for r in csv.DictReader(
     l for l in (ROOT / "data" / "ROUTE_FACTS.csv").read_text().splitlines()
     if l.strip() and not l.startswith("#"))]
 
+def reversals(path):
+    out = []
+    for i in range(len(path) - 1):
+        if NET[path[i]][path[i + 1]] >= 50:
+            at = plain(path[i + 1])
+            if not out or out[-1] != at:
+                out.append(at)
+    return out
+
+
 bad = []
 for r in rows:
     f, t, want = r["From"].strip(), r["To"].strip(), r["Arrives"].strip()
@@ -73,8 +87,15 @@ for r in rows:
     if r.get("Kind", "").strip() == "reachable":
         if not got:
             bad.append((f, t, want, "no route at all", None))
-    elif not got or got[-1] != want:
-        bad.append((f, t, want, got[-1] if got else "no route", got))
+    elif not got or plain(got[-1]) != want:
+        bad.append((f, t, want, plain(got[-1]) if got else "no route", got))
+    want_rev = r.get("Reverses", "").strip()
+    if got and want_rev:
+        rev = reversals(got)
+        exp = [] if want_rev == "-" else [want_rev]
+        if rev != exp:
+            bad.append((f, t, f"reverses at {' '.join(exp) or 'nothing'}",
+                        f"reverses at {' '.join(rev) or 'nothing'}", got))
 
 print(f"confirmed journeys : {len(rows)}")
 print(f"WRONG              : {len(bad)}")
