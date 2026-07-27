@@ -458,7 +458,11 @@ const D = /*__DATA__*/null;
 /* ------------------------------------------------------------------ utils */
 const $  = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const nameOf = c => (D.stations[c] && D.stations[c].name) || c;
+/* A stop's name, given its code or any platform token of it — OLD(IB) is Old Trafford. */
+const nameOf = c => {
+  const s = D.stations[c] || D.stations[c.split('(')[0]];
+  return s ? s.name : c;
+};
 const lineOf = l => (l === '~' ? 'Any' : l);
 
 /* Human label for an exact TMS token, e.g. CNK(SG) -> "CNK (Siding)" */
@@ -584,7 +588,16 @@ function crossesCity(cur, dest){
    to the stop the tram is actually at, and the system works out the rest — so a code
    set from a point further back is still the right one. */
 function upstreamTms(cur, target){
-  return upstreamPick(cur, target, D.tms.filter(e => e.tb === target), e => e.fb);
+  const base = baseOf(target);
+  let rows = D.tms.filter(e => e.tb === base);
+  /* A picked platform must not be answered by a code that sets to another one: where
+     the table has rows for that exact face, only those are borrowed. Falling back to
+     the rest is right when it has none — the face is then simply not written down. */
+  if (sufOf(target)){
+    const exact = rows.filter(e => tokMatch(e.t, target));
+    if (exact.length) rows = exact;
+  }
+  return upstreamPick(cur, base, rows, e => e.fb);
 }
 
 /* Can a driving route be set to reach `to` in this direction — either directly, or a
@@ -894,6 +907,22 @@ function arrivalMatches(fB, tB, sfx){
   return seen ? false : true;    // can't tell — don't block
 }
 
+/* A face the run does not naturally pass can still be the destination: a turnback route
+   names it from a change point the tram reaches on the way. Old Trafford is the case —
+   from town every tram runs through OLD(OB), but CNK → OLD(IB) (RC 29) sets the inbound
+   face, so a driver from Bury gets there by changing LN and RC at Cornbrook. True only
+   when a row sets to that exact face from where the driver stands or from a point on the
+   forward chain; a face whose only routes approach from the far side stays unreachable,
+   which is why Bury to DCF(IB) is still refused. */
+function turnbackSetsTo(fB, to){
+  const starts = D.tms.filter(e => e.t === to).map(e => e.fb);
+  if (!starts.length) return false;
+  if (starts.includes(fB)) return true;
+  if (upstreamTms(fB, to)) return true;      // the code starts behind — wind it forward
+  const c = findChain(fB, baseOf(to), null);
+  return !!c && starts.includes(c[c.length - 2]);
+}
+
 /* ---------------------------------------------------------------- render */
 function render(){
   const box = $('results');
@@ -914,34 +943,46 @@ function render(){
   const fB = baseOf(from), tB0 = baseOf(to);
 
   /* A platform pick means that platform — never silently answered with another one.
-     With no row setting to the picked face: an inbound/outbound face the journey's
-     direction cannot arrive at is refused outright (only a turnback would reach it);
-     a face the journey does arrive at is simply answered, since the table writes those
-     rows against the bare station; anything else is a different place, so the station's
-     real routes are shown under a note naming the mismatch. */
+     With no row setting to the picked face: a face the journey arrives at is simply
+     answered, since the table writes those rows against the bare station; a face on the
+     other side of the line is a turnback, answered as one where a route sets to it and
+     refused where none does; anything else is a different place, so the station's real
+     routes are shown under a note naming the mismatch. */
   const toSfx = sufOf(to);
-  let sfxNote = '', effTo = to;
+  let sfxNote = '', effTo = to, turnbackTo = false;
   if (toSfx && fB !== tB0 && !D.depotGates[tB0] && !legRows(from, to, '').length){
     if (toSfx === 'IB' || toSfx === 'OB'){
       if (!arrivalMatches(fB, tB0, toSfx)){
-        box.innerHTML = `<div class="sec">
-          <div class="sech">Results — ${esc(from)} to ${esc(to)}</div>
-          <div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-            <div>${tok(to)} <b>cannot be reached from ${esc(fB)}</b> in this direction —
-            only a turnback would put the tram on that face. No single code sets it.
-            </div></div>${browseFrom(from, '')}</div></div></div>`;
-        return;
-      }
+        /* A through run would pass the other face, but the face the driver picked has
+           its own route — Cornbrook to OLD(IB) is the Old Trafford turnback, Ashton to
+           PIC(OB) is how a tram terminates at Piccadilly. Answer with that route, and
+           keep the exact face as the target so nothing sets to a different platform. */
+        if (turnbackSetsTo(fB, to)){
+          turnbackTo = true;
+          sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
+            <div>${tok(to)} is not the face a through run would pass at
+            <b>${esc(tB0)}</b> — below are the codes that set to it.</div></div></div></div>`;
+        } else {
+          box.innerHTML = `<div class="sec">
+            <div class="sech">Results — ${esc(from)} to ${esc(to)}</div>
+            <div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
+              <div>${tok(to)} <b>cannot be reached from ${esc(fB)}</b> in this direction —
+              only a turnback would put the tram on that face. No single code sets it.
+              </div></div>${browseFrom(from, '')}</div></div></div>`;
+          return;
+        }
+      } else {
       /* The face is where the journey ends. Caveat it only when a driving route does
          reach the station, since that route names some other face and the driver
          should see that it is not the one they picked. Where no route reaches it the
          answer is IBIS, which never writes faces at all, so there is nothing to warn
          about — Altrincham to Old Trafford is simply 1002. */
-      if (tmsReaches(fB, tB0))
-        sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-          <div>No route code sets to ${tok(to)} itself — the routes serving
-          <b>${esc(tB0)}</b> from ${esc(fB)}:</div></div></div></div>`;
-      effTo = tB0;
+        if (tmsReaches(fB, tB0))
+          sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
+            <div>No route code sets to ${tok(to)} itself — the routes serving
+            <b>${esc(tB0)}</b> from ${esc(fB)}:</div></div></div></div>`;
+        effTo = tB0;
+      }
     } else {
       sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
         <div>No route code sets to ${tok(to)} itself — the routes serving
@@ -951,11 +992,13 @@ function render(){
   }
 
   /* Which face a through journey arrives on, for stations that have named faces —
-     Bury reaches Old Trafford on the outbound platform, Altrincham on the inbound. */
+     Bury reaches Old Trafford on the outbound platform, Altrincham on the inbound. A
+     face the driver picked outright is that face, whatever the direction would give. */
   const hasFaces = (D.points[tB0] || []).some(t => /\((IB|OB)\)/.test(t));
-  const face = hasFaces
-    ? (arrivalMatches(fB, tB0, 'IB') ? 'IB' : (arrivalMatches(fB, tB0, 'OB') ? 'OB' : null))
-    : null;
+  const face = (toSfx === 'IB' || toSfx === 'OB') ? toSfx
+    : hasFaces
+      ? (arrivalMatches(fB, tB0, 'IB') ? 'IB' : (arrivalMatches(fB, tB0, 'OB') ? 'OB' : null))
+      : null;
   const tLabel = face ? `${tB0}(${face})` : tB0;
 
   /* If no driving route sets to `to` (it's a mid-line stop, not a turnback), show the
@@ -963,7 +1006,8 @@ function render(){
      route the driver could set — so whatever they need is found in a few seconds. A
      dedicated IBIS for the stop itself (Sale has 1010) still shows, as the specific
      tier. Stops a route can reach, and depots, keep the normal single card. */
-  const needsTerminal = !D.depotGates[tB0] && fB !== tB0 && !tmsReaches(fB, tB0);
+  const needsTerminal = !turnbackTo && !D.depotGates[tB0] && fB !== tB0
+                        && !tmsReaches(fB, tB0);
   let dflt = null, near = null;
   if (needsTerminal){
     near = nearestTerminal(fB, tB0);
@@ -1116,7 +1160,7 @@ function tmsSingle(from, target, cc, grp, beyond){
     if (d.length){ opts = d; src = svc.from; dflt = true; }
   }
   if (!opts){
-    const up = upstreamTms(fB, tB);
+    const up = upstreamTms(fB, target);
     if (up){
       opts = up.rows;
       if (useCc){
