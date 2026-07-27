@@ -916,25 +916,38 @@ function render(){
   /* A platform pick means that platform — never silently answered with another one.
      With no row setting to the picked face: an inbound/outbound face the journey's
      direction cannot arrive at is refused outright (only a turnback would reach it);
-     otherwise the station's real routes are shown under a note naming the mismatch. */
+     a face the journey does arrive at is simply answered, since the table writes those
+     rows against the bare station; anything else is a different place, so the station's
+     real routes are shown under a note naming the mismatch. */
   const toSfx = sufOf(to);
   let sfxNote = '', effTo = to;
   if (toSfx && fB !== tB0 && !D.depotGates[tB0] && !legRows(from, to, '').length){
-    if ((toSfx === 'IB' || toSfx === 'OB') && !arrivalMatches(fB, tB0, toSfx)){
-      box.innerHTML = `<div class="sec">
-        <div class="sech">Results — ${esc(from)} to ${esc(to)}</div>
-        <div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-          <div>${tok(to)} <b>cannot be reached from ${esc(fB)}</b> in this direction —
-          only a turnback would put the tram on that face. No single code sets it.
-          </div></div>${browseFrom(from, '')}</div></div></div>`;
-      return;
+    if (toSfx === 'IB' || toSfx === 'OB'){
+      if (!arrivalMatches(fB, tB0, toSfx)){
+        box.innerHTML = `<div class="sec">
+          <div class="sech">Results — ${esc(from)} to ${esc(to)}</div>
+          <div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
+            <div>${tok(to)} <b>cannot be reached from ${esc(fB)}</b> in this direction —
+            only a turnback would put the tram on that face. No single code sets it.
+            </div></div>${browseFrom(from, '')}</div></div></div>`;
+        return;
+      }
+      /* The face is where the journey ends. Caveat it only when a driving route does
+         reach the station, since that route names some other face and the driver
+         should see that it is not the one they picked. Where no route reaches it the
+         answer is IBIS, which never writes faces at all, so there is nothing to warn
+         about — Altrincham to Old Trafford is simply 1002. */
+      if (tmsReaches(fB, tB0))
+        sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
+          <div>No route code sets to ${tok(to)} itself — the routes serving
+          <b>${esc(tB0)}</b> from ${esc(fB)}:</div></div></div></div>`;
+      effTo = tB0;
+    } else {
+      sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
+        <div>No route code sets to ${tok(to)} itself — the routes serving
+        <b>${esc(tB0)}</b> from ${esc(fB)}:</div></div></div></div>`;
+      effTo = tB0;
     }
-    /* the face is reachable but nothing sets to it by name — say so, then answer the
-       journey exactly as a pick of the plain station would be answered */
-    sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-      <div>No route code sets to ${tok(to)} itself — the routes serving
-      <b>${esc(tB0)}</b> from ${esc(fB)}:</div></div></div></div>`;
-    effTo = tB0;
   }
 
   /* Which face a through journey arrives on, for stations that have named faces —

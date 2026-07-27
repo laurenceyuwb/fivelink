@@ -194,11 +194,12 @@ POINT_OVERRIDES = {
     "QNS": ["QNS(IB)", "QNS(OB)"],
     "CRP": ["CRP", "CRP(TB)"],
     "SHC": ["SHC", "SHC(TB)"],
-    # Old Trafford is a signalled turnback worked on the inbound platform: the route to
-    # it is CNK→OLD(IB) (LN 1/2/3, RC 29), so OLD(IB) must be pickable in its own
-    # right. From the Bury side a tram reaches OLD by running the Altrincham service
-    # through the outbound platform — no code names OLD(OB), so plain OLD covers that.
-    "OLD": ["OLD", "OLD(IB)"],
+    # Old Trafford is a signalled turnback worked on either face, so both are real
+    # choices and the bare code is dropped as it is at Piccadilly and Victoria. Only
+    # the inbound face is named by a code — CNK→OLD(IB), LN 1/2/3, RC 29; a tram from
+    # the Bury side reaches the outbound face on the Altrincham service, which no code
+    # names, so a pick of OLD(OB) is answered by the routes that serve the stop.
+    "OLD": ["OLD(IB)", "OLD(OB)"],
     # Piccadilly's three positions are all real choices. Moving away from town a tram
     # passes PIC(OB); moving toward town, PIC(IB) — except that a tram terminating AT
     # Piccadilly always takes the outbound platform, which is why the terminal routes

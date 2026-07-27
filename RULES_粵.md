@@ -56,14 +56,14 @@ _2026-07-26 · 每條規則後面括住 app 目前嘅做法，方便你逐條對
 ## F. 月台／側線
 25. 表入面有寫明 IB/OB/CT 嘅，係**有意思、唔同位置**：QNS 兩邊月台都做調頭 → QNS(IB)/QNS(OB) 分開揀；CRP、SHC 各有第三個 TB 月台。
 26. IB/OB 一般情況摺埋入純站名（唔影響搜尋）；siding/TB/CT 就獨立列出。
-26a. **市中心邊界站要 IB/OB/CT 齊晒獨立揀**：**PIC**(IB/OB/SS)、**VIC**(IB/CT/OB/MG)、**DCF**(IB/OB/CT)。VIC(CT/OB) 只係表入面嘅記法，揀 CT 或 OB 都配到佢。
-26c. **月台揀咗就要當真**：揀咗嘅月台冇碼設到時 —— 方向到唔到嘅 IB/OB 面（例：BRY→PIC(IB)、BRY→DCF(IB)、ALT→DCF(OB)）直接答「呢個方向到唔到，要調頭，冇單一碼」；方向到得到但冇專屬碼嘅（例：BRY→DCF(OB)）就註明「冇碼設到呢個面」再列出該站真正有嘅路線（會顯示真實月台 token，如 DCF (Centre platform)）。判斷方法：到站嗰刻向城 = IB 面、離城 = OB 面（以去 SPS 嘅路徑計，每條過城網獨立試）。
+26a. **市中心邊界站要 IB/OB/CT 齊晒獨立揀**：**PIC**(IB/OB/SS)、**VIC**(IB/CT/OB/MG)、**DCF**(IB/OB/CT)、**OLD**(IB/OB)。VIC(CT/OB) 只係表入面嘅記法，揀 CT 或 OB 都配到佢。呢啲站冇「淨碼」揀，一定要揀月台。
+26c. **月台揀咗就要當真**：揀咗嘅月台冇碼設到時 —— 方向到唔到嘅 IB/OB 面（例：BRY→PIC(IB)、BRY→DCF(IB)、ALT→DCF(OB)）直接答「呢個方向到唔到，要調頭，冇單一碼」；方向到得到但冇專屬碼嘅（例：BRY→DCF(OB)）就註明「冇碼設到呢個面」再列出該站真正有嘅路線（會顯示真實月台 token，如 DCF (Centre platform)）—— **但呢句提示只喺真係有 TMS 路線到嗰個站先出**；如果得 IBIS（IBIS 表從來唔寫月台面），就唔會多此一舉（例：ALT→OLD(IB) 直接出 1002）。判斷方法：到站嗰刻向城 = IB 面、離城 = OB 面（以去 SPS 嘅路徑計，每條過城網獨立試）。
 26d. **Pass-through 嘅面要寫出嚟**：站有 IB/OB 面時，提示會按方向寫埋個面 —— ALT→OLD 顯示「sets to OLD(IB)」、BRY→OLD 顯示「sets to OLD(OB)」，唔會淨寫 OLD。
 26e. **Chain 唔可以行過目的地再折返**：一段 leg 如果物理上經過目的地（如 ALT→CNK 經過 OLD），唔可以當去嗰個目的地嘅一步。
 26b. **月台一律由司機自己揀，app 唔好自動按方向推算** —— 終站往往用 CT（例：機場線 LN 6／RC 2／IBIS 7011 終 VIC(CT)），disruption 時又會改道去 VIC(CT)，方向推算唔可靠。
 27. 站名清單只有車站、冇 siding —— siding 只喺 TMS 出現：IWM(TB)、VEL(TB)（喺 SPC 同 VEL 之間，去嗰度 = 服務喺 SPC 完、之後入 TB）、CNK(SG)、PIC(SS)（起點 siding，下一站 PIC(IB)）、VIC(MG) 等。
 28. **PIC 做總站只用 PIC(OB)**，PIC(IB) 從來唔做總站。DCF 有三個月台（CT/IB/OB）。
-28a. **OLD(IB)** 係有 signal 掉頭路線嘅目標（CNK→OLD(IB)：LN 1/2/3、RC 29），要獨立揀得到。由 BRY 方向去 OLD 係行 ALT 服務經 OLD(OB) 月台 —— OLD(OB) 冇專屬碼，揀「OLD」就會出 BRY→OLD（1508/1608）+ 全線 ALT 選項。
+28a. **OLD 兩個面都要揀得到**：`OLD(IB)` 同 `OLD(OB)`，冇淨碼「OLD」（同 PIC/VIC/DCF/QNS 一致）。方向：**入城 = IB、離城 = OB**（你 2026-07-27 確認）—— ALT→OLD 停 OLD(IB)、BRY→OLD 停 OLD(OB)。`CNK→OLD(IB)`（LN 1/2/3、RC 29）係掉頭路線：由城嗰邊出嚟，過渡線埋入城軌嗰個 IB 月台，再開返入城。OLD(OB) 冇專屬碼，揀佢就出服務 OLD 嗰啲路線（BRY→OLD 1508/1608 等）。
 29. **BRY↔PIC 例子**：乘客 IBIS 報 PIC（喺 PIC 清客），但 LN+RC 帶車入 PIC(SS)。
 30. VEL(TB)：用「To VEL(TB)」碼去到 Velopark，再用「From VEL(TB)」碼入 siding，**未到 Etihad Campus 唔好 sync**。
 31. VIC(CT)→VIC(MG) 經 stabling area；VIC(CT/OB)→VIC(MG) 經 outbound line。
