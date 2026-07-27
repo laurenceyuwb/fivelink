@@ -19,6 +19,8 @@ QNS(IB),VIC(CT),
 MON(IB),VIC(CT),
 VIC(CT),VIC(MG),the usual way into Millgate siding
 VIC(OB),VIC(MG),very rare
+VIC(IB),SHL,1CC — the inbound platform faces the crossing
+VIC(IB),EXS,2CC
 # --- Deansgate-Castlefield ----------------------------------------------------
 CNK(IB),DCF(IB),
 CNK(SG),DCF(IB),
