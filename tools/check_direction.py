@@ -96,19 +96,14 @@ SCRIPT = r"""
       const direct = D.tms.some(e =>
         tokMatch(e.f, from) && tokMatch(e.t, to) && (!fs || sufOf(e.f) === fs));
 
-      /* A code whose printed origin names another part of the same station is offered to
-         a driver who is not standing there — Sheffield Street siding is not the
-         Piccadilly outbound platform, and getting between them is its own move. Only
-         counted when the row names a place: a row written against the bare station is
-         about Crumpsall, and a driver on the turnback platform is at Crumpsall. */
-      const elsewhere = codes.filter(c => {
-        const o = resolve(c.leg.split('→')[0].trim());
-        return o && baseOf(o) === fB && sufOf(o) && fs && sufOf(o) !== fs;
-      });
-      if (elsewhere.length && !direct){
-        bad.push({ kind: 'origin-elsewhere', from, to, codes: elsewhere.slice(0, 2),
-                   flagged: false });
-      }
+      /* There was a third check here — "the code's origin names another part of this
+         station, so the driver is not standing there". It was wrong. A terminus is
+         worked as arrive on one face, sit in the siding, leave from the other: Bury to
+         Piccadilly is BRY … PIC(OB) then PIC(SS), and Piccadilly to Bury is PIC(SS)
+         then PIC(IB) … BRY. So a code written from PIC(SS) is the whole journey, and a
+         driver on PIC(IB) is one step into it — borrowing it is right, not wrong.
+         Removed rather than patched: the same reasoning would apply at every terminus,
+         and the routes have to be defined before it can be checked at all. */
 
       if ((fs === 'IB' || fs === 'OB') && !direct){
         const ok = originFaces(fB, tB);
