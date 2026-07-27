@@ -190,10 +190,10 @@ _STEP, _ASIDE, _SPECIAL = 1, 2, 50
 
 # Running through a depot is allowed and is sometimes the sensible thing — Altrincham to
 # Old Trafford outbound is normally OLD(IB), into Trafford Depot by gate 1, change ends
-# and out to OLD(OB). What it is not is one journey: the route code is dropped on the
-# way in, so the driver sets a new LN and RC to leave. That makes it a code break like a
-# turnback, priced a shade dearer so a signalled turnback is preferred where both do.
-_DEPOT = _SPECIAL + 1
+# and out to OLD(OB). It is a turnback like any other and costs the same: whether the
+# tram swings round in the Cornbrook siding or in the depot, the driver sets a code
+# twice either way, so nothing but the distance should decide between them.
+_DEPOT = _SPECIAL
 
 
 def _plat_face(tok):
