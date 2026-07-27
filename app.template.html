@@ -590,9 +590,10 @@ function crossesCity(cur, dest){
 function upstreamTms(cur, target){
   const base = baseOf(target);
   let rows = D.tms.filter(e => e.tb === base);
-  /* A picked platform must not be answered by a code that sets to another one: where
-     the table has rows for that exact face, only those are borrowed. Falling back to
-     the rest is right when it has none — the face is then simply not written down. */
+  /* Prefer a code that sets to the platform that was picked. Where the table has none
+     for that face, the nearest one serving the stop is still worth borrowing — it is
+     printed with its own platform spelled out, so the driver sees at a glance that
+     RC 71 sets to the Deansgate centre platform and not the outbound one. */
   if (sufOf(target)){
     const exact = rows.filter(e => tokMatch(e.t, target));
     if (exact.length) rows = exact;
@@ -1084,11 +1085,6 @@ function render(){
       /* Nothing terminates on this face, but the driver still gets there: the run goes
          the right way past it. So the platform is kept and the usual order does the
          rest — specific, then nearest, then the full line the tram would run. */
-    } else if (!setsToFace(to)){
-      sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-        <div>No route code sets to ${tok(to)} itself — the routes serving
-        <b>${esc(tB0)}</b> from ${esc(fB)}:</div></div></div></div>`;
-      effTo = tB0;
     }
   }
 
