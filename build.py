@@ -9,7 +9,7 @@ Re-run this whenever a CSV changes:   python3 build.py
 import csv
 import json
 import re
-from collections import defaultdict
+from collections import defaultdict, deque
 from pathlib import Path
 
 ROOT = Path(__file__).parent
@@ -136,6 +136,128 @@ CROSSINGS = {
 def _crossing_nets(lines, bypass):
     return {cc: _network(lines, bypass + STEM + links)
             for cc, links in CROSSINGS.items()}
+
+
+# ---------------------------------------------------------------- platform network
+# The stop-level map cannot say which platform a tram is standing on, and that is the
+# question the driver is really asking: a tram at Queens Road outbound faces Abraham
+# Moss and cannot set off for Altrincham, whatever code the table holds. So a second
+# network is built where the nodes are platforms and the links have a direction. A
+# journey is possible without reversing exactly when this network has a path for it,
+# and the path's two ends name the platform it leaves from and the one it arrives at.
+#
+# Every stop is split inbound/outbound here, whatever the From/To lists offer — the
+# driver picks a stop, the routing works in platforms.
+
+def _plat_seq_dir(a, b, lines):
+    """Which way a run from `a` to `b` is facing, off the running orders. Written outer
+    end first, so a later position is nearer town, hence inbound."""
+    for seq in lines.values():
+        s = seq.split()
+        if a in s and b in s:
+            return "IB" if s.index(b) > s.index(a) else "OB"
+    return None
+
+
+def _plat_net(lines, extra, links, same_place):
+    """Directed platform-to-platform network.
+
+    Faces come from three places, in order: the running order where both stops are on
+    one line, the distance to the crossing boundary where they are not (the city mesh
+    has no single order), and `data/LINKS.csv` for everything neither can give —
+    turnbacks, sidings and depot gates.
+    """
+    stops = _network(lines, extra)
+
+    # distance to each boundary, over a map with the boundary as a node of its own
+    cut = defaultdict(set)
+    for k, v in stops.items():
+        cut[k] = set(v)
+    marks = []
+    for i, (a, b) in enumerate(IB_OB_BOUNDARY):
+        m = f"*B{i}"
+        cut[a].discard(b)
+        cut[b].discard(a)
+        cut[a].add(m)
+        cut[b].add(m)
+        cut[m] = {a, b}
+        marks.append(m)
+
+    def _dist(src):
+        d, q = {src: 0}, deque([src])
+        while q:
+            x = q.popleft()
+            for y in cut[x]:
+                if y not in d:
+                    d[y] = d[x] + 1
+                    q.append(y)
+        return d
+
+    dbs = [_dist(m) for m in marks]
+    crossing = {frozenset(p) for p in IB_OB_BOUNDARY}
+
+    net = defaultdict(set)
+    for a, nbrs in stops.items():
+        for b in nbrs:
+            # over the boundary the face flips: still inbound on the way to it,
+            # outbound the instant it is behind you
+            if frozenset((a, b)) in crossing:
+                net[f"{a}(IB)"].add(f"{b}(OB)")
+                continue
+            d = _plat_seq_dir(a, b, lines)
+            if d is None:
+                for db in dbs:
+                    if a in db and b in db and db[b] < db[a]:
+                        d = "IB"
+                        break
+                else:
+                    d = "OB"
+            net[f"{a}({d})"].add(f"{b}({d})")
+
+    # A link may be written with a bare stop where the face is not the point being made
+    # — "DER > SHC(OB)" is about Shaw and Crompton, not about Derker. Where the two are
+    # neighbours the face follows from the direction, so fill it in rather than making
+    # every link spell out both ends. Stops with no face of their own (MediaCityUK is a
+    # stub; depots are not on the line) are left alone.
+    faceless = set(NO_THROUGH) | {"MEC"}
+
+    def _resolve(tok, other, toward):
+        if "(" in tok or tok in faceless or tok not in stops:
+            return tok, True
+        o = other.split("(")[0]
+        if o not in stops.get(tok, ()):
+            return tok, False                       # not neighbours — cannot tell
+        a, b = (tok, o) if toward else (o, tok)
+        if frozenset((a, b)) in crossing:
+            return f"{tok}(IB)" if toward else f"{tok}(OB)", True
+        d = _plat_seq_dir(a, b, lines)
+        if d is None:
+            d = "OB"
+            for db in dbs:
+                if a in db and b in db and db[b] < db[a]:
+                    d = "IB"
+                    break
+        return f"{tok}({d})", True
+
+    unresolved = []
+    for a, b in links:
+        ra, oka = _resolve(a, b, True)
+        rb, okb = _resolve(b, a, False)
+        if not (oka and okb):
+            unresolved.append((a, b))
+        net[ra].add(rb)
+
+    # Two names for one place travel together: whatever Queens Road Depot reaches, the
+    # turnback inside it reaches, and anything that reaches the depot reaches the
+    # turnback. Otherwise MDTB would be a stop with no way in or out.
+    for alias, real in same_place.items():
+        net[alias] |= net.get(real, set())
+        for k in list(net):
+            if real in net[k]:
+                net[k].add(alias)
+
+    _plat_net.unresolved = unresolved
+    return {k: sorted(v) for k, v in sorted(net.items())}
 
 # A depot has no IBIS destination of its own. Running to one, you set IBIS to the last
 # passenger stop before the gate and detrain everybody there; leaving one, to the first
@@ -279,6 +401,21 @@ def cc_of(via):
         return "2CC"
     return ""
 
+
+# ---------------------------------------------------------------- platform links
+# Directed platform links the running orders cannot give. `term` is a terminating move,
+# which sets to the face the tram will leave from — the opposite of the one a through
+# run uses there. `inside` says two names are the same place: the Monsall depot turnback
+# is inside Queens Road Depot, not somewhere the line goes.
+links, same_place = [], {}
+for row in csv.DictReader(
+        l for l in (DATA / "LINKS.csv").read_text().splitlines()
+        if l.strip() and not l.startswith("#")):
+    a, b = row["From"].strip(), row["To"].strip()
+    if row.get("Kind", "").strip() == "inside":
+        same_place[a] = b
+    else:
+        links.append((a, b))
 
 # ---------------------------------------------------------------- stations
 stations = {}
@@ -445,6 +582,8 @@ payload = {
     "stationLines": _station_lines(LINES),
     "net": _network(LINES, CITY_LINKS + BYPASS_LINKS),
     "nets": _crossing_nets(LINES, BYPASS_LINKS),
+    "pnet": _plat_net(LINES, CITY_LINKS + BYPASS_LINKS, links, same_place),
+    "samePlace": same_place,
     "ibisDests": sorted({e["t"] for e in ibis}),
     "terminalLines": TERMINAL_LINES,
     "turnbacks": sorted(set(TURNBACKS)),
