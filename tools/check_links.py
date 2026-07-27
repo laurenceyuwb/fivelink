@@ -104,13 +104,19 @@ rows = [r for r in csv.DictReader(
     l for l in (ROOT / "data" / "LINKS.csv").read_text().splitlines()
     if not l.startswith("#") and l.strip())]
 
-derivable, stated_only, bad, term = 0, [], [], []
+derivable, stated_only, bad, term, inside = 0, [], [], [], []
 for r in rows:
     f, t = r["From"].strip(), r["To"].strip()
     fb, tb = base(f), base(t)
+    kind = r.get("Kind", "").strip()
+    # Two points of the same place — the Monsall depot turnback is inside Queens Road
+    # Depot, a name for a move rather than somewhere the line goes.
+    if kind == "inside":
+        inside.append((f, t, r["Note"]))
+        continue
     # A terminating move sets to the face the tram will leave from, the opposite of the
     # one a through run uses at that stop — so the network cannot derive it.
-    if r.get("Kind", "").strip() == "term":
+    if kind == "term":
         term.append((f, t, r["Note"]))
         continue
     if tb not in adj[fb]:
@@ -130,12 +136,15 @@ print(f"links in LINKS.csv : {len(rows)}")
 print(f"  through, derivable : {derivable}  (checked against the running orders)")
 print(f"  terminating        : {len(term)}  (sets to the face it will leave from)")
 print(f"  driver-only        : {len(stated_only)}  (not adjacent on the network)")
+print(f"  same place         : {len(inside)}")
 print(f"DISAGREEMENTS      : {len(bad)}")
 for f, t, tok, got, exp in bad:
     print(f"  {f} > {t}: says {tok}, the network implies {base(tok)}({exp})")
 if not bad:
     for f, t, note in term:
         print(f"  terminating : {f} > {t}" + (f"   — {note}" if note else ""))
+    for f, t, note in inside:
+        print(f"  same place  : {f} > {t}" + (f"   — {note}" if note else ""))
     for f, t, note in stated_only:
         print(f"  driver-only : {f} > {t}" + (f"   — {note}" if note else ""))
 sys.exit(1 if bad else 0)

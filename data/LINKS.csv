@@ -105,7 +105,8 @@ QNS(OB),QRD,through,in by the main gate
 MON(IB),QRD,through,in by the back gate
 QRD,ABM,through,main gate
 QRD,QNS(IB),through,main gate — RC 48
-QRD,MON,through,back gate — on to CEP
+QRD,MON(OB),through,out by the back gate — on to CEP
+MDTB,QRD,inside,Monsall depot turnback — a turnback inside the depot, not a place on the line
 # --- Trafford Depot ------------------------------------------------------------
 TFB(OB),TRD,through,in by gate 2
 OLD(IB),TRD,through,in by gate 1
