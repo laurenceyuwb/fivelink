@@ -47,7 +47,10 @@ CNK(SG),DCF(CT),through,
 DCF(CT),CNK(OB),through,
 DCF(OB),CNK(OB),through,
 # --- Old Trafford --------------------------------------------------------------
-CNK(OB),OLD(IB),term,the Old Trafford turnback — LN 1/2/3 RC 29
+# The turnback is written CNK > OLD(IB) in the table, but the tram does not jump
+# Trafford Bar to get there: it runs to Trafford Bar and crosses to the inbound line at
+# the junction — the points on the Gate 1 diagram — arriving at Old Trafford inbound.
+TFB(OB),OLD(IB),term,the Old Trafford turnback — LN 1/2/3 RC 29, crossing over at Trafford Bar
 # --- Queens Road ---------------------------------------------------------------
 QNS(OB),QNS(IB),term,any line code with RC 48
 # --- Shaw and Crompton ---------------------------------------------------------

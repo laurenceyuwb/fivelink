@@ -6,6 +6,7 @@ From,To,Arrives,Kind,Note
 ALT,OLD,OLD(IB),default,toward town at Old Trafford is the inbound face
 BRY,OLD,OLD(OB),default,away from town is the outbound face
 CNK(SG),OLD(IB),OLD(IB),default,the Old Trafford turnback — LN 1/2/3 RC 29
+CNK,TFB,TFB(OB),default,the turnback crosses over at Trafford Bar — it cannot jump it
 ASH,PIC,PIC(IB),default,
 BRY,QNS,QNS(IB),default,
 ALT,QNS,QNS(OB),default,

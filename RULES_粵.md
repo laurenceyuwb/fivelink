@@ -88,6 +88,8 @@ ALT→BRY :  ALT … OLD(IB) TFB CNK(IB) DCF(IB) SPS(IB) │ MKT(OB) SHL(OB) VIC
 26j. **路線要由總站行到總站**，唔可以去到市中心邊界就當完（例：`ASH→ECC` 要 `ASH … NIS PIC(IB) PCG SPS DCF … ECC`，唔係去到 PIC 就停）。
 26k. **有向月台連接表**：掉頭、側線、車廠閘嘅連接，全部逐條列喺 `data/LINKS.csv`（司機 2026-07-27 口述）。直通車喺每個站用邊個面，由站序 + 26i 分界算出嚟，唔會喺 CSV 重複。
 26l. **顯示同選單維持現狀，唔好逐個站拆月台**（司機決定）：內部邏輯可以全部拆以求準確，但畫面唔可以加難度 —— 用家係司機，唔係 IT 人。線尾總站**除非特別講明否則唔拆**（PIC 係例外）。
+26m. **入咗車廠，RC 就 drop 咗**（你 2026-07-27 教）。所以車廠**唔可以借路穿過** —— 物理上 `TFB(OB) > TRD > OLD(IB)` 行得，但冇任何單一 RC 覆蓋得到；要去車廠以外任何地方，都要**重新入 LN + RC**。車廠只可以做起點或終點。
+26n. **`CNK > OLD(IB)`（RC 29）唔可以跳過 TFB**：實際路徑係 `CNK(OB) > TFB(OB) > OLD(IB)` —— 喺 **Trafford Bar 嘅過渡線**（Gate 1 圖上 OLD02M／OLD03M／OLD11M）過去 inbound 軌，先埋到 Old Trafford 嘅 IB 月台。表上寫「CNK → OLD(IB)」係碼嘅寫法，唔係實際跳站。
 26e. **Chain 唔可以行過目的地再折返**：一段 leg 如果物理上經過目的地（如 ALT→CNK 經過 OLD），唔可以當去嗰個目的地嘅一步。
 26b. **月台一律由司機自己揀，app 唔好自動按方向推算** —— 終站往往用 CT（例：機場線 LN 6／RC 2／IBIS 7011 終 VIC(CT)），disruption 時又會改道去 VIC(CT)，方向推算唔可靠。
 26h. **同一個站入面嘅移動：表上有明碼先出，冇就當同一個地方**（你 2026-07-27 定）。起點同終點係同一個站（例：VIC(CT)→VIC(IB)、PIC(IB)→PIC(SS)、OLD(IB)→OLD(OB)、CNK→CNK(SG)），**淨係當 TMS 表真係有嗰一行先俾碼**；冇就直接答「Origin and destination are the same.」，唔准借後面嘅碼、唔准砌 chain。理由：司機已經企咗喺佢揀嗰個位，砌出嚟嗰啲係另一段行程冒認呢一段，反而製造混亂。
