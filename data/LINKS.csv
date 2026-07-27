@@ -68,10 +68,16 @@ IWM(OB),IWM(TB),term,
 IWM(OB),VIL,through,
 IWM(TB),IWM(IB),through,
 IWM(IB),WSD,through,
-# --- Broadway ------------------------------------------------------------------
+# --- Broadway and MediaCityUK ---------------------------------------------------
+# MediaCityUK is a spur off the Eccles line, so Broadway and Harbour City each face it
+# as well as each other. Every tram that calls at MediaCityUK reverses there.
 LGW,BDW(IB),through,
 HBC,BDW(IB),term,
-MEC,BDW(IB),term,
+MEC,BDW(IB),term,terminating at Broadway
+MEC,BDW(OB),through,running on towards Eccles
+BDW(IB),MEC,through,
+MEC,HBC(IB),through,
+HBC(OB),MEC,through,
 # --- Queens Road Depot ---------------------------------------------------------
 QRD,ABM,through,main gate
 QRD,QNS(IB),through,main gate — RC 48

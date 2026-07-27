@@ -74,12 +74,23 @@ DB = [dist(n) for n in BOUND]
 CUT = {frozenset(p) for p in C["IB_OB_BOUNDARY"]}
 
 
+# Running orders are written outer end first, so a later position is nearer town. This,
+# not hop count, is what says which way a tram is facing: the MediaCityUK spur puts
+# Broadway and MediaCityUK the same number of hops from the boundary, and only the
+# order tells you that Broadway to MediaCityUK is heading in.
+SEQ = {k: v.split() for k, v in C["LINES"].items()}
+
+
 def faces(a, b):
-    """The faces a run from `a` to `b` uses at each end, over every crossing that has
-    both. Crossing the boundary is the one case where they differ."""
+    """The faces a run from `a` to `b` uses at each end. Crossing the boundary is the
+    one case where they differ."""
     if frozenset((a, b)) in CUT:
         return {"IB"}, {"OB"}
-    fa, fb = set(), set()
+    for s in SEQ.values():
+        if a in s and b in s:
+            f = "IB" if s.index(b) > s.index(a) else "OB"
+            return {f}, {f}
+    fa, fb = set(), set()          # city mesh: no single order, so fall back to the map
     for d in DB:
         if a in d and b in d:
             f = "IB" if d[b] < d[a] else "OB"
