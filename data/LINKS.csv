@@ -1,4 +1,4 @@
-From,To,Note
+From,To,Kind,Note
 # Directed platform-to-platform links that the line running orders cannot give:
 # turnbacks, sidings and depot gates. Everything else — which face a through run uses
 # at each stop — is worked out from the running order and the inbound/outbound
@@ -7,75 +7,77 @@ From,To,Note
 # Taught by the driver, 2026-07-27.
 #
 # --- Piccadilly: the one terminus with a siding -------------------------------
-PCG,PIC(OB),
-NIS,PIC(OB),terminating from Ashton — ASH>PIC(OB) is LN 1/3/4 RC 34
-NIS,PIC(IB),
-PIC(OB),PIC(SS),the siding is only ever entered from the outbound platform
-PIC(SS),PIC(IB),and only ever left to the inbound platform
+PCG,PIC(OB),through,
+NIS,PIC(OB),term,terminating from Ashton — ASH>PIC(OB) is LN 1/3/4 RC 34
+NIS,PIC(IB),through,
+PIC(OB),PIC(SS),term,the siding is only ever entered from the outbound platform
+PIC(SS),PIC(IB),through,and only ever left to the inbound platform
 # --- Victoria -----------------------------------------------------------------
-SHL,VIC(CT),centre platform — Airport line terminus, also used to turn trams
-EXS,VIC(CT),
-QNS(IB),VIC(CT),
-MON(IB),VIC(CT),
-VIC(CT),VIC(MG),the usual way into Millgate siding
-VIC(OB),VIC(MG),very rare
-VIC(IB),SHL,1CC — the inbound platform faces the crossing
-VIC(IB),EXS,2CC
+SHL,VIC(CT),through,centre platform — Airport line terminus, also used to turn trams
+EXS,VIC(CT),through,
+QNS(IB),VIC(CT),through,
+MON(IB),VIC(CT),through,
+VIC(CT),VIC(MG),term,the usual way into Millgate siding
+VIC(OB),VIC(MG),term,very rare
+VIC(IB),SHL,through,1CC — the inbound platform faces the crossing
+VIC(IB),EXS,through,2CC
+VIC(OB),QNS(OB),through,outbound — on to the Bury line
+VIC(OB),MON,through,outbound — on to the Rochdale line
 # --- Deansgate-Castlefield ----------------------------------------------------
-CNK(IB),DCF(IB),
-CNK(SG),DCF(IB),
-SPS,DCF(OB),
-SPS,DCF(CT),
-CNK(IB),DCF(CT),
-CNK(SG),DCF(CT),
+CNK(IB),DCF(IB),through,
+CNK(SG),DCF(IB),through,
+SPS,DCF(OB),through,
+SPS,DCF(CT),through,
+CNK(IB),DCF(CT),through,
+CNK(SG),DCF(CT),through,
 # --- Cornbrook: the siding is worked in both directions ------------------------
-CNK(IB),CNK(SG),
-DCF(CT),CNK(SG),
-DCF(OB),CNK(SG),
-CNK(SG),CNK(OB),
-CNK(SG),DCF(IB),
-CNK(SG),DCF(CT),
-DCF(CT),CNK(OB),
-DCF(OB),CNK(OB),
+CNK(IB),CNK(SG),through,
+DCF(CT),CNK(SG),through,
+DCF(OB),CNK(SG),through,
+CNK(SG),CNK(OB),through,
+CNK(SG),DCF(IB),through,
+CNK(SG),DCF(CT),through,
+DCF(CT),CNK(OB),through,
+DCF(OB),CNK(OB),through,
 # --- Old Trafford --------------------------------------------------------------
-CNK,OLD(IB),the Old Trafford turnback — LN 1/2/3 RC 29
+CNK,OLD(IB),term,the Old Trafford turnback — LN 1/2/3 RC 29
 # --- Queens Road ---------------------------------------------------------------
-QNS(OB),QNS(IB),any line code with RC 48
+QNS(OB),QNS(IB),term,any line code with RC 48
 # --- Shaw and Crompton ---------------------------------------------------------
-DER,SHC(OB),
-DER,SHC(TB),
-SHC(TB),DER,the turnback is only ever left back towards Derker
-NEH,SHC(IB),
+DER,SHC(OB),through,
+DER,SHC(TB),term,
+SHC(TB),DER,through,the turnback is only ever left back towards Derker
+NEH,SHC(IB),through,
 # --- Crumpsall -----------------------------------------------------------------
-ABM,CRP(OB),
-ABM,CRP(TB),
-CRP(TB),ABM,the turnback is only ever left back towards Abraham Moss
-BKV,CRP(IB),
+ABM,CRP(OB),through,
+ABM,CRP(TB),term,
+CRP(TB),ABM,through,the turnback is only ever left back towards Abraham Moss
+BKV,CRP(IB),through,
 # --- Velopark ------------------------------------------------------------------
-SPC,VEL(OB),
-SPC,VEL(TB),
-VEL(TB),SPC,
-VEL(IB),SPC,
+SPC,VEL(OB),through,
+SPC,VEL(TB),term,
+VEL(TB),SPC,through,
+VEL(IB),SPC,through,
 # --- Clayton Hall --------------------------------------------------------------
-VEL(OB),CLA(TB),
-VEL(OB),CLA(OB),
-EDL,CLA(IB),
+VEL(OB),CLA(TB),term,
+VEL(OB),CLA(OB),through,
+EDL,CLA(IB),through,
 # --- Imperial War Museum -------------------------------------------------------
-WSD,IWM(OB),
-IWM(OB),IWM(TB),
-IWM(OB),VIL,
-IWM(TB),IWM(IB),
-IWM(IB),WSD,
+WSD,IWM(OB),through,
+IWM(OB),IWM(TB),term,
+IWM(OB),VIL,through,
+IWM(TB),IWM(IB),through,
+IWM(IB),WSD,through,
 # --- Broadway ------------------------------------------------------------------
-LGW,BDW(IB),
-HBC,BDW(IB),
-MEC,BDW(IB),
+LGW,BDW(IB),through,
+HBC,BDW(IB),term,
+MEC,BDW(IB),term,
 # --- Queens Road Depot ---------------------------------------------------------
-QRD,ABM,main gate
-QRD,QNS(IB),main gate — RC 48
-QRD,MON,back gate — on to CEP
+QRD,ABM,through,main gate
+QRD,QNS(IB),through,main gate — RC 48
+QRD,MON,through,back gate — on to CEP
 # --- Trafford Depot ------------------------------------------------------------
-TRD,OLD(OB),gate 1
-TRD,OLD(IB),gate 1
-TRD,TFB,gate 2
-TRD,FIR,gate 3 — e.g. TRD>FIR>>>AIR is LN 6 RC 73 IBIS 7506
+TRD,OLD(OB),through,gate 1
+TRD,OLD(IB),through,gate 1
+TRD,TFB,through,gate 2
+TRD,FIR,through,gate 3 — e.g. TRD>FIR>>>AIR is LN 6 RC 73 IBIS 7506
