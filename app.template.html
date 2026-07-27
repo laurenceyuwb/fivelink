@@ -696,6 +696,16 @@ function findChain(start, goal, allow){
       if (D.noThrough.includes(m)) continue;   // depot: not a change point
       if (allow && !allow.has(m)) continue;    // not on this service
       if (!(m in dGoal) || !(n in dGoal) || dGoal[m] >= dGoal[n]) continue;  // must go forward
+      /* a leg that physically runs THROUGH the goal is an overshoot-and-reverse in
+         disguise — Altrincham to Cornbrook passes Old Trafford, so it can never be a
+         step on the way TO Old Trafford */
+      let passes = false;
+      for (const cc in D.nets){
+        const dN = netDist(n, D.nets[cc]);
+        if ((goal in dN) && (m in dN) && dN[goal] < dN[m] &&
+            dN[goal] + netDist(goal, D.nets[cc])[m] === dN[m]){ passes = true; break; }
+      }
+      if (passes) continue;
       seen.add(m);
       q.push([m, path.concat(m)]);
     }
@@ -887,6 +897,7 @@ function render(){
      direction cannot arrive at is refused outright (only a turnback would reach it);
      otherwise the station's real routes are shown under a note naming the mismatch. */
   const toSfx = sufOf(to);
+  let sfxNote = '', effTo = to;
   if (toSfx && fB !== tB0 && !D.depotGates[tB0] && !legRows(from, to, '').length){
     if ((toSfx === 'IB' || toSfx === 'OB') && !arrivalMatches(fB, tB0, toSfx)){
       box.innerHTML = `<div class="sec">
@@ -897,14 +908,21 @@ function render(){
           </div></div>${browseFrom(from, '')}</div></div></div>`;
       return;
     }
-    const body = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-        <div>No route code sets to ${tok(to)} itself — the routes serving
-        <b>${esc(tB0)}</b> from ${esc(fB)}:</div></div></div></div>`
-      + renderJourney(from, tB0);
-    box.innerHTML = `<div class="sec">
-      <div class="sech">Results — ${esc(from)} to ${esc(to)}</div>${body}</div>`;
-    return;
+    /* the face is reachable but nothing sets to it by name — say so, then answer the
+       journey exactly as a pick of the plain station would be answered */
+    sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
+      <div>No route code sets to ${tok(to)} itself — the routes serving
+      <b>${esc(tB0)}</b> from ${esc(fB)}:</div></div></div></div>`;
+    effTo = tB0;
   }
+
+  /* Which face a through journey arrives on, for stations that have named faces —
+     Bury reaches Old Trafford on the outbound platform, Altrincham on the inbound. */
+  const hasFaces = (D.points[tB0] || []).some(t => /\((IB|OB)\)/.test(t));
+  const face = hasFaces
+    ? (arrivalMatches(fB, tB0, 'IB') ? 'IB' : (arrivalMatches(fB, tB0, 'OB') ? 'OB' : null))
+    : null;
+  const tLabel = face ? `${tB0}(${face})` : tB0;
 
   /* If no driving route sets to `to` (it's a mid-line stop, not a turnback), show the
      codes in one order — specific, then nearest turnback, then full line, then every
@@ -922,7 +940,7 @@ function render(){
   if (dflt){
     const specific = D.ibis.filter(e => e.f === fB && e.t === tB0);
     const note = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-      <div>No specific route code sets to <b>${esc(tB0)}</b> — ${esc(nameOf(tB0))}. Run a
+      <div>No specific route code sets to <b>${esc(tLabel)}</b> — ${esc(nameOf(tB0))}. Run a
       terminal service below and set <b>IBIS 2 — Not In Service</b> on arrival${
         specific.length ? `, or use the dedicated ${esc(tB0)} display` : ''}.</div></div></div></div>`;
 
@@ -942,11 +960,11 @@ function render(){
       + renderJourney(from, dflt)
       + (browse ? `<div class="card">${browse}</div>` : '');
   } else {
-    body = renderJourney(from, to);
+    body = renderJourney(from, effTo);
   }
 
   box.innerHTML = `<div class="sec">
-    <div class="sech">Results — ${esc(from)} to ${esc(to)}</div>${body}</div>`;
+    <div class="sech">Results — ${esc(from)} to ${esc(to)}</div>${sfxNote}${body}</div>`;
 }
 
 function renderService(rows, svc, from, to, fD, tD, defaults, advance){
