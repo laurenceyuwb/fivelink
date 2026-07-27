@@ -149,6 +149,16 @@ def _crossing_nets(lines, bypass):
 # Every stop is split inbound/outbound here, whatever the From/To lists offer — the
 # driver picks a stop, the routing works in platforms.
 
+# Stops that are one platform, not two. A line end has no siding — the tram arrives,
+# the driver changes ends, and it leaves from where it stopped — so splitting it in two
+# would leave the outbound face a dead end with no way back. MediaCityUK is a stub and
+# works the same way. Depots are not on the line at all. Piccadilly is the exception
+# that proves the rule and is faced, because it has the Sheffield Street siding.
+_FACELESS = set(NO_THROUGH) | {"MEC"} | {
+    "ALT", "BRY", "ASH", "ECC", "RTC", "EDD", "AIR", "TRC",
+}
+
+
 def _plat_seq_dir(a, b, lines):
     """Which way a run from `a` to `b` is facing, off the running orders. Written outer
     end first, so a later position is nearer town, hence inbound."""
@@ -159,8 +169,27 @@ def _plat_seq_dir(a, b, lines):
     return None
 
 
+# A turnback or a centre platform is a move a driver makes on purpose, not a step on
+# an ordinary run, so it must not be taken as a short cut. Bury to Old Trafford is two
+# stops past Cornbrook on the outbound line, not one hop over the RC 29 turnback, and a
+# run across town uses the through platforms, not the centre ones. Weighting the special
+# links keeps the plain route plain while leaving the special one available when it is
+# the only way, or the thing actually asked for.
+_STEP, _SPECIAL = 1, 50
+
+
+def _plat_cost(a, b, kind):
+    if kind == "term":
+        return _SPECIAL
+    for tok in (a, b):
+        s = re.search(r"\(([^)]+)\)", tok)
+        if s and s.group(1) not in ("IB", "OB"):
+            return _SPECIAL
+    return _STEP
+
+
 def _plat_net(lines, extra, links, same_place):
-    """Directed platform-to-platform network.
+    """Directed platform-to-platform network, each link with a cost.
 
     Faces come from three places, in order: the running order where both stops are on
     one line, the distance to the crossing boundary where they are not (the city mesh
@@ -196,30 +225,44 @@ def _plat_net(lines, extra, links, same_place):
     dbs = [_dist(m) for m in marks]
     crossing = {frozenset(p) for p in IB_OB_BOUNDARY}
 
-    net = defaultdict(set)
+    # The three ways through town run side by side, so a stop on one can be no further
+    # from another crossing's boundary than from its own — Shudehill and Victoria tie
+    # that way, and the direction between them stops meaning anything. So a link inside
+    # the city is judged only against the boundary of the crossing it belongs to.
+    own = defaultdict(set)
+    for i, cc in enumerate(("1CC", "branch", "2CC")):
+        for a, b in CROSSINGS[cc]:
+            own[frozenset((a, b))].add(i)
+
+    def _boundaries(a, b):
+        return [dbs[i] for i in own[frozenset((a, b))]] or dbs
+
+    net = defaultdict(dict)
     for a, nbrs in stops.items():
         for b in nbrs:
             # over the boundary the face flips: still inbound on the way to it,
             # outbound the instant it is behind you
             if frozenset((a, b)) in crossing:
-                net[f"{a}(IB)"].add(f"{b}(OB)")
+                net[a if a in _FACELESS else f"{a}(IB)"][
+                    b if b in _FACELESS else f"{b}(OB)"] = _STEP
                 continue
             d = _plat_seq_dir(a, b, lines)
             if d is None:
-                for db in dbs:
+                d = "OB"
+                for db in _boundaries(a, b):
                     if a in db and b in db and db[b] < db[a]:
                         d = "IB"
                         break
-                else:
-                    d = "OB"
-            net[f"{a}({d})"].add(f"{b}({d})")
+            fa = a if a in _FACELESS else f"{a}({d})"
+            fb = b if b in _FACELESS else f"{b}({d})"
+            net[fa][fb] = _STEP
 
     # A link may be written with a bare stop where the face is not the point being made
     # — "DER > SHC(OB)" is about Shaw and Crompton, not about Derker. Where the two are
     # neighbours the face follows from the direction, so fill it in rather than making
     # every link spell out both ends. Stops with no face of their own (MediaCityUK is a
     # stub; depots are not on the line) are left alone.
-    faceless = set(NO_THROUGH) | {"MEC"}
+    faceless = _FACELESS
 
     def _resolve(tok, other, toward):
         if "(" in tok or tok in faceless or tok not in stops:
@@ -233,31 +276,31 @@ def _plat_net(lines, extra, links, same_place):
         d = _plat_seq_dir(a, b, lines)
         if d is None:
             d = "OB"
-            for db in dbs:
+            for db in _boundaries(a, b):
                 if a in db and b in db and db[b] < db[a]:
                     d = "IB"
                     break
         return f"{tok}({d})", True
 
     unresolved = []
-    for a, b in links:
+    for a, b, kind in links:
         ra, oka = _resolve(a, b, True)
         rb, okb = _resolve(b, a, False)
         if not (oka and okb):
             unresolved.append((a, b))
-        net[ra].add(rb)
+        net[ra][rb] = min(net[ra].get(rb, 99), _plat_cost(ra, rb, kind))
 
     # Two names for one place travel together: whatever Queens Road Depot reaches, the
     # turnback inside it reaches, and anything that reaches the depot reaches the
     # turnback. Otherwise MDTB would be a stop with no way in or out.
     for alias, real in same_place.items():
-        net[alias] |= net.get(real, set())
+        net[alias].update(net.get(real, {}))
         for k in list(net):
             if real in net[k]:
-                net[k].add(alias)
+                net[k][alias] = net[k][real]
 
     _plat_net.unresolved = unresolved
-    return {k: sorted(v) for k, v in sorted(net.items())}
+    return {k: dict(sorted(v.items())) for k, v in sorted(net.items())}
 
 # A depot has no IBIS destination of its own. Running to one, you set IBIS to the last
 # passenger stop before the gate and detrain everybody there; leaving one, to the first
@@ -415,7 +458,7 @@ for row in csv.DictReader(
     if row.get("Kind", "").strip() == "inside":
         same_place[a] = b
     else:
-        links.append((a, b))
+        links.append((a, b, row.get("Kind", "").strip()))
 
 # ---------------------------------------------------------------- stations
 stations = {}

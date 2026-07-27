@@ -47,7 +47,7 @@ CNK(SG),DCF(CT),through,
 DCF(CT),CNK(OB),through,
 DCF(OB),CNK(OB),through,
 # --- Old Trafford --------------------------------------------------------------
-CNK,OLD(IB),term,the Old Trafford turnback — LN 1/2/3 RC 29
+CNK(OB),OLD(IB),term,the Old Trafford turnback — LN 1/2/3 RC 29
 # --- Queens Road ---------------------------------------------------------------
 QNS(OB),QNS(IB),term,any line code with RC 48
 # --- Shaw and Crompton ---------------------------------------------------------
@@ -103,7 +103,7 @@ HBC(OB),BDW(OB),through,the bypass, the other way
 ABM(IB),QRD,through,in by the main gate
 QNS(OB),QRD,through,in by the main gate
 MON(IB),QRD,through,in by the back gate
-QRD,ABM,through,main gate
+QRD,ABM(OB),through,out by the main gate
 QRD,QNS(IB),through,main gate — RC 48
 QRD,MON(OB),through,out by the back gate — on to CEP
 MDTB,QRD,inside,Monsall depot turnback — a turnback inside the depot, not a place on the line
@@ -113,5 +113,5 @@ OLD(IB),TRD,through,in by gate 1
 FIR(IB),TRD,through,in by gate 3
 TRD,OLD(OB),through,gate 1
 TRD,OLD(IB),through,gate 1
-TRD,TFB,through,gate 2
-TRD,FIR,through,gate 3 — e.g. TRD>FIR>>>AIR is LN 6 RC 73 IBIS 7506
+TRD,TFB(IB),through,gate 2
+TRD,FIR(OB),through,gate 3 — e.g. TRD>FIR>>>AIR is LN 6 RC 73 IBIS 7506
