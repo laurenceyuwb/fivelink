@@ -1074,6 +1074,10 @@ function render(){
               </div></div>${browseFrom(from, '')}</div></div></div>`;
           return;
         }
+      } else if (routePath(from, to, null, null)){
+        /* The exact platform can be routed to, in one code or several, so keep it as
+           the target. Dropping to the bare stop here is what put a code setting to
+           DCF(IB) under a pick of DCF(OB). */
       } else {
       /* The face is where the journey ends. Caveat it only when a driving route does
          reach the station, since that route names some other face and the driver
