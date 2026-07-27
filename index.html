@@ -965,6 +965,12 @@ function depotExit(from, to){
   return best;
 }
 
+/* Does any published route set to this exact platform? A place nothing sets to is not
+   a destination: a tram is only ever on the Deansgate outbound face in passing. */
+function setsToFace(tok){
+  return D.tms.some(e => e.t === tok);
+}
+
 /* The only turns worked out in advance. Everywhere else the driver is told to turn
    round and looks the next leg up when they get there — because with passengers a tram
    only ever reverses at MediaCityUK, and a turnback run is two separate journeys whose
@@ -1047,30 +1053,6 @@ function render(){
     return;
   }
 
-  /* Where the tram actually goes, platform by platform. This is the only thing that
-     knows a tram at Queens Road outbound faces Abraham Moss, and so cannot set off for
-     Altrincham without turning round first — which the driver has to be told, rather
-     than handed a code that reads as though it were a straight run. */
-  const rt = platRoute(from, to);
-  const revs = rt ? reversalPoints(rt.path) : [];
-  /* Two ways of saying it. Crossing to the inbound platform at Queens Road, and the
-     change of ends at MediaCityUK, are how the job is always done, so they are stated
-     plainly and the codes for both parts follow. Every other turnback is control's
-     call — often not by the shortest way — so the note says a turn is coming and
-     leaves the second half to be looked up on arrival. */
-  const split = platRoute(from, to) ? standingSplit(from, to) : null;
-  const turnNote = !revs.length ? ''
-    : split
-    ? `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-        <div>From ${tok(from)} the tram <b>crosses to ${esc(split)}</b> first, so this
-        needs <b>two sets of LN and RC</b> — both are below.</div></div></div></div>`
-    : `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-        <div>From ${tok(from)} this is <b>not a straight run</b> — the tram has to
-        <b>turn round</b> on the way${revs.length === 1 && !D.noThrough.includes(baseOf(revs[0]))
-          ? `, nearest at <b>${esc(plainNode(revs[0]))}</b>` : ''}.
-        Treat it as <b>two journeys</b>: run to wherever control turns you back, then
-        look the next code up there.</div></div></div></div>`;
-
   /* A platform pick means that platform — never silently answered with another one.
      With no row setting to the picked face: a face the journey arrives at is simply
      answered, since the table writes those rows against the bare station; a face on the
@@ -1091,7 +1073,7 @@ function render(){
           sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
             <div>${tok(to)} is not the face a through run would pass at
             <b>${esc(tB0)}</b> — below are the codes that set to it.</div></div></div></div>`;
-        } else if (!revs.length){
+        } else if (!platRoute(from, to) || !reversalPoints(platRoute(from, to).path).length){
           /* Nothing sets to it and the network finds no way round either — then it
              really cannot be done from here. Where a turnback would do it, the note at
              the top has already said so, and the routes below are what to set first. */
@@ -1105,10 +1087,9 @@ function render(){
         } else {
           effTo = tB0;
         }
-      } else if (routePath(from, to, null, null)){
-        /* The exact platform can be routed to, in one code or several, so keep it as
-           the target. Dropping to the bare stop here is what put a code setting to
-           DCF(IB) under a pick of DCF(OB). */
+      } else if (setsToFace(to)){
+        /* Some row does set to this exact platform, so keep it as the target — the run
+           may take two codes to get there but the place is a real destination. */
       } else {
       /* The face is where the journey ends. Caveat it only when a driving route does
          reach the station, since that route names some other face and the driver
@@ -1121,17 +1102,42 @@ function render(){
             <b>${esc(tB0)}</b> from ${esc(fB)}:</div></div></div></div>`;
         effTo = tB0;
       }
-    } else if (!routePath(from, to, null, null)){
-      /* Only fall back to the plain station where the exact place cannot be routed to
-         at all. Queens Road Depot has no code straight to the Sheffield Street siding,
-         but QNS → PIC(SS) on RC 33 is published and the run can be built in two — so
-         dropping the siding would throw away the answer the duty card gives. */
+    } else if (!setsToFace(to)){
+      /* Fall back to the plain stop only where nothing in the table sets to this exact
+         place. Queens Road Depot has no code straight to the Sheffield Street siding,
+         but QNS → PIC(SS) on RC 33 is published, so the run is built in two rather than
+         answered for Piccadilly in general. Nothing at all sets to DCF(OB) — a tram is
+         only ever there in passing — so a pick of it is answered for Deansgate. */
       sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
         <div>No route code sets to ${tok(to)} itself — the routes serving
         <b>${esc(tB0)}</b> from ${esc(fB)}:</div></div></div></div>`;
       effTo = tB0;
     }
   }
+
+  /* Where the tram actually goes, platform by platform — worked out against the place
+     the answer is really for, which is not always the one that was picked: a pick of a
+     platform nothing sets to is answered for the stop, and a warning about turning
+     round to reach that platform would then be about a journey nobody is making. */
+  const rt = platRoute(from, effTo);
+  const revs = rt ? reversalPoints(rt.path) : [];
+  /* Two ways of saying it. Crossing to the inbound platform at Queens Road, and the
+     change of ends at MediaCityUK, are how the job is always done, so they are stated
+     plainly and the codes for both parts follow. Every other turnback is control's
+     call — often not by the shortest way — so the note says a turn is coming and
+     leaves the second half to be looked up on arrival. */
+  const split = rt ? standingSplit(from, effTo) : null;
+  const turnNote = !revs.length ? ''
+    : split
+    ? `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
+        <div>From ${tok(from)} the tram <b>crosses to ${esc(split)}</b> first, so this
+        needs <b>two sets of LN and RC</b> — both are below.</div></div></div></div>`
+    : `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
+        <div>From ${tok(from)} this is <b>not a straight run</b> — the tram has to
+        <b>turn round</b> on the way${revs.length === 1 && !D.noThrough.includes(baseOf(revs[0]))
+          ? `, nearest at <b>${esc(plainNode(revs[0]))}</b>` : ''}.
+        Treat it as <b>two journeys</b>: run to wherever control turns you back, then
+        look the next code up there.</div></div></div></div>`;
 
   /* Which face a through journey arrives on, for stations that have named faces —
      Bury reaches Old Trafford on the outbound platform, Altrincham on the inbound. A
