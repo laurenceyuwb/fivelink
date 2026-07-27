@@ -69,15 +69,23 @@ IWM(OB),VIL,through,
 IWM(TB),IWM(IB),through,
 IWM(IB),WSD,through,
 # --- Broadway and MediaCityUK ---------------------------------------------------
-# MediaCityUK is a spur off the Eccles line, so Broadway and Harbour City each face it
-# as well as each other. Every tram that calls at MediaCityUK reverses there.
+# Broadway, MediaCityUK and Harbour City form a triangle. MediaCityUK is the apex and a
+# stub: a tram runs in, reverses, and leaves by the other side, which is why it has no
+# inbound or outbound face and why a journey through it has to be routed in two. The
+# base of the triangle is the bypass, Broadway to Harbour City direct.
+#
+# Broadway was the terminus before the line was extended to Eccles. It is a turnback
+# during disruption, which is what BDW(IB) is for. So from Harbour City there are three
+# ways on: bypass to Eccles, turn back at Broadway, or via MediaCityUK and on to Eccles.
 LGW,BDW(IB),through,
-HBC,BDW(IB),term,
-MEC,BDW(IB),term,terminating at Broadway
+HBC(OB),BDW(IB),term,turning back at Broadway
+MEC,BDW(IB),term,turning back at Broadway
 MEC,BDW(OB),through,running on towards Eccles
 BDW(IB),MEC,through,
 MEC,HBC(IB),through,
 HBC(OB),MEC,through,
+BDW(IB),HBC(IB),through,the bypass — missing MediaCityUK out
+HBC(OB),BDW(OB),through,the bypass, the other way
 # --- Queens Road Depot ---------------------------------------------------------
 QRD,ABM,through,main gate
 QRD,QNS(IB),through,main gate — RC 48
