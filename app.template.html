@@ -1054,60 +1054,37 @@ function render(){
   }
 
   /* A platform pick means that platform — never silently answered with another one.
-     With no row setting to the picked face: a face the journey arrives at is simply
-     answered, since the table writes those rows against the bare station; a face on the
-     other side of the line is a turnback, answered as one where a route sets to it and
-     refused where none does; anything else is a different place, so the station's real
-     routes are shown under a note naming the mismatch. */
+     Three things can be true of a face nothing sets to directly, and they are not the
+     same. The run may need a turnback to reach it at all, in which case the platform is
+     still where the driver is going and the journey is two — the Deansgate outbound
+     face from Trafford Depot, exactly as the Airport to Eccles. Or the run passes it
+     going the right way but no code terminates there, in which case the codes serving
+     the stop are what to show. Or it is a different place altogether — a siding, a
+     centre platform — and the same applies. */
+  const needsTurn = (() => {
+    const r = platRoute(from, to);
+    return !!r && !!reversalPoints(r.path).length;
+  })();
+
   const toSfx = sufOf(to);
   let sfxNote = '', effTo = to, turnbackTo = false;
-  if (toSfx && fB !== tB0 && !D.depotGates[tB0] && !legRows(from, to, '').length){
+  if (toSfx && fB !== tB0 && !D.depotGates[tB0] && !legRows(from, to, '').length
+      && !needsTurn){
     if (toSfx === 'IB' || toSfx === 'OB'){
-      if (!arrivalMatches(fB, tB0, toSfx)){
+      if (!arrivalMatches(fB, tB0, toSfx) && turnbackSetsTo(fB, to)){
         /* A through run would pass the other face, but the face the driver picked has
            its own route — Cornbrook to OLD(IB) is the Old Trafford turnback, Ashton to
            PIC(OB) is how a tram terminates at Piccadilly. Answer with that route, and
            keep the exact face as the target so nothing sets to a different platform. */
-        if (turnbackSetsTo(fB, to)){
-          turnbackTo = true;
-          sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-            <div>${tok(to)} is not the face a through run would pass at
-            <b>${esc(tB0)}</b> — below are the codes that set to it.</div></div></div></div>`;
-        } else if (!platRoute(from, to) || !reversalPoints(platRoute(from, to).path).length){
-          /* Nothing sets to it and the network finds no way round either — then it
-             really cannot be done from here. Where a turnback would do it, the note at
-             the top has already said so, and the routes below are what to set first. */
-          box.innerHTML = `<div class="sec">
-            <div class="sech">Results — ${esc(from)} to ${esc(to)}</div>
-            <div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-              <div>${tok(to)} <b>cannot be reached from ${esc(fB)}</b> in this direction —
-              only a turnback would put the tram on that face. No single code sets it.
-              </div></div>${browseFrom(from, '')}</div></div></div>`;
-          return;
-        } else {
-          effTo = tB0;
-        }
-      } else if (setsToFace(to)){
-        /* Some row does set to this exact platform, so keep it as the target — the run
-           may take two codes to get there but the place is a real destination. */
-      } else {
-      /* The face is where the journey ends. Caveat it only when a driving route does
-         reach the station, since that route names some other face and the driver
-         should see that it is not the one they picked. Where no route reaches it the
-         answer is IBIS, which never writes faces at all, so there is nothing to warn
-         about — Altrincham to Old Trafford is simply 1002. */
-        if (tmsReaches(fB, tB0))
-          sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-            <div>No route code sets to ${tok(to)} itself — the routes serving
-            <b>${esc(tB0)}</b> from ${esc(fB)}:</div></div></div></div>`;
-        effTo = tB0;
+        turnbackTo = true;
+        sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
+          <div>${tok(to)} is not the face a through run would pass at
+          <b>${esc(tB0)}</b> — below are the codes that set to it.</div></div></div></div>`;
       }
+      /* Nothing terminates on this face, but the driver still gets there: the run goes
+         the right way past it. So the platform is kept and the usual order does the
+         rest — specific, then nearest, then the full line the tram would run. */
     } else if (!setsToFace(to)){
-      /* Fall back to the plain stop only where nothing in the table sets to this exact
-         place. Queens Road Depot has no code straight to the Sheffield Street siding,
-         but QNS → PIC(SS) on RC 33 is published, so the run is built in two rather than
-         answered for Piccadilly in general. Nothing at all sets to DCF(OB) — a tram is
-         only ever there in passing — so a pick of it is answered for Deansgate. */
       sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
         <div>No route code sets to ${tok(to)} itself — the routes serving
         <b>${esc(tB0)}</b> from ${esc(fB)}:</div></div></div></div>`;
@@ -1136,7 +1113,9 @@ function render(){
     : `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
         <div><b>This journey cannot be run in one direction — a turnback is
         required.</b> Contact the NMC for the turnback point, then look up each leg
-        separately.</div></div></div></div>`;
+        separately.${revs.length === 1 && !D.noThrough.includes(baseOf(revs[0]))
+          ? ` Nearest turnback: <b>${esc(plainNode(revs[0]))}</b>.` : ''}
+        </div></div></div></div>`;
 
   /* Which face a through journey arrives on, for stations that have named faces —
      Bury reaches Old Trafford on the outbound platform, Altrincham on the inbound. A

@@ -211,6 +211,12 @@ def _plat_id(tok, d):
 def _plat_cost(kind, into):
     if into.split("(")[0] in NO_THROUGH:
         return _DEPOT
+    # MediaCityUK is a stub: every tram that calls there changes ends. That is a
+    # turnback, in service or not, and left free it was a way of reversing anywhere on
+    # the network for nothing — Bury to DCF(IB) came out as an ordinary run that had
+    # quietly gone out to Harbour City and back.
+    if into == "MEC":
+        return _SPECIAL
     # Running into a siding or centre platform is not itself the turnback — the turnback
     # is swinging round on it, and that is charged between the two facings. Charging the
     # way in as well would price the move twice, and send a tram from Piccadilly
@@ -287,7 +293,7 @@ def _plat_net(lines, extra, links, same_place):
                         break
             fa = a if a in _FACELESS else f"{a}({d})"
             fb = b if b in _FACELESS else f"{b}({d})"
-            net[fa][fb] = _STEP
+            net[fa][fb] = _SPECIAL if b == "MEC" else _STEP
 
     # A link may be written with a bare stop where the face is not the point being made
     # — "DER > SHC(OB)" is about Shaw and Crompton, not about Derker. Where the two are
