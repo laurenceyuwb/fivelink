@@ -80,6 +80,19 @@ TERMINAL_LINES = [
     ("AIR", "VIC"),
 ]
 
+# Inbound and outbound turn over at a point in the middle of a link, not at a stop. A
+# tram leaving St Peter's Square for Market Street is still inbound until it passes the
+# midpoint and outbound the instant it does, so the boundary sits on the link itself.
+# Each crossing has its own, all of them on the way out of St Peter's Square. Inbound
+# means running toward the boundary, outbound means running away from it — which is why
+# Altrincham to Bury reads OLD(IB) at Old Trafford and QNS(OB) at Queens Road, and Bury
+# to Altrincham reads the other way round.
+IB_OB_BOUNDARY = [
+    ("SPS", "MKT"),      # 1CC, via Market Street
+    ("SPS", "PCG"),      # 1CC branch, via Piccadilly Gardens
+    ("SPS", "EXS"),      # 2CC, via Exchange Square
+]
+
 # The city centre is a mesh rather than a line, so its links are listed as pairs.
 CITY_LINKS = [
     ("CNK", "DCF"), ("DCF", "SPS"),                  # in from Cornbrook

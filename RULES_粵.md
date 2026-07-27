@@ -58,7 +58,7 @@ _2026-07-26 · 每條規則後面括住 app 目前嘅做法，方便你逐條對
 25. 表入面有寫明 IB/OB/CT 嘅，係**有意思、唔同位置**：QNS 兩邊月台都做調頭 → QNS(IB)/QNS(OB) 分開揀；CRP、SHC 各有第三個 TB 月台。
 26. IB/OB 一般情況摺埋入純站名（唔影響搜尋）；siding/TB/CT 就獨立列出。
 26a. **市中心邊界站要 IB/OB/CT 齊晒獨立揀**：**PIC**(IB/OB/SS)、**VIC**(IB/CT/OB/MG)、**DCF**(IB/OB/CT)、**OLD**(IB/OB)。VIC(CT/OB) 只係表入面嘅記法，揀 CT 或 OB 都配到佢。呢啲站冇「淨碼」揀，一定要揀月台。
-26c. **月台揀咗就要當真**：揀咗嘅月台冇碼設到時 —— 方向到唔到嘅 IB/OB 面（例：BRY→PIC(IB)、BRY→DCF(IB)、ALT→DCF(OB)）直接答「呢個方向到唔到，要調頭，冇單一碼」；方向到得到但冇專屬碼嘅（例：BRY→DCF(OB)）就註明「冇碼設到呢個面」再列出該站真正有嘅路線（會顯示真實月台 token，如 DCF (Centre platform)）—— **但呢句提示只喺真係有 TMS 路線到嗰個站先出**；如果得 IBIS（IBIS 表從來唔寫月台面），就唔會多此一舉（例：ALT→OLD(IB) 直接出 1002）。判斷方法：到站嗰刻向城 = IB 面、離城 = OB 面（以去 SPS 嘅路徑計，每條過城網獨立試）。
+26c. **月台揀咗就要當真**：揀咗嘅月台冇碼設到時 —— 方向到唔到嘅 IB/OB 面（例：BRY→PIC(IB)、BRY→DCF(IB)、ALT→DCF(OB)）直接答「呢個方向到唔到，要調頭，冇單一碼」；方向到得到但冇專屬碼嘅（例：BRY→DCF(OB)）就註明「冇碼設到呢個面」再列出該站真正有嘅路線（會顯示真實月台 token，如 DCF (Centre platform)）—— **但呢句提示只喺真係有 TMS 路線到嗰個站先出**；如果得 IBIS（IBIS 表從來唔寫月台面），就唔會多此一舉（例：ALT→OLD(IB) 直接出 1002）。判斷方法見 26i。
 26d. **Pass-through 嘅面要寫出嚟**：站有 IB/OB 面時，提示會按方向寫埋個面 —— ALT→OLD 顯示「sets to OLD(IB)」、BRY→OLD 顯示「sets to OLD(OB)」，唔會淨寫 OLD。
 26f. **逆方向嘅月台面唔一定去唔到 —— 有專屬碼就當佢係一條路線**（你 2026-07-27 教）。順向會經過另一面嗰個站，但如果表上有碼真係設到你揀嗰個面，就照答，唔好拒絕：
     - **OLD(IB)**：由城嗰邊出嚟係掉頭 —— `… CNK > TFB > OLD(IB)`，用 `CNK→OLD(IB)` LN 1/2/3 · RC 29，喺 **CNK(OB) / CNK(SG) / TFB** 改 LN+RC。
@@ -66,6 +66,28 @@ _2026-07-26 · 每條規則後面括住 app 目前嘅做法，方便你逐條對
     - **QNS(OB)**：由 Bury 方向落嚟用 `BRY→QNS(OB)` RC 38。
     真係冇任何碼設到嗰個面先拒絕（例：ALT→OLD(OB)、BRY→DCF(IB) 仍然係「呢個方向到唔到」）。
 26g. **借後面嘅碼一定要夾啱月台面**：揀咗 DCF(IB) 唔可以借一個設到 DCF(CT) 嘅碼。表上有嗰個面嘅 row 就只借嗰啲；完全冇先退返落淨碼。
+26i. **IB／OB 分界喺路段中間，唔係喺個站**（你 2026-07-27 教，之前寫錯咗）：
+
+```
+1CC          分界 = SPS ↔ MKT 之間嘅中點
+1CC Branch   分界 = SPS ↔ PCG 之間嘅中點
+2CC          分界 = SPS ↔ EXS 之間嘅中點
+
+IB = 行緊埋向分界點        OB = 行緊離開分界點
+```
+
+車由 SPS 開出去 MKT，**未過中點之前仍然係 IB**，一過就即刻變 OB。所以：
+
+```
+BRY→ALT :  QNS(IB) VIC(IB) SHL(IB) MKT(IB) │ SPS(OB) DCF(OB) CNK(OB) OLD(OB) … ALT
+ALT→BRY :  ALT … OLD(IB) TFB CNK(IB) DCF(IB) SPS(IB) │ MKT(OB) SHL(OB) VIC(OB) QNS(OB) … BRY
+```
+
+**舊寫法「以去 SPS 嘅路徑計」係錯嘅** —— 用 SPS 做中心，喺市中心一帶必然計錯，正正就係 VIC／DCF／PIC 出咁多錯嘅根源。
+
+26j. **路線要由總站行到總站**，唔可以去到市中心邊界就當完（例：`ASH→ECC` 要 `ASH … NIS PIC(IB) PCG SPS DCF … ECC`，唔係去到 PIC 就停）。
+26k. **有向月台連接表**：掉頭、側線、車廠閘嘅連接，全部逐條列喺 `data/LINKS.csv`（司機 2026-07-27 口述）。直通車喺每個站用邊個面，由站序 + 26i 分界算出嚟，唔會喺 CSV 重複。
+26l. **顯示同選單維持現狀，唔好逐個站拆月台**（司機決定）：內部邏輯可以全部拆以求準確，但畫面唔可以加難度 —— 用家係司機，唔係 IT 人。線尾總站**除非特別講明否則唔拆**（PIC 係例外）。
 26e. **Chain 唔可以行過目的地再折返**：一段 leg 如果物理上經過目的地（如 ALT→CNK 經過 OLD），唔可以當去嗰個目的地嘅一步。
 26b. **月台一律由司機自己揀，app 唔好自動按方向推算** —— 終站往往用 CT（例：機場線 LN 6／RC 2／IBIS 7011 終 VIC(CT)），disruption 時又會改道去 VIC(CT)，方向推算唔可靠。
 26h. **同一個站入面嘅移動：表上有明碼先出，冇就當同一個地方**（你 2026-07-27 定）。起點同終點係同一個站（例：VIC(CT)→VIC(IB)、PIC(IB)→PIC(SS)、OLD(IB)→OLD(OB)、CNK→CNK(SG)），**淨係當 TMS 表真係有嗰一行先俾碼**；冇就直接答「Origin and destination are the same.」，唔准借後面嘅碼、唔准砌 chain。理由：司機已經企咗喺佢揀嗰個位，砌出嚟嗰啲係另一段行程冒認呢一段，反而製造混亂。

@@ -1,0 +1,79 @@
+From,To,Note
+# Directed platform-to-platform links that the line running orders cannot give:
+# turnbacks, sidings and depot gates. Everything else — which face a through run uses
+# at each stop — is worked out from the running order and the inbound/outbound
+# boundary, so it is not repeated here.
+#
+# Taught by the driver, 2026-07-27.
+#
+# --- Piccadilly: the one terminus with a siding -------------------------------
+PCG,PIC(OB),
+NIS,PIC(OB),terminating from Ashton — ASH>PIC(OB) is LN 1/3/4 RC 34
+NIS,PIC(IB),
+PIC(OB),PIC(SS),the siding is only ever entered from the outbound platform
+PIC(SS),PIC(IB),and only ever left to the inbound platform
+# --- Victoria -----------------------------------------------------------------
+SHL,VIC(CT),centre platform — Airport line terminus, also used to turn trams
+EXS,VIC(CT),
+QNS(IB),VIC(CT),
+MON(IB),VIC(CT),
+VIC(CT),VIC(MG),the usual way into Millgate siding
+VIC(OB),VIC(MG),very rare
+# --- Deansgate-Castlefield ----------------------------------------------------
+CNK(IB),DCF(IB),
+CNK(SG),DCF(IB),
+SPS,DCF(OB),
+SPS,DCF(CT),
+CNK(IB),DCF(CT),
+CNK(SG),DCF(CT),
+# --- Cornbrook: the siding is worked in both directions ------------------------
+CNK(IB),CNK(SG),
+DCF(CT),CNK(SG),
+DCF(OB),CNK(SG),
+CNK(SG),CNK(OB),
+CNK(SG),DCF(IB),
+CNK(SG),DCF(CT),
+DCF(CT),CNK(OB),
+DCF(OB),CNK(OB),
+# --- Old Trafford --------------------------------------------------------------
+CNK,OLD(IB),the Old Trafford turnback — LN 1/2/3 RC 29
+# --- Queens Road ---------------------------------------------------------------
+QNS(OB),QNS(IB),any line code with RC 48
+# --- Shaw and Crompton ---------------------------------------------------------
+DER,SHC(OB),
+DER,SHC(TB),
+SHC(TB),DER,the turnback is only ever left back towards Derker
+NEH,SHC(IB),
+# --- Crumpsall -----------------------------------------------------------------
+ABM,CRP(OB),
+ABM,CRP(TB),
+CRP(TB),ABM,the turnback is only ever left back towards Abraham Moss
+BKV,CRP(IB),
+# --- Velopark ------------------------------------------------------------------
+SPC,VEL(OB),
+SPC,VEL(TB),
+VEL(TB),SPC,
+VEL(IB),SPC,
+# --- Clayton Hall --------------------------------------------------------------
+VEL(OB),CLA(TB),
+VEL(OB),CLA(OB),
+EDL,CLA(IB),
+# --- Imperial War Museum -------------------------------------------------------
+WSD,IWM(OB),
+IWM(OB),IWM(TB),
+IWM(OB),VIL,
+IWM(TB),IWM(IB),
+IWM(IB),WSD,
+# --- Broadway ------------------------------------------------------------------
+LGW,BDW(IB),
+HBC,BDW(IB),
+MEC,BDW(IB),
+# --- Queens Road Depot ---------------------------------------------------------
+QRD,ABM,main gate
+QRD,QNS(IB),main gate — RC 48
+QRD,MON,back gate — on to CEP
+# --- Trafford Depot ------------------------------------------------------------
+TRD,OLD(OB),gate 1
+TRD,OLD(IB),gate 1
+TRD,TFB,gate 2
+TRD,FIR,gate 3 — e.g. TRD>FIR>>>AIR is LN 6 RC 73 IBIS 7506
