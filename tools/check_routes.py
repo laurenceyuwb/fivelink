@@ -29,8 +29,16 @@ def nodes_for(tok):
     return [n for n in NODES if n == base or n.startswith(base + "(")]
 
 
+DEPOTS = set(D["noThrough"])
+
+
 def route(a, b):
-    """Cheapest run from `a` to `b`, or None if the tram would have to reverse."""
+    """Cheapest run from `a` to `b`, or None if the tram would have to reverse.
+
+    A depot can be where a run starts or where it ends, never somewhere it passes
+    through: routing Bury to Old Trafford in through Trafford Depot and out again is
+    not a journey, it is two.
+    """
     goals, dist, prev, pq = set(nodes_for(b)), {}, {}, []
     for s in nodes_for(a):
         dist[s], prev[s] = 0, None
@@ -46,6 +54,8 @@ def route(a, b):
                 x = prev[x]
             return out[::-1]
         for y, c in NET.get(x, {}).items():
+            if y in DEPOTS and y not in goals:
+                continue
             if d + c < dist.get(y, 1 << 30):
                 dist[y], prev[y] = d + c, x
                 heapq.heappush(pq, (d + c, y))
@@ -60,7 +70,10 @@ bad = []
 for r in rows:
     f, t, want = r["From"].strip(), r["To"].strip(), r["Arrives"].strip()
     got = route(f, t)
-    if not got or got[-1] != want:
+    if r.get("Kind", "").strip() == "reachable":
+        if not got:
+            bad.append((f, t, want, "no route at all", None))
+    elif not got or got[-1] != want:
         bad.append((f, t, want, got[-1] if got else "no route", got))
 
 print(f"confirmed journeys : {len(rows)}")

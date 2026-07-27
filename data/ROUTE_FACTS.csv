@@ -1,28 +1,33 @@
-From,To,Arrives,Note
+From,To,Arrives,Kind,Note
 # Journeys the driver has confirmed, and the platform each one arrives at. Run by
 # tools/check_routes.py against the platform network, so a change that breaks any of
 # them is caught rather than shipped. Add a row whenever a new fact is settled.
 #
-ALT,OLD,OLD(IB),toward town at Old Trafford is the inbound face
-BRY,OLD,OLD(OB),away from town is the outbound face
-CNK(SG),OLD(IB),OLD(IB),the Old Trafford turnback — LN 1/2/3 RC 29
-ASH,PIC,PIC(IB),
-BRY,QNS,QNS(IB),
-ALT,QNS,QNS(OB),
-AIR,VIC,VIC(OB),
-MEC,BDW,BDW(OB),running on towards Eccles
-BDW(IB),HBC,HBC(IB),the bypass, missing MediaCityUK out
-HBC(OB),MEC,MEC,into the stub
-EDL,CLA,CLA(IB),
-SPC,VEL,VEL(OB),
-WSD,IWM,IWM(OB),
-DER,SHC,SHC(OB),
-ABM,CRP,CRP(OB),
-BKV,CRP,CRP(IB),
-NEH,SHC,SHC(IB),
-QRD,QNS(IB),QNS(IB),out of the depot by the main gate — RC 48
-TRD,FIR,FIR(OB),out of the depot by gate 3 — TRD>FIR>>>AIR is LN 6 RC 73
-TRD,AIR,AIR,gate 3 and on to the Airport
-LGW,BDW,BDW(IB),
-SHL,VIC,VIC(OB),
-VIC,SHL,SHL(IB),
+ALT,OLD,OLD(IB),default,toward town at Old Trafford is the inbound face
+BRY,OLD,OLD(OB),default,away from town is the outbound face
+CNK(SG),OLD(IB),OLD(IB),default,the Old Trafford turnback — LN 1/2/3 RC 29
+ASH,PIC,PIC(IB),default,
+BRY,QNS,QNS(IB),default,
+ALT,QNS,QNS(OB),default,
+AIR,VIC,VIC(OB),default,
+MEC,BDW,BDW(OB),default,running on towards Eccles
+BDW(IB),HBC,HBC(IB),default,the bypass, missing MediaCityUK out
+HBC(OB),MEC,MEC,default,into the stub
+EDL,CLA,CLA(IB),default,
+SPC,VEL,VEL(OB),default,
+WSD,IWM,IWM(OB),default,
+DER,SHC,SHC(OB),default,
+ABM,CRP,CRP(OB),default,
+BKV,CRP,CRP(IB),default,
+NEH,SHC,SHC(IB),default,
+QRD,QNS(IB),QNS(IB),default,out of the depot by the main gate — RC 48
+TRD,FIR,FIR(OB),default,out of the depot by gate 3 — TRD>FIR>>>AIR is LN 6 RC 73
+TRD,AIR,AIR(OB),default,gate 3 and on to the Airport
+LGW,BDW,BDW(IB),default,
+SHL,VIC,VIC(OB),default,
+VIC,SHL,SHL(IB),default,
+BRY,OLD(OB),OLD(OB),reachable,the ordinary run past Cornbrook
+BRY,OLD(IB),OLD(IB),reachable,the RC 29 turnback — both faces must be offerable
+ALT,OLD(IB),OLD(IB),reachable,
+ALT,DCF(CT),DCF(CT),reachable,a through code takes IB or CT as they come free
+ALT,DCF(IB),DCF(IB),reachable,

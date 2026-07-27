@@ -149,14 +149,16 @@ def _crossing_nets(lines, bypass):
 # Every stop is split inbound/outbound here, whatever the From/To lists offer — the
 # driver picks a stop, the routing works in platforms.
 
-# Stops that are one platform, not two. A line end has no siding — the tram arrives,
-# the driver changes ends, and it leaves from where it stopped — so splitting it in two
-# would leave the outbound face a dead end with no way back. MediaCityUK is a stub and
-# works the same way. Depots are not on the line at all. Piccadilly is the exception
-# that proves the rule and is faced, because it has the Sheffield Street siding.
-_FACELESS = set(NO_THROUGH) | {"MEC"} | {
-    "ALT", "BRY", "ASH", "ECC", "RTC", "EDD", "AIR", "TRC",
-}
+# Stops that are one platform, not two: MediaCityUK is a stub, reached from Broadway on
+# one side and Harbour City on the other, and depots are not on the line at all.
+_FACELESS = set(NO_THROUGH) | {"MEC"}
+
+# A line end has no siding — the tram arrives, the driver changes ends, and it leaves
+# from where it stopped. That is still a reversal, and it has to cost what a reversal
+# costs: made free, the routing would rather run Bury to Altrincham and back than use
+# the Old Trafford turnback. So the two faces are kept apart and joined by a link that
+# is priced like any other turnback.
+LINE_ENDS = ["ALT", "BRY", "ASH", "ECC", "RTC", "EDD", "AIR", "TRC"]
 
 
 def _plat_seq_dir(a, b, lines):
@@ -169,13 +171,18 @@ def _plat_seq_dir(a, b, lines):
     return None
 
 
-# A turnback or a centre platform is a move a driver makes on purpose, not a step on
-# an ordinary run, so it must not be taken as a short cut. Bury to Old Trafford is two
-# stops past Cornbrook on the outbound line, not one hop over the RC 29 turnback, and a
-# run across town uses the through platforms, not the centre ones. Weighting the special
+# A turnback or a siding is a move a driver makes on purpose, not a step on an ordinary
+# run, so it must not be taken as a short cut: Bury to Old Trafford is two stops past
+# Cornbrook on the outbound line, not one hop over the RC 29 turnback. Weighting those
 # links keeps the plain route plain while leaving the special one available when it is
 # the only way, or the thing actually asked for.
+#
+# Deansgate-Castlefield's centre platform is not one of them. A route code that runs
+# through Deansgate takes the inbound or the centre platform as they come free, so the
+# centre is an ordinary choice there — only a code that terminates at Deansgate is
+# always the centre. Faces that work like that are listed here and cost a normal step.
 _STEP, _SPECIAL = 1, 50
+_ORDINARY_FACES = {"DCF(CT)"}
 
 
 def _plat_cost(a, b, kind):
@@ -183,7 +190,7 @@ def _plat_cost(a, b, kind):
         return _SPECIAL
     for tok in (a, b):
         s = re.search(r"\(([^)]+)\)", tok)
-        if s and s.group(1) not in ("IB", "OB"):
+        if s and s.group(1) not in ("IB", "OB") and tok not in _ORDINARY_FACES:
             return _SPECIAL
     return _STEP
 
@@ -289,6 +296,9 @@ def _plat_net(lines, extra, links, same_place):
         if not (oka and okb):
             unresolved.append((a, b))
         net[ra][rb] = min(net[ra].get(rb, 99), _plat_cost(ra, rb, kind))
+
+    for e in LINE_ENDS:
+        net[f"{e}(OB)"][f"{e}(IB)"] = _SPECIAL
 
     # Two names for one place travel together: whatever Queens Road Depot reaches, the
     # turnback inside it reaches, and anything that reaches the depot reaches the
