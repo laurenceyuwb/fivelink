@@ -19,6 +19,12 @@ QNS(IB),VIC(CT),through,
 MON(IB),VIC(CT),through,
 VIC(CT),VIC(MG),term,the usual way into Millgate siding
 VIC(OB),VIC(MG),term,very rare
+VIC(MG),VIC(CT),through,
+VIC(MG),VIC(IB),through,
+VIC(CT),SHL,through,the centre platform is left in either direction
+VIC(CT),EXS,through,
+VIC(CT),QNS(OB),through,
+VIC(CT),MON(OB),through,
 VIC(IB),SHL,through,1CC — the inbound platform faces the crossing
 VIC(IB),EXS,through,2CC
 VIC(OB),QNS(OB),through,outbound — on to the Bury line
@@ -28,6 +34,7 @@ CNK(IB),DCF(IB),through,
 CNK(SG),DCF(IB),through,
 SPS,DCF(OB),through,
 SPS,DCF(CT),through,
+DCF(CT),SPS,through,the centre platform is left in either direction
 CNK(IB),DCF(CT),through,
 CNK(SG),DCF(CT),through,
 # --- Cornbrook: the siding is worked in both directions ------------------------
@@ -58,10 +65,16 @@ SPC,VEL(OB),through,
 SPC,VEL(TB),term,
 VEL(TB),SPC,through,
 VEL(IB),SPC,through,
-# --- Clayton Hall --------------------------------------------------------------
-VEL(OB),CLA(TB),term,
+# --- Clayton Hall: a manual crossover, worked two ways -------------------------
+# Points CLA20J and CLA05J are swung by hand and no passengers are carried over the
+# crossover — there are no PPIs on it. Inbound to outbound is done at Clayton Hall,
+# outbound to inbound at Velopark, which is why the two cases detrain at different stops.
 VEL(OB),CLA(OB),through,
 EDL,CLA(IB),through,
+CLA(IB),CLA(TB),term,detrain at Clayton Hall inbound — swing CLA20J
+CLA(TB),CLA(OB),through,
+VEL(OB),CLA(TB),term,detrain at Velopark outbound — swing CLA05J
+CLA(TB),VEL(IB),through,
 # --- Imperial War Museum -------------------------------------------------------
 WSD,IWM(OB),through,
 IWM(OB),IWM(TB),term,
@@ -87,10 +100,16 @@ HBC(OB),MEC,through,
 BDW(IB),HBC(IB),through,the bypass — missing MediaCityUK out
 HBC(OB),BDW(OB),through,the bypass, the other way
 # --- Queens Road Depot ---------------------------------------------------------
+ABM(IB),QRD,through,in by the main gate
+QNS(OB),QRD,through,in by the main gate
+MON(IB),QRD,through,in by the back gate
 QRD,ABM,through,main gate
 QRD,QNS(IB),through,main gate — RC 48
 QRD,MON,through,back gate — on to CEP
 # --- Trafford Depot ------------------------------------------------------------
+TFB(OB),TRD,through,in by gate 2
+OLD(IB),TRD,through,in by gate 1
+FIR(IB),TRD,through,in by gate 3
 TRD,OLD(OB),through,gate 1
 TRD,OLD(IB),through,gate 1
 TRD,TFB,through,gate 2
