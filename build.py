@@ -171,6 +171,10 @@ ROW_NOTES = {
                           "Millgate siding via the outbound line.",
     "QRD>QNS(IB)": "For any line code with route code 48, please update your next "
                    "route code at Queens Road IB platform.",
+    # Crossing from the outbound platform to the inbound one is the same move, and is
+    # set the same way — the tram comes off the depot road either way.
+    "QNS(OB)>QNS(IB)": "For any line code with route code 48, please update your next "
+                       "route code at Queens Road IB platform.",
 }
 
 # Instructions attached to a place rather than a single row.
