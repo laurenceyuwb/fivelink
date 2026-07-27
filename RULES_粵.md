@@ -98,6 +98,12 @@ ALT→BRY :  ALT … OLD(IB) TFB CNK(IB) DCF(IB) SPS(IB) │ MKT(OB) SHL(OB) VIC
     - **QRD → Bury 方向**：表上有直接碼（`QRD→BRY` RC 56／57、`QRD→CRP` RC 89、`QRD→WFD` RC 55），一個碼就得
     - **QRD → 市中心方向**：**一定要先用 RC 48 出到 inbound line（QNS(IB)），再喺 QNS 換碼**
 26n. **`CNK > OLD(IB)`（RC 29）唔可以跳過 TFB**：實際路徑係 `CNK(OB) > TFB(OB) > OLD(IB)` —— 喺 **Trafford Bar 嘅過渡線**（Gate 1 圖上 OLD02M／OLD03M／OLD11M）過去 inbound 軌，先埋到 Old Trafford 嘅 IB 月台。表上寫「CNK → OLD(IB)」係碼嘅寫法，唔係實際跳站。
+26p. **要掉頭嘅行程，app 唔准砌第二段**（你 2026-07-27 定）：
+    - 載客情況下 **99.99% 唔會掉頭**（唯一例外 MEC）；就算清咗客要掉頭，都當**兩程獨立行程**、逐程查碼。
+    - 因為**掉頭點由 NMC（control）指示**，而且未必係最短路徑 —— app 猜第二段等於代 control 落指示。
+    - 所以：出提示「呢個唔係直達，要掉頭 —— **打俾 NMC 問喺邊掉頭**，然後逐程查碼」，唔顯示第二段。
+    - **例外（固定做法，兩段照出）**：`MEC` 換頭、`QRD／QNS(OB) → QNS(IB)` 嘅 **RC 48**。
+26q. **冇碼設到嘅月台唔算目的地**：表上一行都冇設到 `DCF(OB)`（車只會經過），所以揀佢就答返 `DCF` 嘅路線並註明。有碼設到嘅（如 `PIC(SS)`、`OLD(IB)`）就保留。
 26e. **Chain 唔可以行過目的地再折返**：一段 leg 如果物理上經過目的地（如 ALT→CNK 經過 OLD），唔可以當去嗰個目的地嘅一步。
 26b. **月台一律由司機自己揀，app 唔好自動按方向推算** —— 終站往往用 CT（例：機場線 LN 6／RC 2／IBIS 7011 終 VIC(CT)），disruption 時又會改道去 VIC(CT)，方向推算唔可靠。
 26h. **同一個站入面嘅移動：表上有明碼先出，冇就當同一個地方**（你 2026-07-27 定）。起點同終點係同一個站（例：VIC(CT)→VIC(IB)、PIC(IB)→PIC(SS)、OLD(IB)→OLD(OB)、CNK→CNK(SG)），**淨係當 TMS 表真係有嗰一行先俾碼**；冇就直接答「Origin and destination are the same.」，唔准借後面嘅碼、唔准砌 chain。理由：司機已經企咗喺佢揀嗰個位，砌出嚟嗰啲係另一段行程冒認呢一段，反而製造混亂。

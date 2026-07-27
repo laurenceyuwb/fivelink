@@ -1134,10 +1134,8 @@ function render(){
         needs <b>two sets of LN and RC</b> — both are below.</div></div></div></div>`
     : `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
         <div>From ${tok(from)} this is <b>not a straight run</b> — the tram has to
-        <b>turn round</b> on the way${revs.length === 1 && !D.noThrough.includes(baseOf(revs[0]))
-          ? `, nearest at <b>${esc(plainNode(revs[0]))}</b>` : ''}.
-        Treat it as <b>two journeys</b>: run to wherever control turns you back, then
-        look the next code up there.</div></div></div></div>`;
+        <b>turn round</b> on the way. <b>Call the NMC and ask where to turn back</b>,
+        then look up the code for each leg.</div></div></div></div>`;
 
   /* Which face a through journey arrives on, for stations that have named faces —
      Bury reaches Old Trafford on the outbound platform, Altrincham on the inbound. A
@@ -1382,8 +1380,8 @@ function renderTmsFor(from, target, cc, displayDest, grp, via){
   if (!via && rNeed && reversalPoints(rNeed.path).length){
     return { codes: '', notes: `<div class="note"><span class="ic">!</span><div>
         <b>Not one journey.</b> The tram has to turn round before it can reach
-        <b>${esc(baseOf(target))}</b>, so this is two runs — set the code for the leg you
-        are on, and look the next one up at the turnback.</div></div>` + beyond };
+        <b>${esc(baseOf(target))}</b>. <b>Call the NMC and ask where to turn back</b>,
+        then look up each leg on its own.</div></div>` + beyond };
   }
 
   const path = routePath(from, target, grp, via);
