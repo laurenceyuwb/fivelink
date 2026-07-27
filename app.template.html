@@ -965,6 +965,21 @@ function depotExit(from, to){
   return best;
 }
 
+/* The only turns worked out in advance. Everywhere else the driver is told to turn
+   round and looks the next leg up when they get there — because with passengers a tram
+   only ever reverses at MediaCityUK, and a turnback run is two separate journeys whose
+   second half control decides, often not by the shortest way. Guessing it would be
+   inventing an instruction. These two are different: they are how the job is always
+   done, so they are worth setting out. */
+function standingSplit(from, to){
+  const r = platRoute(from, to);
+  const p = r ? reversalPoints(r.path) : [];
+  if (!p.length) return null;
+  if (p[0] === 'MEC') return 'MEC';
+  if (p[0] === 'QNS(IB)' && legRows(from, 'QNS(IB)', '').length) return 'QNS(IB)';
+  return null;
+}
+
 /* Where a run has to stop, change ends and set a new code. Arriving is not one of them:
    the last leg ends the journey, so a route that sets to a turnback face — Cornbrook to
    OLD(IB) on RC 29 — is one code and one direction however the platform is worked, and
@@ -1038,12 +1053,23 @@ function render(){
      than handed a code that reads as though it were a straight run. */
   const rt = platRoute(from, to);
   const revs = rt ? reversalPoints(rt.path) : [];
-  const turnNote = revs.length
+  /* Two ways of saying it. Crossing to the inbound platform at Queens Road, and the
+     change of ends at MediaCityUK, are how the job is always done, so they are stated
+     plainly and the codes for both parts follow. Every other turnback is control's
+     call — often not by the shortest way — so the note says a turn is coming and
+     leaves the second half to be looked up on arrival. */
+  const split = platRoute(from, to) ? standingSplit(from, to) : null;
+  const turnNote = !revs.length ? ''
+    : split
     ? `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-        <div>From ${tok(from)} this is <b>not a straight run</b> — the tram has to turn
-        round at <b>${revs.map(r => esc(plainNode(r))).join('</b>, then <b>')}</b>.
-        Each turn needs its own LN and RC.</div></div></div></div>`
-    : '';
+        <div>From ${tok(from)} the tram <b>crosses to ${esc(split)}</b> first, so this
+        needs <b>two sets of LN and RC</b> — both are below.</div></div></div></div>`
+    : `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
+        <div>From ${tok(from)} this is <b>not a straight run</b> — the tram has to
+        <b>turn round</b> on the way${revs.length === 1 && !D.noThrough.includes(baseOf(revs[0]))
+          ? `, nearest at <b>${esc(plainNode(revs[0]))}</b>` : ''}.
+        Treat it as <b>two journeys</b>: run to wherever control turns you back, then
+        look the next code up there.</div></div></div></div>`;
 
   /* A platform pick means that platform — never silently answered with another one.
      With no row setting to the picked face: a face the journey arrives at is simply
@@ -1065,7 +1091,10 @@ function render(){
           sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
             <div>${tok(to)} is not the face a through run would pass at
             <b>${esc(tB0)}</b> — below are the codes that set to it.</div></div></div></div>`;
-        } else {
+        } else if (!revs.length){
+          /* Nothing sets to it and the network finds no way round either — then it
+             really cannot be done from here. Where a turnback would do it, the note at
+             the top has already said so, and the routes below are what to set first. */
           box.innerHTML = `<div class="sec">
             <div class="sech">Results — ${esc(from)} to ${esc(to)}</div>
             <div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
@@ -1073,6 +1102,8 @@ function render(){
               only a turnback would put the tram on that face. No single code sets it.
               </div></div>${browseFrom(from, '')}</div></div></div>`;
           return;
+        } else {
+          effTo = tB0;
         }
       } else if (routePath(from, to, null, null)){
         /* The exact platform can be routed to, in one code or several, so keep it as
@@ -1198,16 +1229,7 @@ function renderService(rows, svc, from, to, fD, tD, defaults, advance){
   const beyond  = baseOf(target) !== tB;
 
   /* a "v MEC" service changes ends at MediaCityUK — force the split there */
-  /* A journey that cannot be driven straight through has to be set in parts, and the
-     part boundary is where the tram turns round. MediaCityUK is the everyday case; the
-     rest come from the platform network — Queens Road outbound to Altrincham breaks at
-     QNS(IB), the Airport to Eccles at the Cornbrook siding. */
-  const turn = (() => {
-    const r = platRoute(from, to);
-    const p = r ? reversalPoints(r.path) : [];
-    return p.length ? p[0] : null;
-  })();
-  const via = rows[0].vmec ? 'MEC' : turn;
+  const via = rows[0].vmec ? 'MEC' : standingSplit(from, to);
   const t = renderTmsFor(from, target, cc, beyond ? tB : null, rows[0].grp, via);
   let tmsCells = t.codes, tmsNotes = t.notes;
 
@@ -1283,10 +1305,8 @@ function tmsSingle(from, target, cc, grp, beyond){
 
   /* A code that reads as one run is no use where the tram has to turn round first: at
      Queens Road outbound the table's QNS → ALT cannot be set until the tram has crossed
-     to the inbound platform on RC 48. So where a turn is needed, step aside and let the
-     journey be built in parts. */
-  const rr = platRoute(from, target);
-  if (rr && reversalPoints(rr.path).length) return null;
+     to the inbound platform on RC 48. */
+  if (standingSplit(from, target)) return null;
 
   const direct = legRows(from, target, cc);
   if (direct.length){
@@ -1336,15 +1356,7 @@ function tmsSingle(from, target, cc, grp, beyond){
 
 /* TMS for one journey → { codes, notes }. codes goes in the left column, notes below. */
 function renderTmsFor(from, target, cc, displayDest, grp, via){
-  /* Where a journey cannot be driven straight through, the parts break at the turn.
-     Callers that already know one — a "v MEC" service — pass it; the rest are found
-     from the platform network, and matter most here, where no service card is being
-     drawn and the chain is all the driver gets. */
-  if (!via){
-    const r = platRoute(from, target);
-    const p = r ? reversalPoints(r.path) : [];
-    if (p.length) via = p[0];
-  }
+  if (!via) via = standingSplit(from, target);
   const beyond = displayDest
     ? `<div class="note"><span class="ic">!</span><div>
         Route is set to <b>${esc(target)}</b> — ${esc(nameOf(target))} — because
@@ -1355,6 +1367,17 @@ function renderTmsFor(from, target, cc, displayDest, grp, via){
   if (!via){
     const single = tmsSingle(from, target, cc, grp, beyond);
     if (single) return single;
+  }
+
+  /* With a turnback in the way and no standing split to follow, there is nothing
+     honest to build: control says where the tram turns, so the second half is not the
+     app's to guess. Say so and stop. */
+  const rNeed = platRoute(from, target);
+  if (!via && rNeed && reversalPoints(rNeed.path).length){
+    return { codes: '', notes: `<div class="note"><span class="ic">!</span><div>
+        <b>Not one journey.</b> The tram has to turn round before it can reach
+        <b>${esc(baseOf(target))}</b>, so this is two runs — set the code for the leg you
+        are on, and look the next one up at the turnback.</div></div>` + beyond };
   }
 
   const path = routePath(from, target, grp, via);
