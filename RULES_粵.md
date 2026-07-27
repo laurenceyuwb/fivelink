@@ -89,6 +89,7 @@ _2026-07-26 · 每條規則後面括住 app 目前嘅做法，方便你逐條對
 42. 揀站用下拉選單為主（唔好一開就彈鍵盤），打字搜尋做輔助。
 43. 底部免責聲明：「These codes are for reference only. Always check against the Green Book, and call the NMC if you are in any doubt.」
 44. 右上角 Install 掣教 iPhone（Safari）/ Android（Chrome）加到主畫面。
+44a. **左上角日／夜掣**：三檔循環 ◐ 跟手機 → ☀︎ 淺色 → ☾ 深色，選擇會記住。
 45. 底部「Works offline / Add to Home Screen」文字已移除。
 46. Logo：白底紅框菱形「5」，要左右對稱。
 

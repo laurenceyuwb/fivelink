@@ -24,6 +24,8 @@
   --warn:#8a5a00; --warn-bg:#fdf3dd;
   --shadow:0 1px 3px rgba(0,0,0,.10),0 6px 18px rgba(0,0,0,.06);
 }
+/* Dark palette: follows the phone by default, and is forced either way by the
+   theme switch stamping data-theme on <html>. */
 @media (prefers-color-scheme:dark){
   :root{
     --bg:#101216; --card:#191c22; --ink:#eceef2; --mute:#98a0ad; --line:#2c313a;
@@ -32,6 +34,20 @@
     --warn:#e8bf6a; --warn-bg:#2b2312;
     --shadow:0 1px 3px rgba(0,0,0,.5);
   }
+}
+:root[data-theme="dark"]{
+  --bg:#101216; --card:#191c22; --ink:#eceef2; --mute:#98a0ad; --line:#2c313a;
+  --tms:#6faaf0; --tms-bg:#152436;
+  --ibis:#66d295; --ibis-bg:#12271b;
+  --warn:#e8bf6a; --warn-bg:#2b2312;
+  --shadow:0 1px 3px rgba(0,0,0,.5);
+}
+:root[data-theme="light"]{
+  --bg:#f2f3f5; --card:#fff; --ink:#16181d; --mute:#5c6370; --line:#dcdfe4;
+  --tms:#1257a8; --tms-bg:#e8f1fc;
+  --ibis:#1d7a44; --ibis-bg:#e6f5ec;
+  --warn:#8a5a00; --warn-bg:#fdf3dd;
+  --shadow:0 1px 3px rgba(0,0,0,.10),0 6px 18px rgba(0,0,0,.06);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0}
@@ -207,6 +223,10 @@ footer .disc{background:var(--warn-bg);color:var(--warn);border-radius:10px;padd
   background:rgba(255,255,255,.18);border:0;color:#fff;font:800 13px/1 inherit;
   padding:9px 13px;border-radius:9px;cursor:pointer}
 .ibtn:active{background:rgba(255,255,255,.3)}
+.tbtn{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));
+  background:rgba(255,255,255,.18);border:0;color:#fff;font:800 15px/1 inherit;
+  min-width:42px;padding:9px 11px;border-radius:9px;cursor:pointer}
+.tbtn:active{background:rgba(255,255,255,.3)}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:70;display:none;
   align-items:flex-end}
 .sheet.on{display:flex}
@@ -232,6 +252,7 @@ footer .disc{background:var(--warn-bg);color:var(--warn);border-radius:10px;padd
           fill="#fff" text-anchor="middle">5</text>
   </svg>
   <div class="t">Code Finder</div>
+  <button class="tbtn" id="tbtn" onclick="cycleTheme()" title="Day / night">☀︎</button>
   <button class="ibtn" onclick="openSheet()">Install</button>
 </header>
 
@@ -1270,6 +1291,34 @@ function closePicker(){ $('ov').classList.remove('on'); }
 
 function openSheet(){ $('sheet').classList.add('on'); }
 function closeSheet(){ $('sheet').classList.remove('on'); }
+
+/* Day / night. Three states — follow the phone, force light, force dark — because a
+   cab at night wants dark whatever the phone is set to, and a bright platform the
+   reverse. The choice is remembered. */
+const THEMES = ['auto', 'light', 'dark'];
+const THEME_ICON = { auto: '◐', light: '☀︎', dark: '☾' };
+function applyTheme(t){
+  const r = document.documentElement;
+  if (t === 'auto') r.removeAttribute('data-theme'); else r.setAttribute('data-theme', t);
+  const btn = $('tbtn');
+  if (btn){ btn.textContent = THEME_ICON[t]; btn.setAttribute('aria-label', 'Theme: ' + t); }
+  const dark = t === 'dark' ||
+    (t === 'auto' && window.matchMedia('(prefers-color-scheme:dark)').matches);
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', dark ? '#96181f' : '#c0272d');
+}
+function cycleTheme(){
+  const next = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];
+  theme = next;
+  try { localStorage.setItem('fivelink-theme', next); } catch(e){}
+  applyTheme(next);
+}
+let theme = 'auto';
+try {
+  const saved = localStorage.getItem('fivelink-theme');
+  if (THEMES.indexOf(saved) >= 0) theme = saved;
+} catch(e){}
+applyTheme(theme);
 
 function buildList(q){
   q = q.trim().toLowerCase();
