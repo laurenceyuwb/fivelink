@@ -1130,12 +1130,13 @@ function render(){
   const turnNote = !revs.length ? ''
     : split
     ? `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-        <div>From ${tok(from)} the tram <b>crosses to ${esc(split)}</b> first, so this
-        needs <b>two sets of LN and RC</b> — both are below.</div></div></div></div>`
+        <div>From ${tok(from)} the tram must first cross to <b>${esc(split)}</b>.
+        <b>Two sets of LN and RC are required</b> — both are shown below.
+        </div></div></div></div>`
     : `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
-        <div>From ${tok(from)} this is <b>not a straight run</b> — the tram has to
-        <b>turn round</b> on the way. <b>Call the NMC and ask where to turn back</b>,
-        then look up the code for each leg.</div></div></div></div>`;
+        <div><b>This journey cannot be run in one direction — a turnback is
+        required.</b> Contact the NMC for the turnback point, then look up each leg
+        separately.</div></div></div></div>`;
 
   /* Which face a through journey arrives on, for stations that have named faces —
      Bury reaches Old Trafford on the outbound platform, Altrincham on the inbound. A
@@ -1379,9 +1380,8 @@ function renderTmsFor(from, target, cc, displayDest, grp, via){
   const rNeed = platRoute(from, target);
   if (!via && rNeed && reversalPoints(rNeed.path).length){
     return { codes: '', notes: `<div class="note"><span class="ic">!</span><div>
-        <b>Not one journey.</b> The tram has to turn round before it can reach
-        <b>${esc(baseOf(target))}</b>. <b>Call the NMC and ask where to turn back</b>,
-        then look up each leg on its own.</div></div>` + beyond };
+        No codes are shown because the second leg depends on where you are turned back.
+        </div></div>` + beyond };
   }
 
   const path = routePath(from, target, grp, via);
