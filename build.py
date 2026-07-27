@@ -188,6 +188,13 @@ def _plat_seq_dir(a, b, lines):
 # a turnback, which is a different kind of thing altogether.
 _STEP, _ASIDE, _SPECIAL = 1, 2, 50
 
+# Running through a depot is allowed and is sometimes the sensible thing — Altrincham to
+# Old Trafford outbound is normally OLD(IB), into Trafford Depot by gate 1, change ends
+# and out to OLD(OB). What it is not is one journey: the route code is dropped on the
+# way in, so the driver sets a new LN and RC to leave. That makes it a code break like a
+# turnback, priced a shade dearer so a signalled turnback is preferred where both do.
+_DEPOT = _SPECIAL + 1
+
 
 def _plat_face(tok):
     s = re.search(r"\(([^)]+)\)", tok)
@@ -202,6 +209,8 @@ def _plat_id(tok, d):
 
 
 def _plat_cost(kind, into):
+    if into.split("(")[0] in NO_THROUGH:
+        return _DEPOT
     # Running into a siding or centre platform is not itself the turnback — the turnback
     # is swinging round on it, and that is charged between the two facings. Charging the
     # way in as well would price the move twice, and send a tram from Piccadilly

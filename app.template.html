@@ -915,10 +915,11 @@ function platsFor(tok){
   return PLATS.filter(n => plainNode(n) === b || plainNode(n).indexOf(b + '(') === 0);
 }
 
-/* Cheapest run between two picks. A depot is where a run starts or ends, never
-   somewhere it passes through — entering one drops the route code, so a run in and out
-   again is two journeys, not one. Returns the path and how many special moves it
-   needs; nought means the tram just drives there. */
+/* Cheapest run between two picks, and how many times the driver has to set a new code
+   on the way. A turnback is one of those, and so is a depot: the route code is dropped
+   on the way in, so a run through one is two journeys, not one — which is exactly how
+   Altrincham to OLD(OB) is worked, in at gate 1 and out the other side. Nought code
+   changes means the tram just drives there. */
 function platRoute(from, to){
   const goals = platsFor(to);
   if (!goals.length) return null;
@@ -939,7 +940,6 @@ function platRoute(from, to){
     }
     const nbrs = D.pnet[x] || {};
     for (const y in nbrs){
-      if (D.noThrough.includes(y) && !isGoal[y]) continue;
       const nd = d + nbrs[y];
       if (!(y in dist) || nd < dist[y]){ dist[y] = nd; prev[y] = x; q.push([nd, y]); }
     }

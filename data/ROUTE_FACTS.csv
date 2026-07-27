@@ -40,7 +40,7 @@ QNS(OB),ALT,ALT(OB),default,QNS(IB),cross to the inbound platform first — RC 4
 QNS(IB),ALT,ALT(OB),default,-,
 BRY,OLD(IB),OLD(IB),default,OLD(IB),the RC 29 turnback at Trafford Bar
 BRY,OLD(OB),OLD(OB),default,-,the ordinary run
-ALT,OLD(OB),OLD(OB),default,CNK(SG),from Altrincham the outbound face needs a turn at Cornbrook
+ALT,OLD(OB),OLD(OB),default,TRD,in at Trafford Depot gate 1, change ends, out to the outbound face
 ALT,OLD(IB),OLD(IB),default,-,
 ALT,BRY,BRY(OB),default,-,
 ECC,ASH,ASH(OB),default,-,arriving at a line end is the outbound face — the inbound one is for leaving

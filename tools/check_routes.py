@@ -33,9 +33,6 @@ def nodes_for(tok):
     return [n for n in NODES if plain(n) == base or plain(n).startswith(base + "(")]
 
 
-DEPOTS = set(D["noThrough"])
-
-
 def route(a, b):
     """Cheapest run from `a` to `b`, or None if the tram would have to reverse.
 
@@ -58,8 +55,6 @@ def route(a, b):
                 x = prev[x]
             return out[::-1]
         for y, c in NET.get(x, {}).items():
-            if y in DEPOTS and y not in goals:
-                continue
             if d + c < dist.get(y, 1 << 30):
                 dist[y], prev[y] = d + c, x
                 heapq.heappush(pq, (d + c, y))
