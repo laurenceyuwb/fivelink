@@ -935,12 +935,16 @@ function render(){
       <div>Choose <b>From</b> and <b>To</b> to see the codes.</div></div>`;
     return;
   }
-  if (from === to){
+  const fB = baseOf(from), tB0 = baseOf(to);
+
+  /* A move between two points of one station is only ever answered by a row written for
+     that exact move. Anything else — a code borrowed from a station behind, a chain — is
+     a different journey wearing this one's name, and on the ground the driver is already
+     standing at the place they picked. So with no row for it, say so and stop. */
+  if (from === to || (fB === tB0 && !legRows(from, to, '').length)){
     box.innerHTML = `<div class="empty-state">Origin and destination are the same.</div>`;
     return;
   }
-
-  const fB = baseOf(from), tB0 = baseOf(to);
 
   /* A platform pick means that platform — never silently answered with another one.
      With no row setting to the picked face: a face the journey arrives at is simply
