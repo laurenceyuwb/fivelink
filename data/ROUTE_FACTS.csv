@@ -44,3 +44,10 @@ ALT,OLD(OB),OLD(OB),default,TRD,in at Trafford Depot gate 1, change ends, out to
 ALT,OLD(IB),OLD(IB),default,-,
 ALT,BRY,BRY(OB),default,-,
 ECC,ASH,ASH(OB),default,-,arriving at a line end is the outbound face — the inbound one is for leaving
+# The five duty cards, 2026-07-27: every service out of Queens Road Depot towards town
+# starts RC 48 to the inbound platform and changes there.
+QRD,ALT,ALT(OB),default,,duty card set 17 — LN 2 RC 48 then RC 2, IBIS 1514
+QRD,ECC,ECC(OB),default,,duty card set 35 — LN 4 RC 48 then RC 2, IBIS 4606
+QRD,PIC(SS),PIC(SS),default,,duty card set 04 — LN 1 RC 48 then RC 33, IBIS 2513
+QRD,EDD,EDD(OB),default,,duty card set 57 — LN 5 RC 48 then RC 52, IBIS 6946
+QRD,AIR,AIR(OB),default,,duty card set 76 — LN 6 RC 48 then onward, IBIS 7509

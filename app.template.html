@@ -1086,7 +1086,11 @@ function render(){
             <b>${esc(tB0)}</b> from ${esc(fB)}:</div></div></div></div>`;
         effTo = tB0;
       }
-    } else {
+    } else if (!routePath(from, to, null, null)){
+      /* Only fall back to the plain station where the exact place cannot be routed to
+         at all. Queens Road Depot has no code straight to the Sheffield Street siding,
+         but QNS → PIC(SS) on RC 33 is published and the run can be built in two — so
+         dropping the siding would throw away the answer the duty card gives. */
       sfxNote = `<div class="card"><div class="blk"><div class="note"><span class="ic">!</span>
         <div>No route code sets to ${tok(to)} itself — the routes serving
         <b>${esc(tB0)}</b> from ${esc(fB)}:</div></div></div></div>`;
