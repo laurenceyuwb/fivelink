@@ -590,14 +590,14 @@ function crossesCity(cur, dest){
 function upstreamTms(cur, target){
   const base = baseOf(target);
   let rows = D.tms.filter(e => e.tb === base);
-  /* Prefer a code that sets to the platform that was picked. Where the table has none
-     for that face, the nearest one serving the stop is still worth borrowing — it is
-     printed with its own platform spelled out, so the driver sees at a glance that
-     RC 71 sets to the Deansgate centre platform and not the outbound one. */
-  if (sufOf(target)){
-    const exact = rows.filter(e => tokMatch(e.t, target));
-    if (exact.length) rows = exact;
-  }
+  /* Borrowing is for when no code starts where the driver is standing — the one from
+     behind describes the same run, so winding it forward is safe. It is not a way of
+     making do: a code that sets to the Deansgate centre platform is a different route
+     from one that sets to the outbound face, and offering it under a pick of DCF(OB)
+     would be routing the tram somewhere else. So only rows for the picked platform are
+     ever borrowed; with none, the platform is a stop the tram passes and the answer is
+     the service that runs through it. */
+  if (sufOf(target)) rows = rows.filter(e => tokMatch(e.t, target));
   return upstreamPick(cur, base, rows, e => e.fb);
 }
 
@@ -1128,8 +1128,12 @@ function render(){
      route the driver could set — so whatever they need is found in a few seconds. A
      dedicated IBIS for the stop itself (Sale has 1010) still shows, as the specific
      tier. Stops a route can reach, and depots, keep the normal single card. */
+  /* Asked of the platform, not the stop. Nothing sets to the Deansgate outbound face,
+     so from Bury that face is somewhere the tram passes and the answer is the run to
+     Altrincham — asking about Deansgate in general would find the centre-platform code
+     and route the tram to a platform nobody picked. */
   const needsTerminal = !turnbackTo && !D.depotGates[tB0] && fB !== tB0
-                        && !tmsReaches(fB, tB0);
+                        && !tmsReaches(fB, effTo);
   let dflt = null, near = null;
   if (needsTerminal){
     near = nearestTerminal(fB, tB0);
