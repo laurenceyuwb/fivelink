@@ -1,0 +1,46 @@
+/* ---------- tabs ---------- */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;background:var(--card);
+  border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+.tabs button{flex:1;min-height:48px;border:0;border-radius:10px;background:none;color:var(--mute);
+  font:700 14.5px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer}
+.tabs button.on{background:var(--red);color:#fff}
+body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
+.view[hidden]{display:none}
+
+/* ---------- duty / team ---------- */
+.dbar{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:12px;margin-top:14px}
+.dbar .dtitle{font-size:22px;font-weight:800;margin:0 2px 10px}
+.dnav{display:grid;grid-template-columns:repeat(4,1fr);gap:7px;margin-bottom:9px}
+.dnav button,.dbar .go{min-height:44px;border-radius:10px;border:2px solid var(--line);
+  background:var(--bg);color:var(--ink);font-size:14px;font-weight:700;cursor:pointer}
+.dnav button.on{border-color:var(--red);color:var(--red)}
+.dbar label{display:block;font-size:11.5px;font-weight:800;letter-spacing:1px;color:var(--mute);margin:6px 2px 4px}
+.dbar input,.lock input{width:100%;min-width:0;min-height:48px;border-radius:10px;border:2px solid var(--line);
+  background:var(--bg);color:var(--ink);font:700 18px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;
+  padding:8px 12px;-webkit-appearance:none;appearance:none}
+.dsum{margin:14px 4px 9px;color:var(--mute);font-weight:700;font-size:14.5px}
+.dsum b.w{color:var(--ibis)} .dsum b.x{color:var(--red)}
+.drow{background:var(--card);border-radius:14px;box-shadow:var(--shadow);margin-bottom:10px;
+  overflow:hidden;border:2px solid transparent}
+.drow.me{border-color:#b98d2c}
+.dhead{display:flex;align-items:center;gap:11px;width:100%;padding:11px 13px;border:0;background:none;
+  color:var(--ink);font:inherit;text-align:left;cursor:pointer;min-height:62px}
+.who{flex:none;width:42px;height:42px;border-radius:50%;background:var(--bg);display:flex;
+  align-items:center;justify-content:center;font-weight:800;font-size:14px}
+.me .who{background:#b98d2c;color:#111}
+.dcode{flex:1;min-width:0;font-weight:800;font-size:17px;overflow-wrap:anywhere}
+.dcode.off{color:var(--red)}
+.dtimes{flex:none;text-align:right;font-weight:800;font-size:16px;font-variant-numeric:tabular-nums;line-height:1.45}
+.dtimes small{font-size:11.5px;font-weight:600;color:var(--mute);margin-right:4px}
+.dgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 8px;padding:12px 14px 14px;
+  border-top:1px solid var(--line)}
+.dgrid span{display:block;font-size:11.5px;color:var(--mute);font-weight:600}
+.dgrid b{font-size:16px;font-variant-numeric:tabular-nums}
+.dsrc{padding:0 14px 12px;font-size:12.5px;color:var(--mute)}
+.dwarn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 13px;font-size:13.5px;margin-top:12px}
+.lock{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:16px;margin-top:14px}
+.lock button{width:100%;min-height:48px;margin-top:10px;border:0;border-radius:10px;background:var(--red);
+  color:#fff;font-size:16px;font-weight:800}
+.lock p{margin:0 0 10px;font-size:14.5px}
+.dfoot{margin:16px 4px;font-size:12.5px;color:var(--mute);text-align:center}
+.dfoot button{background:none;border:0;color:var(--mute);text-decoration:underline;font-size:12.5px}

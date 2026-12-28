@@ -174,3 +174,18 @@ current instructions and signalling.
 | `tools/verify_pairs.py` | renders every ordered From/To pair, reports throws and blank panes |
 | `tools/coverage_rows.py` | checks every TMS and IBIS row can actually be surfaced in the app |
 | `index.html`, `codesearch.html` | earlier attempts, superseded — safe to delete |
+
+## Duty and Team tabs
+
+`roster_sync.py` (run with `.venv/bin/python`, needs `openpyxl` and `cryptography`) reads the
+two roster sheets, encrypts the result and force-pushes it as `roster.enc`, the only file on
+the `data` branch. The app (`roster.js`, `roster.css`, inlined by `build.py`) downloads it and
+decrypts it with the passcode. Cron runs it every 30 minutes, logging to `roster_sync.log`.
+
+This repo is public. The sheet IDs (`.roster.conf`), the passcode (`.roster_pass`) and the
+cached roster (`.roster_cache.json`) are gitignored and must stay that way. To change the
+passcode, edit `.roster_pass`; the next run republishes, and each phone asks again.
+
+The card look-up mirrors columns C–J of the roster sheet: a duty whose first digit is 5–9 comes
+from "Special Duties" only; 1–4 use "Special Duties" when it names a schedule, else the base tab
+in force on that date.

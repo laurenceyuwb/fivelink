@@ -48,6 +48,7 @@ def main():
         page.on("pageerror", lambda e: errors.append(str(e)))
         page.goto(APP.as_uri())
         page.wait_for_function("typeof render === 'function'")
+        page.evaluate("() => { const v = document.getElementById('view-code'); if (v) v.hidden = false; }")
         res = page.evaluate(SCRIPT)
         browser.close()
 

@@ -240,6 +240,7 @@ footer .disc{background:var(--warn-bg);color:var(--warn);border-radius:10px;padd
 .sheet ol b{color:var(--ink)}
 .sheet .close{width:100%;min-height:48px;margin-top:20px;border:0;border-radius:11px;
   background:var(--red);color:#fff;font:700 16px/1 inherit;cursor:pointer}
+/*__ROSTER_CSS__*/
 </style>
 </head>
 <body>
@@ -251,7 +252,7 @@ footer .disc{background:var(--warn-bg);color:var(--warn);border-radius:10px;padd
     <text x="50" y="70" font-family="Helvetica,Arial" font-size="52" font-weight="700"
           fill="#fff" text-anchor="middle">5</text>
   </svg>
-  <div class="t">Code Finder</div>
+  <div class="t">FiveLink</div>
   <button class="tbtn" id="tbtn" onclick="cycleTheme()" title="Day / night">☀︎</button>
   <button class="ibtn" onclick="openSheet()">Install</button>
 </header>
@@ -282,7 +283,10 @@ footer .disc{background:var(--warn-bg);color:var(--warn);border-radius:10px;padd
   </div>
 </div>
 
-<div class="wrap">
+<div class="wrap view" id="view-duty" hidden></div>
+<div class="wrap view" id="view-team" hidden></div>
+
+<div class="wrap view" id="view-code">
 
   <div class="pick">
     <button class="pbtn" id="btnFrom" onclick="openPicker('from')">
@@ -438,6 +442,12 @@ footer .disc{background:var(--warn-bg);color:var(--warn);border-radius:10px;padd
       Green Book, and call the NMC if you are in any doubt.</div>
   </footer>
 </div>
+
+<nav class="tabs">
+  <button data-tab="duty">Duty</button>
+  <button data-tab="team">Team</button>
+  <button data-tab="code">Codes</button>
+</nav>
 
 <!-- station picker -->
 <div class="ov" id="ov">
@@ -1607,6 +1617,8 @@ load(); paintButtons(); render();
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0){
   navigator.serviceWorker.register('sw.js').catch(function(){});
 }
+
+/*__ROSTER_JS__*/
 </script>
 </body>
 </html>

@@ -1,0 +1,247 @@
+/* Duty lookup and team roster tabs. The data is published encrypted on the repo's
+   `data` branch by roster_sync.py; it is decrypted here with the passcode and kept
+   (still encrypted) on the phone, so both tabs also work with no signal. */
+(function(){
+const URL_ = 'https://raw.githubusercontent.com/laurenceyuwb/fivelink/data/roster.enc';
+const OFF = ['RD','ARD','AL','SL'], UNKNOWN = ['OS','E','L','M','D','SP'];
+const store = {
+  get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
+  set(k,v){ try{ localStorage.setItem(k,v); }catch(e){} },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+let R = null, blob = store.get('fivelink-roster'), pass = store.get('fivelink-pass');
+let msg = '', tab = store.get('fivelink-tab') || 'duty';
+let teamDate = today(), lookDate = today(), lookDuty = store.get('fivelink-duty') || '';
+let seenToday = today(), open = {};
+
+function iso(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
+function today(){ return iso(new Date()); }
+function shift(s,n){ const d = new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return iso(d); }
+function nice(s){ return new Date(s+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}); }
+function mins(t){ const m = /^(\d\d?):(\d\d)/.exec(t||''); return m ? +m[1]*60 + +m[2] : null; }
+function hm(m){ return `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`; }
+function span(a,b){ return mins(a)===null||mins(b)===null ? '' : `${a}–${b}`; }
+
+/* ---------------------------------------------------------------- crypto */
+const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function decrypt(text, password){
+  const j = JSON.parse(text);
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  const key = await crypto.subtle.deriveKey({name:'PBKDF2', hash:'SHA-256', salt:bytes(j.salt), iterations:j.iter},
+    base, {name:'AES-GCM', length:256}, false, ['decrypt']);
+  const gz = await crypto.subtle.decrypt({name:'AES-GCM', iv:bytes(j.iv)}, key, bytes(j.data));
+  const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return JSON.parse(await new Response(stream).text());
+}
+async function fetchBlob(){
+  const r = await fetch(URL_ + '?t=' + Date.now(), {cache:'no-store'});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.text();
+}
+let busy = false;
+async function refresh(){
+  if (busy) return;
+  busy = true;
+  try{
+    const fresh = await fetchBlob();
+    if (fresh !== blob){
+      if (pass) R = await decrypt(fresh, pass);
+      blob = fresh; store.set('fivelink-roster', blob);
+    }
+    msg = '';
+  }catch(e){ msg = 'Could not update – showing the copy saved on this phone.'; }
+  busy = false;
+  paint();
+}
+async function unlock(password){
+  try{
+    if (!blob){ blob = await fetchBlob(); store.set('fivelink-roster', blob); }
+  }catch(e){ msg = 'No data yet – connect to the internet once.'; return paint(); }
+  try{ R = await decrypt(blob, password); }
+  catch(e){
+    try{ const fresh = await fetchBlob(); R = await decrypt(fresh, password); blob = fresh; store.set('fivelink-roster', blob); }
+    catch(e2){ msg = 'Wrong passcode.'; return paint(); }
+  }
+  pass = password; store.set('fivelink-pass', pass); msg = '';
+  paint(); refresh();
+}
+
+/* ---------------------------------------------------------- duty look-up */
+/* Same rule as columns C–J of the roster sheet. */
+function card(date, duty){
+  const m = /^(TD|QR)(\d{4})$/.exec(duty);
+  if (!m) return null;
+  const board = +m[2][0], sp = R.special[`${date}|${m[1]}${m[2].slice(1)}`];
+  const pack = (v, src, printed, warn) => ({on:v[0], off:v[1], paid:v[2], set1:v[3], mbLoc:v[4], set2:v[5],
+    h1s:v[6], h1f:v[7], h2s:v[8], h2f:v[9], drive:v[10], type:v[11], dt:v[16], ndt:v[17],
+    src, printed, warn});
+  if (sp && (board >= 5 || sp[0])){
+    const how = sp[0]==='manual' ? 'entered by hand' : sp[0] ? 'card ' + sp[0] : 'read by OCR';
+    return pack(sp.slice(2), `Special card (${how})`, sp[1] !== duty ? sp[1] : '',
+      sp[0] ? '' : 'Read automatically from a picture – check it against the paper card.');
+  }
+  if (board >= 5) return null;
+  let ver = null;
+  R.base.forEach(b => { if (b.from <= date) ver = b; });
+  const v = ver && ver.cards[duty];
+  return v ? pack(v, `Baseline card from ${nice(ver.from)}`, '', '') : null;
+}
+function info(date, code){
+  const c = (code||'').trim();
+  if (!c) return {code:'—', kind:'none'};
+  if (OFF.includes(c)) return {code:c, kind:'off'};
+  if (UNKNOWN.includes(c)) return {code:c, kind:'work', note:'Duty not known yet'};
+  const t = /^(SP|SB)\d*_(\d\d)(\d\d)>(\d\d)(\d\d)$/.exec(c);
+  if (t){
+    const on = `${t[2]}:${t[3]}`, off = `${t[4]}:${t[5]}`;
+    const paid = hm((mins(off) - mins(on) + 1440) % 1440 - 30);
+    return {code:`${c.split('_')[0]}_${on}>${off}`, kind:'work',
+            d:{on, off, paid, src: t[1]==='SB' ? 'Standby – times from the roster' : 'Spare – times from the roster'}};
+  }
+  const d = card(date, c);
+  return {code:c, kind:'work', d, note: d ? '' : 'No card for this duty on this date'};
+}
+function times(i){
+  if (i.kind==='off') return '<div class="dtimes" style="color:var(--red)">Off</div>';
+  const d = i.d;
+  if (!d) return '';
+  if (d.h1f && d.h2s) return `<div class="dtimes"><div><small>1st</small>${span(d.on,d.h1f)}</div><div><small>2nd</small>${span(d.h2s,d.off)}</div></div>`;
+  return `<div class="dtimes"><div>${span(d.on,d.off)}</div>${d.paid?`<div><small>Paid ${esc(d.paid)}</small></div>`:''}</div>`;
+}
+function grid(i){
+  const d = i.d;
+  if (!d) return i.note ? `<div class="dsrc" style="padding-top:12px;border-top:1px solid var(--line)">${esc(i.note)}</div>` : '';
+  const cell = (k,v) => `<div><span>${k}</span><b>${esc(v||'—')}</b></div>`;
+  return `<div class="dgrid">${
+    cell('Sign On',d.on)}${cell('Sign Off',d.off)}${cell('Paid Time',d.paid)}${
+    cell('1st Set',d.set1)}${cell('2nd Set',d.set2)}${cell('MB Location',d.mbLoc)}${
+    cell('1st Half',span(d.h1s,d.h1f))}${cell('2nd Half',span(d.h2s,d.h2f))}${cell('MB Time',span(d.h1f,d.h2s))}${
+    cell('Driving %',d.drive)}${cell('Driving Time',d.dt)}${cell('Non-driving',d.ndt)}</div>
+    <div class="dsrc">${esc(d.src)}${d.printed?` · printed as ${esc(d.printed)}`:''}</div>${
+    d.warn?`<div class="dwarn" style="margin:0 14px 12px">${esc(d.warn)}</div>`:''}`;
+}
+
+/* ------------------------------------------------------------------ views */
+function freshness(){
+  const at = new Date(R.checked), old = Date.now() - at > 36*3600e3;
+  return `${msg?`<div class="dwarn">${esc(msg)}</div>`:''}${
+    old?'<div class="dwarn">This data is more than a day old – check the notice board.</div>':''}
+    <div class="dfoot">Synced ${esc(at.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}
+    · read automatically from photos, so check the paper roster if in doubt<br>
+    <button data-act="forget">Lock this phone</button></div>`;
+}
+function lockView(){
+  return `<form class="lock"><p>Enter the passcode to see duties. You only need to do this once on this phone.</p>
+    <input type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" placeholder="Passcode">
+    <button type="submit">Unlock</button>${msg?`<div class="dwarn">${esc(msg)}</div>`:''}</form>`;
+}
+function dateNav(d){
+  const t = today(), b = (to,l,on) => `<button data-date="${to}" class="${on?'on':''}">${l}</button>`;
+  return `<div class="dtitle">${esc(nice(d))}</div>
+    <div class="dnav">${b(shift(d,-1),'‹ Prev')}${b(t,'Today',d===t)}${b(shift(t,1),'Tomorrow',d===shift(t,1))}${b(shift(d,1),'Next ›')}</div>
+    <input type="date" value="${d}" aria-label="Date">`;
+}
+function teamView(){
+  const day = R.days[teamDate];
+  let body = '<div class="dsum">No roster for this date in the sheet.</div>';
+  if (day){
+    const rows = R.people.map((p,n) => ({p, i:info(teamDate, day[n])}));
+    const order = r => r.i.kind==='work' ? (r.i.d ? mins(r.i.d.on) : 2000) : 3000;
+    rows.sort((a,b) => order(a) - order(b));
+    const off = rows.filter(r => r.i.kind==='off').map(r => r.p.id);
+    body = `<div class="dsum">Working <b class="w">${rows.filter(r=>r.i.kind==='work').length}</b>${
+      off.length?` · Off <b class="x">${esc(off.join(', '))}</b>`:''}</div>` +
+      rows.map(({p,i}) => `<div class="drow${p.id===R.me?' me':''}">
+        <button class="dhead" data-person="${esc(p.id)}" aria-expanded="${!!open[p.id]}">
+          <span class="who">${esc(p.id)}</span>
+          <span class="dcode${i.kind==='off'?' off':''}">${esc(i.code)}</span>${times(i)}</button>
+        ${open[p.id] && i.kind==='work' ? grid(i) : ''}</div>`).join('');
+  }
+  return `<div class="dbar">${dateNav(teamDate)}</div>${body}${freshness()}`;
+}
+function lookResult(){
+  let q = lookDuty.toUpperCase().replace(/\s+/g,'');
+  if (!q) return '';
+  const tries = /^\d{4}$/.test(q) ? ['TD'+q,'QR'+q] : [q];
+  let found = tries.map(c => info(lookDate, c)).filter(i => i.d || i.kind!=='work');
+  if (!found.length){
+    const special = /^(TD|QR)?[5-9]\d{3}$/.test(q);
+    return `<div class="dwarn">No card for <b>${esc(q)}</b> on ${esc(nice(lookDate))}.${
+      special?' Numbers starting 5–9 are special cards – it may not have been published or read yet.':''}</div>`;
+  }
+  return found.map(i => `<div class="drow" style="margin-top:12px"><div class="dhead">
+      <span class="dcode${i.kind==='off'?' off':''}">${esc(i.code)}</span>${times(i)}</div>${grid(i)}</div>`).join('');
+}
+function dutyView(){
+  return `<div class="dbar">${dateNav(lookDate)}
+    <label for="dutyNo">DUTY NUMBER</label>
+    <input id="dutyNo" value="${esc(lookDuty)}" placeholder="e.g. TD5028 or 5028" autocapitalize="characters"
+      autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
+    <div id="lookOut">${lookResult()}</div>${freshness()}`;
+}
+function paint(){
+  if (tab === 'code') return;
+  const el = $('view-' + tab);
+  /* a background refresh must not wipe what is being typed */
+  const a = document.activeElement;
+  if (a && el.contains(a) && (a.id === 'dutyNo' || a.type === 'password') && !msg) {
+    if (a.id === 'dutyNo' && R) $('lookOut').innerHTML = lookResult();
+    return;
+  }
+  el.innerHTML = !R ? lockView() : tab === 'team' ? teamView() : dutyView();
+}
+function show(name){
+  tab = ['duty','team','code'].includes(name) ? name : 'duty';
+  store.set('fivelink-tab', tab);
+  ['duty','team','code'].forEach(n => $('view-'+n).hidden = n !== tab);
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  window.scrollTo(0,0);
+  paint();
+}
+
+document.querySelector('.tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (b) show(b.dataset.tab);
+});
+['duty','team'].forEach(n => {
+  const el = $('view-'+n);
+  el.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.date){ if (tab==='team') teamDate = b.dataset.date; else lookDate = b.dataset.date; paint(); }
+    else if (b.dataset.person){ open[b.dataset.person] = !open[b.dataset.person]; paint(); }
+    else if (b.dataset.act === 'forget'){
+      store.del('fivelink-pass'); store.del('fivelink-roster'); pass = blob = R = null; paint();
+    }
+  });
+  el.addEventListener('change', e => {
+    if (e.target.type !== 'date' || !e.target.value) return;
+    if (tab==='team') teamDate = e.target.value; else lookDate = e.target.value;
+    e.target.blur(); paint();
+  });
+  el.addEventListener('input', e => {
+    if (e.target.id !== 'dutyNo') return;
+    lookDuty = e.target.value; store.set('fivelink-duty', lookDuty);
+    $('lookOut').innerHTML = lookResult();
+  });
+  el.addEventListener('keydown', e => { if (e.key==='Enter' && e.target.id==='dutyNo') e.target.blur(); });
+  el.addEventListener('submit', e => {
+    e.preventDefault();
+    const v = e.target.querySelector('input').value.trim().toLowerCase();
+    e.target.querySelector('input').blur();
+    if (v) unlock(v);
+  });
+});
+/* A home-screen app stays alive for days: move "today" on and re-check the data. */
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) return;
+  if (today() !== seenToday){ seenToday = teamDate = lookDate = today(); }
+  paint(); if (pass) refresh();
+});
+
+show(tab);
+if (pass){
+  (async () => {
+    if (blob){ try{ R = await decrypt(blob, pass); paint(); }catch(e){ blob = null; } }
+    if (!R) await unlock(pass); else refresh();
+  })();
+}
+})();

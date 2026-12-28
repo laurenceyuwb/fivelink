@@ -4,3 +4,13 @@ __pycache__/
 
 # build artefact, rebuilt from docs/ each time
 fivelink-site.zip
+
+# private: sheet IDs, passcode, cached roster data, chat logs — this repo is public
+.venv/
+.roster.conf
+.roster_pass
+.roster_cache.json
+.roster_state.json
+roster.enc
+roster_sync.log
+conversation_logs/
