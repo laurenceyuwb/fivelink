@@ -1929,6 +1929,13 @@ document.addEventListener('visibilitychange', () => {
   paint(); if (pass) refresh();
 });
 
+/* A link ending #key=<passcode> unlocks the phone without typing. The part after # never
+   leaves the browser, and is removed from the address bar at once. */
+const given = /^#key=(.+)$/.exec(location.hash);
+if (given){
+  pass = decodeURIComponent(given[1]); store.set('fivelink-pass', pass);
+  history.replaceState(null, '', location.pathname + location.search);
+}
 show(tab);
 if (pass){
   (async () => {
