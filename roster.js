@@ -12,7 +12,7 @@ const store = {
 let R = null, blob = store.get('fivelink-roster'), pass = store.get('fivelink-pass');
 let msg = '', tab = store.get('fivelink-tab') || 'duty';
 let teamDate = today(), lookDate = today(), lookDuty = store.get('fivelink-duty') || '';
-let seenToday = today(), open = {};
+let seenToday = today(), open = {}, mode = store.get('fivelink-team') || 'day';
 
 function iso(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function today(){ return iso(new Date()); }
@@ -161,12 +161,45 @@ function forecastNote(date){
     unchecked.length?` Starting line not yet checked: ${esc(ids(unchecked))}.`:''}${
     wrong.length?` <b>Has differed from the board: ${esc(ids(wrong))}.</b>`:''}</div>`;
 }
+/* What everyone is doing on a date: the sheet's row, else the base-roster forecast. */
+function dutiesOn(date){
+  if (R.days[date]) return {day:R.days[date], guess:false};
+  if (R.forecast && date >= R.forecast.from)
+    return {day:R.people.map(p => { const f = lineOn(date, p.id); return f ? f.duty : ''; }), guess:true};
+  return {day:null, guess:false};
+}
+function modeBar(){
+  const b = (m,l) => `<button data-mode="${m}" class="${mode===m?'on':''}">${l}</button>`;
+  return `<div class="dmode">${b('day','Day')}${b('week','Week')}</div>`;
+}
+function weekView(){
+  const t = today(), monday = d => shift(d, -((new Date(d+'T12:00:00').getDay()+6)%7));
+  const start = monday(teamDate), dates = [0,1,2,3,4,5,6].map(n => shift(start,n));
+  const short = (d,o) => new Date(d+'T12:00:00').toLocaleDateString('en-GB',o);
+  const week = dates.map(dutiesOn);
+  const cell = (date, code) => {
+    const i = info(date, code);
+    if (i.kind==='none') return '<span>—</span>';
+    if (i.kind==='off') return `<span class="x">${esc(i.code)}</span>`;
+    const name = /^(SP|SB)\d*_/.test(code) ? code.slice(0,2) : code;
+    return `<span>${esc(name)}</span>${i.d?`<small>${esc(i.d.on)}</small><small>${esc(i.d.off)}</small>`:''}`;
+  };
+  const rows = dates.map((d,n) => `<tr class="${d===t?'now':''}${week[n].guess || (R.board_until && d > R.board_until)?' guess':''}">
+    <th><button data-day="${d}">${short(d,{weekday:'short'})}<small>${short(d,{day:'numeric',month:'short'})}</small></button></th>${
+    R.people.map((p,k) => `<td class="${p.id===R.me?'me':''}"><button data-day="${d}" data-who="${esc(p.id)}">${
+      week[n].day ? cell(d, week[n].day[k]) : '<span>—</span>'}</button></td>`).join('')}</tr>`).join('');
+  const later = week.some((w,n) => w.guess || (R.board_until && dates[n] > R.board_until));
+  const nav = (to,l,on) => `<button data-date="${to}" class="${on?'on':''}">${l}</button>`;
+  return `<div class="dbar">${modeBar()}<div class="dtitle">${short(start,{day:'numeric',month:'short'})} – ${short(dates[6],{day:'numeric',month:'short',year:'numeric'})}</div>
+    <div class="dnav three">${nav(shift(start,-7),'‹ Prev week')}${nav(t,'This week',start===monday(t))}${nav(shift(start,7),'Next week ›')}</div>
+    <input type="date" value="${teamDate}" aria-label="Date"></div>
+    ${later?'<div class="dwarn">Faded days are beyond the notice board (base roster) and may change.</div>':''}
+    <table class="week"><thead><tr><th></th>${R.people.map(p => `<th class="${p.id===R.me?'me':''}">${esc(p.id)}</th>`).join('')}</tr></thead>
+    <tbody>${rows}</tbody></table>${freshness()}`;
+}
 function teamView(){
-  let day = R.days[teamDate], guess = false;
-  if (!day && R.forecast && teamDate >= R.forecast.from){
-    day = R.people.map(p => { const f = lineOn(teamDate, p.id); return f ? f.duty : ''; });
-    guess = true;
-  }
+  if (mode === 'week') return weekView();
+  const {day, guess} = dutiesOn(teamDate);
   const later = !guess && day && R.board_until && teamDate > R.board_until;
   let body = '<div class="dsum">No roster for this date in the sheet.</div>';
   if (day){
@@ -183,7 +216,7 @@ function teamView(){
           <span class="dcode${i.kind==='off'?' off':''}">${esc(i.code)}</span>${times(i)}</button>
         ${open[p.id] && i.kind==='work' ? grid(i) : ''}</div>`).join('');
   }
-  return `<div class="dbar">${dateNav(teamDate)}</div>${body}${freshness()}`;
+  return `<div class="dbar">${modeBar()}${dateNav(teamDate)}</div>${body}${freshness()}`;
 }
 function lookResult(){
   let q = lookDuty.toUpperCase().replace(/\s+/g,'');
@@ -232,7 +265,14 @@ document.querySelector('.tabs').addEventListener('click', e => {
   const el = $('view-'+n);
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.date){ if (tab==='team') teamDate = b.dataset.date; else lookDate = b.dataset.date; paint(); }
+    if (b.dataset.mode){ mode = b.dataset.mode; store.set('fivelink-team', mode); paint(); }
+    else if (b.dataset.day){
+      teamDate = b.dataset.day; mode = 'day'; store.set('fivelink-team', mode);
+      open = b.dataset.who ? {[b.dataset.who]:true} : {}; paint();
+      const hit = b.dataset.who && el.querySelector(`[data-person="${b.dataset.who}"]`);
+      if (hit) hit.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
+    }
+    else if (b.dataset.date){ if (tab==='team') teamDate = b.dataset.date; else lookDate = b.dataset.date; paint(); }
     else if (b.dataset.person){ open[b.dataset.person] = !open[b.dataset.person]; paint(); }
     else if (b.dataset.act === 'forget'){
       store.del('fivelink-pass'); store.del('fivelink-roster'); pass = blob = R = null; paint();
