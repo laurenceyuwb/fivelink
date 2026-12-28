@@ -50,7 +50,17 @@ def text(v):
 
 
 def day(v):
-    return v.strftime("%Y-%m-%d") if isinstance(v, dt.datetime) else None
+    if isinstance(v, dt.datetime):
+        return v.strftime("%Y-%m-%d")
+    s = str(v or "").strip()
+    return s if re.fullmatch(r"\d{4}-\d\d-\d\d", s) else None
+
+
+def board_until():
+    """Last day the notice board can cover: this week and the two after it. Later rows in
+    the team sheet come from the COMMERCIAL base roster and must not be published."""
+    now = dt.datetime.now(UK).date()
+    return (now + dt.timedelta(days=20 - now.weekday())).isoformat()
 
 
 def card_row(header, row):
@@ -159,6 +169,7 @@ def main():
 
     people, days = read_team(workbook(CONF["team_sheet"]))
     base, special = read_cards(workbook(CONF["card_sheet"]))
+    days = {d: v for d, v in days.items() if d <= board_until()}
     merge_history(days, special)
     body = {"me": CONF.get("me", ""), "people": people, "days": days,
             "base": base, "special": special}

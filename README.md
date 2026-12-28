@@ -189,3 +189,12 @@ passcode, edit `.roster_pass`; the next run republishes, and each phone asks aga
 The card look-up mirrors columns C–J of the roster sheet: a duty whose first digit is 5–9 comes
 from "Special Duties" only; 1–4 use "Special Duties" when it names a schedule, else the base tab
 in force on that date.
+
+## Private copy (with the whole year and the base roster)
+
+The public data stops at the notice-board window (this week and the two after it): later rows in
+the team sheet come from the base roster, which is marked COMMERCIAL. `roster_private.py` builds a
+second copy of the app under `~/.private_data/fivelink-site/` with every row, a base-roster
+forecast past the sheet's last date, and a SQLite history (`~/.private_data/fivelink.db`).
+`fivelink-private.service` (user unit) serves it on 127.0.0.1:8791, for `tailscale serve`
+(https port 8443, tailnet only). Nothing from `~/.private_data/` belongs in git.
