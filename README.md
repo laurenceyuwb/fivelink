@@ -190,9 +190,5 @@ The card look-up mirrors columns C–J of the roster sheet: a duty whose first d
 from "Special Duties" only; 1–4 use "Special Duties" when it names a schedule, else the base tab
 in force on that date.
 
-## Base roster forecast
-
-Past the team sheet's last date, the Team tab forecasts duties from the base roster's line cycle.
-The roster (JSON) and each driver's starting line (`fivelink_forecast.json`) are read from
-`~/.private_data/` and are never committed; only the encrypted result is published. Rows later
-than this week and the two after it are marked in the app as not yet on the notice board.
+Rows later than this week and the two after it are marked in the app as not yet on the notice
+board. Dates past the team sheet show no roster.

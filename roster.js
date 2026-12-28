@@ -141,33 +141,6 @@ function dateNav(d){
     <div class="dnav">${b(shift(d,-1),'‹ Prev')}${b(t,'Today',d===t)}${b(shift(t,1),'Tomorrow',d===shift(t,1))}${b(shift(d,1),'Next ›')}</div>
     <input type="date" value="${d}" aria-label="Date">`;
 }
-/* Beyond the notice board: the duty from the base roster's line cycle. Only the private
-   copy of the app has R.forecast. The board always wins over it. */
-function lineOn(date, who){
-  const f = R.forecast, d = f && f.drivers[who];
-  if (!d || date < f.from) return null;
-  const weeks = Math.floor(Math.round((new Date(date+'T12:00:00') - new Date(f.from+'T12:00:00')) / 864e5) / 7);
-  const line = (d.line - 1 + weeks) % Object.keys(f.blocks[d.block]).length + 1;
-  const wd = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(date+'T12:00:00').getDay()];
-  return {line, block:d.block, duty:f.blocks[d.block][line][wd], checked:d.verified || (d.total > 0 && d.match === d.total),
-          wrong:d.total - d.match};
-}
-function forecastNote(date){
-  const list = R.people.map(p => ({id:p.id, f:lineOn(date, p.id)}));
-  const ids = a => a.map(x => x.id).join(', ');
-  const none = list.filter(x => !x.f), wrong = list.filter(x => x.f && x.f.wrong), unchecked = list.filter(x => x.f && !x.f.checked && !x.f.wrong);
-  return `<div class="dwarn" style="margin:0 0 10px">Forecast from the base roster, not the notice board. Bank holidays, Christmas, leave and swaps are not in it.${
-    none.length?` No base roster: ${esc(ids(none))}.`:''}${
-    unchecked.length?` Starting line not yet checked: ${esc(ids(unchecked))}.`:''}${
-    wrong.length?` <b>Has differed from the board: ${esc(ids(wrong))}.</b>`:''}</div>`;
-}
-/* What everyone is doing on a date: the sheet's row, else the base-roster forecast. */
-function dutiesOn(date){
-  if (R.days[date]) return {day:R.days[date], guess:false};
-  if (R.forecast && date >= R.forecast.from)
-    return {day:R.people.map(p => { const f = lineOn(date, p.id); return f ? f.duty : ''; }), guess:true};
-  return {day:null, guess:false};
-}
 function modeBar(){
   const b = (m,l) => `<button data-mode="${m}" class="${mode===m?'on':''}">${l}</button>`;
   return `<div class="dmode">${b('day','Day')}${b('week','Week')}</div>`;
@@ -176,7 +149,7 @@ function weekView(){
   const t = today(), monday = d => shift(d, -((new Date(d+'T12:00:00').getDay()+6)%7));
   const start = monday(teamDate), dates = [0,1,2,3,4,5,6].map(n => shift(start,n));
   const short = (d,o) => new Date(d+'T12:00:00').toLocaleDateString('en-GB',o);
-  const week = dates.map(dutiesOn);
+  const week = dates.map(d => R.days[d]);
   const cell = (date, code) => {
     const i = info(date, code);
     if (i.kind==='none') return '<span>—</span>';
@@ -184,11 +157,11 @@ function weekView(){
     const name = /^(SP|SB)\d*_/.test(code) ? code.slice(0,2) : code;
     return `<span>${esc(name)}</span>${i.d?`<small>${esc(i.d.on)}</small><small>${esc(i.d.off)}</small>`:''}`;
   };
-  const rows = dates.map((d,n) => `<tr class="${d===t?'now':''}${week[n].guess || (R.board_until && d > R.board_until)?' guess':''}">
+  const rows = dates.map((d,n) => `<tr class="${d===t?'now':''}${R.board_until && d > R.board_until?' guess':''}">
     <th><button data-day="${d}">${short(d,{weekday:'short'})}<small>${short(d,{day:'numeric',month:'short'})}</small></button></th>${
     R.people.map((p,k) => `<td class="${p.id===R.me?'me':''}"><button data-day="${d}" data-who="${esc(p.id)}">${
-      week[n].day ? cell(d, week[n].day[k]) : '<span>—</span>'}</button></td>`).join('')}</tr>`).join('');
-  const later = week.some((w,n) => w.guess || (R.board_until && dates[n] > R.board_until));
+      week[n] ? cell(d, week[n][k]) : '<span>—</span>'}</button></td>`).join('')}</tr>`).join('');
+  const later = R.board_until && dates[6] > R.board_until;
   const nav = (to,l,on) => `<button data-date="${to}" class="${on?'on':''}">${l}</button>`;
   return `<div class="dbar">${modeBar()}<div class="dtitle">${short(start,{day:'numeric',month:'short'})} – ${short(dates[6],{day:'numeric',month:'short',year:'numeric'})}</div>
     <div class="dnav three">${nav(shift(start,-7),'‹ Prev week')}${nav(t,'This week',start===monday(t))}${nav(shift(start,7),'Next week ›')}</div>
@@ -199,15 +172,15 @@ function weekView(){
 }
 function teamView(){
   if (mode === 'week') return weekView();
-  const {day, guess} = dutiesOn(teamDate);
-  const later = !guess && day && R.board_until && teamDate > R.board_until;
+  const day = R.days[teamDate];
+  const later = day && R.board_until && teamDate > R.board_until;
   let body = '<div class="dsum">No roster for this date in the sheet.</div>';
   if (day){
     const rows = R.people.map((p,n) => ({p, i:info(teamDate, day[n])}));
     const order = r => r.i.kind==='work' ? (r.i.d ? mins(r.i.d.on) : 2000) : r.i.kind==='off' ? 3000 : 4000;
     rows.sort((a,b) => order(a) - order(b));
     const off = rows.filter(r => r.i.kind==='off').map(r => r.p.id);
-    body = (guess ? forecastNote(teamDate) : later ?
+    body = (later ?
       '<div class="dwarn" style="margin:0 0 10px">Beyond the notice board: these come from the base roster and may change.</div>' : '') + `<div class="dsum">Working <b class="w">${rows.filter(r=>r.i.kind==='work').length}</b>${
       off.length?` · Off <b class="x">${esc(off.join(', '))}</b>`:''}</div>` +
       rows.map(({p,i}) => `<div class="drow${p.id===R.me?' me':''}">

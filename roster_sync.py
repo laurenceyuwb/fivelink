@@ -4,8 +4,7 @@
 The repo and site are public, so only AES-GCM ciphertext ever leaves this machine.
 Read: team sheet tab "Roster Duty"; card sheet tabs "Base Tables", the base card
 tabs it names, and "Special Duties" (without its Source/Updated columns). Nothing
-else in either sheet is used. A forecast from the base roster (~/.private_data/) is
-added for dates past the team sheet.
+else in either sheet is used.
 
 Run with .venv/bin/python. --dry-run builds roster.enc but does not push.
 Private, gitignored: .roster.conf (sheet IDs), .roster_pass (passcode).
@@ -18,7 +17,6 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 ROOT = pathlib.Path(__file__).resolve().parent
 CONF = json.loads((ROOT / ".roster.conf").read_text())
-PRIVATE = pathlib.Path.home() / ".private_data"   # base roster and start lines
 CACHE = ROOT / ".roster_cache.json"
 STATE = ROOT / ".roster_state.json"
 OUT = ROOT / "roster.enc"
@@ -125,30 +123,6 @@ def read_cards(wb):
     return base, special
 
 
-def forecast(days, people):
-    conf = json.loads((PRIVATE / "fivelink_forecast.json").read_text())
-    roster = json.loads((PRIVATE / conf["base_roster"]).read_text())
-    start = dt.date.fromisoformat(roster["effective"])
-    ids = [p["id"] for p in people]
-    drivers = {}
-    for who, (block, line) in conf["drivers"].items():
-        lines = roster["blocks"][block]
-        match = total = 0                           # does the notice board agree so far?
-        for d, duties in days.items():
-            n = (dt.date.fromisoformat(d) - start).days
-            if n < 0 or d <= board_until() or who not in ids or not duties[ids.index(who)]:
-                continue
-            want = lines[str((line - 1 + n // 7) % len(lines) + 1)][f"{dt.date.fromisoformat(d):%a}"]
-            if want == "OS" or duties[ids.index(who)] in ("AL", "SL"):    # open day or leave: nothing to compare
-                continue
-            total += 1
-            match += want == duties[ids.index(who)]
-        drivers[who] = {"block": block, "line": line, "match": match, "total": total,
-                        "verified": who in conf.get("verified", [])}
-    return {"from": roster["effective"], "drivers": drivers,
-            "blocks": {d["block"]: roster["blocks"][d["block"]] for d in drivers.values()}}
-
-
 def merge_history(days, special):
     """The sheets prune past weeks; keep the dates that have gone, so they stay viewable."""
     old = json.loads(CACHE.read_text()) if CACHE.exists() else {}
@@ -197,8 +171,7 @@ def main():
     base, special = read_cards(workbook(CONF["card_sheet"]))
     merge_history(days, special)
     body = {"me": CONF.get("me", ""), "people": people, "days": days,
-            "base": base, "special": special,
-            "forecast": forecast(days, people), "board_until": board_until()}
+            "base": base, "special": special, "board_until": board_until()}
 
     digest = hashlib.sha256((password + json.dumps(body, sort_keys=True)).encode()).hexdigest()
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
