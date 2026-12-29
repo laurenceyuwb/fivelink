@@ -305,10 +305,11 @@ function editable(date){
   return duty || ot ? {duty, ot} : null;
 }
 const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg>';
-/* The pen beside the day's title; the form it opens sits under that line. */
+/* The pen beside the day's title, grey once the day has closed (a past OT tick is done in List);
+   the form it opens sits under that line. */
 function editPen(date){
   if (!canBulk() || (editing && editing.date === date)) return '';
-  return `<button class="editpen" data-act="edit" aria-label="Edit duty" ${editable(date)?'':'disabled'}>${PEN}</button>`;
+  return `<button class="editpen" data-act="edit" aria-label="Edit duty" ${date >= openDay() ?'':'disabled'}>${PEN}</button>`;
 }
 function editBox(date){
   const can = editable(date);
