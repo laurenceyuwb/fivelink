@@ -135,12 +135,6 @@ function lockView(){
     <input type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" placeholder="Passcode">
     <button type="submit">Unlock</button>${msg?`<div class="dwarn">${esc(msg)}</div>`:''}</form>`;
 }
-function dateNav(d){
-  const t = today(), b = (to,l,on) => `<button data-date="${to}" class="${on?'on':''}">${l}</button>`;
-  return `<div class="dtitle">${esc(nice(d))}</div>
-    <div class="dnav">${b(shift(d,-1),'‹ Prev')}${b(t,'Today',d===t)}${b(shift(t,1),'Tomorrow',d===shift(t,1))}${b(shift(d,1),'Next ›')}</div>
-    <input type="date" value="${d}" aria-label="Date">`;
-}
 function modeBar(){
   const b = (m,l) => `<button data-mode="${m}" class="${mode===m?'on':''}">${l}</button>`;
   return `<div class="dmode">${b('day','Day')}${b('week','Week')}</div>`;
@@ -189,7 +183,7 @@ function teamView(){
           <span class="dcode${i.kind==='off'?' off':''}">${esc(i.code)}</span>${times(i)}</button>
         ${open[p.id] && i.kind==='work' ? grid(i) : ''}</div>`).join('');
   }
-  return `<div class="dbar">${modeBar()}${dateNav(teamDate)}</div>${body}${freshness()}`;
+  return `<div class="dbar">${modeBar()}${weekNav(teamDate)}</div>${body}${freshness()}`;
 }
 function lookResult(){
   let q = lookDuty.toUpperCase().replace(/\s+/g,'');
@@ -226,7 +220,7 @@ function versus(mine, other){
   const body = diff('on','Sign On',true) + diff('off','Sign Off',true) + diff('paid','Paid Time',false);
   return body ? `<div class="dsum">${esc(other.code)} compared with my ${esc(mine.code)}</div><div class="drow"><div class="dgrid vs">${body}</div></div>` : '';
 }
-/* Duty tab: previous week, the seven days Monday to Sunday, next week. */
+/* My Duty and Team Day: previous week, the seven days Monday to Sunday, next week. */
 function weekNav(d){
   const t = today(), monday = shift(d, -((new Date(d+'T12:00:00').getDay()+6)%7));
   const b = (to,top,bottom,cls,label) => `<button data-date="${to}" class="${cls}" aria-label="${label}"><small>${top}</small><b>${bottom}</b></button>`;
