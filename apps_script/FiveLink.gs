@@ -9,6 +9,7 @@ const LOGINS = __LOGINS__;            // driver initials -> password
 const MY_SHEET = '__MY_SHEET__';      // tab "My Roster"
 const TEAM_SHEET = '__TEAM_SHEET__';  // tabs "Roster Duty" and "Manual"
 const OWNER = 'LY';                   // also has My Roster, and the OT tick
+const AUTO = 'muse';                  // on "Manual": the automatic update may change this duty
 const OT_DAYS = 7, GUARD_DAYS = 30, MAX_WRONG = 10, LOCK_MINUTES = 10;
 
 function doGet() { return ContentService.createTextOutput('FiveLink is running.'); }
@@ -103,32 +104,40 @@ function mine_() {
 }
 const cell_ = (m, row, name) => m.tab.getRange(row, m.col[name]).getDisplayValues()[0][0].trim();
 
-/* ---------- the "Manual" tab: duties changed in the app, at the same cell as "Roster Duty" ---------- */
-function manual_(t) {
+/* ---------- the "Manual" tab: who set each duty, at the same cell as "Roster Duty" ----------
+   "muse" = the automatic update may change it. A driver's initials = a person set it: leave it.
+   The duty that person set is remembered in the script's properties, as "v_<date>|<driver>". */
+function marks_(t) {
   const tab = t.ss.getSheetByName('Manual'), map = {};
   if (!tab || tab.getLastRow() === 0) return map;
   const g = grid_(tab, t.tz);
-  if (!g) return map;
+  if (!g) throw new Error('The "Manual" tab has lost its "Date" header row.');
   g.dates.forEach((d, i) => {
-    if (d) Object.keys(g.cols).forEach(id => { const v = g.shown[i][g.cols[id]].trim(); if (v) map[d + '|' + id] = v; });
+    if (!d) return;
+    Object.keys(g.cols).forEach(id => {
+      const v = g.shown[i][g.cols[id]].trim().toUpperCase();
+      if (v && v !== AUTO.toUpperCase()) map[d + '|' + id] = LOGINS[v] ? v : id;   // anything else: that driver
+    });
   });
   return map;
 }
-/* Rewrite the tab so it lines up with "Roster Duty" even after rows were added or removed. */
+/* Keep the tab lined up with "Roster Duty", even after rows were added or removed. It is
+   written in one go and only when something differs, never cleared first. */
 function writeManual_(t, map) {
   const tab = t.ss.getSheetByName('Manual') || t.ss.insertSheet('Manual', t.ss.getNumSheets());
-  const width = t.shown[0].length;
   const out = t.shown.map((row, i) => {
     if (i <= t.head) return row.slice();
-    const line = new Array(width).fill('');
+    const line = new Array(row.length).fill('');
     line[0] = t.dates[i];
-    if (t.dates[i]) Object.keys(t.cols).forEach(id => { line[t.cols[id]] = map[t.dates[i] + '|' + id] || ''; });
+    if (t.dates[i]) Object.keys(t.cols).forEach(id => { line[t.cols[id]] = map[t.dates[i] + '|' + id] || AUTO; });
     return line;
   });
-  if (tab.getMaxRows() < out.length) tab.insertRowsAfter(tab.getMaxRows(), out.length - tab.getMaxRows());
+  const rows = Math.max(out.length, tab.getLastRow()), width = Math.max(t.shown[0].length, tab.getLastColumn());
+  if (tab.getMaxRows() < rows) tab.insertRowsAfter(tab.getMaxRows(), rows - tab.getMaxRows());
   if (tab.getMaxColumns() < width) tab.insertColumnsAfter(tab.getMaxColumns(), width - tab.getMaxColumns());
-  tab.clearContents();
-  tab.getRange(1, 1, out.length, width).setNumberFormat('@').setValues(out);
+  const full = Array.from({length: rows}, (_, i) => Array.from({length: width}, (_, j) => String((out[i] || [])[j] || '')));
+  const range = tab.getRange(1, 1, rows, width);
+  if (JSON.stringify(range.getDisplayValues()) !== JSON.stringify(full)) range.setNumberFormat('@').setValues(full);
 }
 
 /* ---------- read and save one day ---------- */
@@ -161,11 +170,12 @@ function save_(q) {
   let team = 'ok';
   if (newOt) n.m.tab.getRange(n.row, n.m.col.OT).setValue(q.ot ? 'y' : '');
   if (newDuty) {
-    const t = team_(), i = t.dates.indexOf(date), map = manual_(t);
+    const t = team_(), i = t.dates.indexOf(date), map = marks_(t);
     if (who === OWNER) n.m.tab.getRange(n.row, n.m.col.Duty).setValue(duty);
     if (i < 0 || !(who in t.cols)) team = 'The team sheet has no row for this date.';
     else {
-      map[date + '|' + who] = duty;
+      map[date + '|' + who] = who;
+      PropertiesService.getScriptProperties().setProperty('v_' + date + '|' + who, duty);
       writeManual_(t, map);              // mark first, so the other updater sees it
       t.tab.getRange(i + 1, t.cols[who] + 1).setValue(duty);
     }
@@ -174,32 +184,39 @@ function save_(q) {
   return {duty: newDuty ? duty : n.duty, ot: newOt ? q.ot : !!n.ot, team: team};
 }
 
-/* ---------- every 30 minutes: put back any manual duty that was overwritten ---------- */
+/* ---------- every 30 minutes: put back any duty set by a person that was overwritten ---------- */
 function guard() {
   locked_(() => {
     assertWriter_();
     const t = team_();
     if (!t.ss.getSheetByName('Manual')) return;
-    const map = manual_(t), from = shift_(today_(), -GUARD_DAYS), back = [];
+    const map = marks_(t), from = shift_(today_(), -GUARD_DAYS), back = [];
+    const props = PropertiesService.getScriptProperties();
     let m = null;
     Object.keys(map).forEach(k => {
       const [date, who] = k.split('|'), i = t.dates.indexOf(date);
       if (date < from || i < 0 || !(who in t.cols)) return;
+      const c = t.cols[who], was = t.shown[i][c].trim(), held = props.getProperty('v_' + k);
+      let want = held;
       if (who === OWNER) {               // My Roster is the owner's master copy
         m = m || mine_();
         const row = m.row(date), own = row ? cell_(m, row, 'Duty') : '';
-        if (own) map[k] = own;
+        if (own) want = own;
       }
-      const c = t.cols[who], was = t.shown[i][c].trim();
-      if (was !== map[k]) {
-        t.tab.getRange(i + 1, c + 1).setValue(map[k]);
-        back.push(date + '  ' + who + ':  ' + (was || '(empty)') + '  ->  ' + map[k]);
+      if (!want) want = was;             // initials typed by hand: hold the duty as it is now
+      if (want !== held) props.setProperty('v_' + k, want);
+      if (was !== want) {
+        t.tab.getRange(i + 1, c + 1).setValue(want);
+        back.push(date + '  ' + who + ':  ' + (was || '(empty)') + '  ->  ' + want);
       }
+    });
+    Object.keys(props.getProperties()).forEach(p => {       // handed back to the automatic update
+      if (p.indexOf('v_') === 0 && !map[p.slice(2)]) props.deleteProperty(p);
     });
     writeManual_(t, map);
     if (back.length) MailApp.sendEmail(NOTIFY, '[FiveLink] Manual duty put back',
-      'These were changed in "Roster Duty" and put back to what was entered by hand:\n\n' + back.join('\n') +
-      '\n\nTo let the automatic update take over a day, clear that cell on the "Manual" tab.');
+      'These were changed in "Roster Duty" and put back to what was set by a person:\n\n' + back.join('\n') +
+      '\n\nTo let the automatic update take over a day, type ' + AUTO + ' in that cell on the "Manual" tab.');
   });
 }
 
@@ -209,7 +226,7 @@ function setup() {
   const t = team_();
   Logger.log('Team drivers: ' + Object.keys(t.cols).join(', '));
   mine_();
-  writeManual_(t, manual_(t));
+  writeManual_(t, marks_(t));
   ScriptApp.getProjectTriggers().filter(x => x.getHandlerFunction() === 'guard').forEach(x => ScriptApp.deleteTrigger(x));
   ScriptApp.newTrigger('guard').timeBased().everyMinutes(30).create();
   Logger.log('Ready. Now deploy as a web app.');
