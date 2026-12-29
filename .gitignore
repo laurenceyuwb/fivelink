@@ -16,3 +16,4 @@ roster_sync.log
 conversation_logs/
 .my_roster_filled.gs
 .my_key
+.profiles.json

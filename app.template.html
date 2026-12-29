@@ -247,7 +247,9 @@ footer .disc{background:var(--warn-bg);color:var(--warn);border-radius:10px;padd
   </svg>
   <div class="t">FiveLink</div>
   <button class="tbtn" id="tbtn" onclick="cycleTheme()" title="Day / night">☀︎</button>
-  <button class="ibtn" onclick="openSheet()">Install</button>
+  <button class="ibtn" id="meBtn" onclick="openProfile()" aria-label="Profile" title="Profile">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+  </button>
 </header>
 
 <div class="sheet" id="sheet" onclick="if(event.target===this)closeSheet()">
@@ -275,6 +277,8 @@ footer .disc{background:var(--warn-bg);color:var(--warn);border-radius:10px;padd
     <button class="close" onclick="closeSheet()">Got it</button>
   </div>
 </div>
+
+<div class="sheet" id="profile"></div>
 
 <div class="wrap view" id="view-duty" hidden></div>
 <div class="wrap view" id="view-team" hidden></div>

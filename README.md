@@ -207,3 +207,9 @@ The URL and key are entered once on the phone; none of this data is in `roster.e
 
 The script in the repo has placeholders. The filled copy (`.my_roster_filled.gs`) and the key
 (`.my_key`) are gitignored.
+
+## Profiles
+
+Each phone picks a driver (person icon, top right); My Duty and the highlights follow it.
+Switching asks for that driver's password from the gitignored `.profiles.json`. It is a
+convenience lock only: the data is protected by the passcode, not by profile passwords.

@@ -142,6 +142,17 @@ def jobs():
     return None
 
 
+def profiles(people):
+    """Password needed on a phone to switch to each driver (.profiles.json, private). This
+    only picks whose duties the app shows; the passcode is what protects the data."""
+    f = ROOT / ".profiles.json"
+    if not f.exists():
+        return {}
+    conf = json.loads(f.read_text())
+    return {p["id"]: hashlib.sha256(conf[p["id"]].strip().lower().encode()).hexdigest()
+            for p in people if conf.get(p["id"])}
+
+
 def merge_history(days, special):
     """The sheets prune past weeks; keep the dates that have gone, so they stay viewable."""
     old = json.loads(CACHE.read_text()) if CACHE.exists() else {}
@@ -191,7 +202,7 @@ def main():
     merge_history(days, special)
     body = {"me": CONF.get("me", ""), "people": people, "days": days,
             "base": base, "special": special, "board_until": board_until(),
-            "jobs": jobs()}
+            "jobs": jobs(), "profiles": profiles(people)}
 
     digest = hashlib.sha256((password + json.dumps(body, sort_keys=True)).encode()).hexdigest()
     state = json.loads(STATE.read_text()) if STATE.exists() else {}

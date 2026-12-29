@@ -110,3 +110,14 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .wknav .on{background:var(--red);border-color:var(--red);color:#fff}
 .wknav .on small{color:#fff}
 .dgrid.vs{border-top:0}
+
+/* ---------- profile ---------- */
+#meBtn{display:flex;align-items:center;justify-content:center;min-width:44px}
+#profile p{margin:10px 0 12px}
+.plist{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.plist button{min-height:56px;border-radius:11px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:800;font-size:17px;cursor:pointer}
+.plist button.on{background:var(--red);border-color:var(--red);color:#fff}
+#profile input{display:block;width:100%;box-sizing:border-box;min-height:48px;border-radius:10px;border:2px solid var(--line);
+  background:var(--bg);color:var(--ink);font:700 18px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;padding:8px 12px;margin-bottom:10px}
+#profile .dwarn{margin:0 0 10px}
+#meBtn svg{width:20px;height:20px;flex:none}

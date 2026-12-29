@@ -31,7 +31,11 @@ async function decrypt(text, password){
     base, {name:'AES-GCM', length:256}, false, ['decrypt']);
   const gz = await crypto.subtle.decrypt({name:'AES-GCM', iv:bytes(j.iv)}, key, bytes(j.data));
   const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'));
-  return JSON.parse(await new Response(stream).text());
+  const data = JSON.parse(await new Response(stream).text());
+  const me = store.get('fivelink-me');                 // the profile chosen on this phone
+  data.owner = data.me;
+  data.me = data.people.some(p => p.id === me) ? me : '';
+  return data;
 }
 async function fetchBlob(){
   const r = await fetch(URL_ + '?t=' + Date.now(), {cache:'no-store'});
@@ -262,8 +266,56 @@ function jobsView(){
     ${stale?'<div class="dwarn" style="margin:0 0 10px">The job site has not been read for a few days – check it directly.</div>':''}
     ${cards || '<div class="dsum">No vacancies open.</div>'}${freshness()}`;
 }
+/* ---------------------------------------------------------------- profile */
+let asking = null;          // {who} while the profile sheet is open
+function paintProfile(error){
+  const box = $('profile');
+  box.classList.toggle('on', !!asking);
+  if (!asking) return box.innerHTML = '';
+  const who = asking.who, close = R && R.profiles && !R.me ? '' : '<button class="close" data-p="close">Close</button>';
+  let body;
+  if (!R || !R.profiles) body = '<p>Unlock with the passcode on the My Duty tab first.</p>';
+  else if (who) body = `<form><p>Password for <b>${esc(who)}</b></p>
+      <input type="password" autocapitalize="off" autocorrect="off" autocomplete="current-password" placeholder="Password">
+      ${error?`<div class="dwarn">${esc(error)}</div>`:''}
+      <div class="mbtns"><button type="button" data-p="back">Back</button><button type="submit">Switch</button></div></form>`;
+  else body = `<p>${R.me?`You are <b>${esc(R.me)}</b>. Tap another name to switch.`:'Who are you?'}</p>
+      <div class="plist">${R.people.map(p => `<button data-who="${esc(p.id)}" class="${p.id===R.me?'on':''}">${esc(p.id)}</button>`).join('')}</div>`;
+  box.innerHTML = `<div class="card"><h3>Profile</h3>${body}${close}</div>`;
+}
+window.openProfile = () => { asking = {who:null}; paintProfile(); };
+$('profile').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.p === 'close'){ asking = null; paintProfile(); }
+  else if (b.dataset.p === 'back'){ asking = {who:null}; paintProfile(); }
+  else if (b.dataset.who){
+    if (b.dataset.who === R.me){ asking = null; paintProfile(); }
+    else { asking = {who:b.dataset.who}; paintProfile(); }
+  }
+});
+$('profile').addEventListener('submit', async e => {
+  e.preventDefault();
+  const who = asking.who, typed = e.target.querySelector('input').value.trim().toLowerCase();
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(typed));
+  const hex = [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2,'0')).join('');
+  if (hex !== R.profiles[who]) return paintProfile('Wrong password.');
+  document.activeElement.blur();
+  R.me = who; store.set('fivelink-me', who); asking = null; open = {};
+  paintProfile(); show(tab);
+});
+/* My Roster is the owner's own sheet, so another profile does not get the tab. A phone
+   with no profile yet is asked for one. Returns true if it moved to another tab. */
+function applyProfile(){
+  const other = !!(R && R.me && R.me !== R.owner);
+  document.querySelector('.tabs [data-tab="mine"]').hidden = other;
+  if (R && R.profiles && Object.keys(R.profiles).length && !R.me && !asking) window.openProfile();
+  if (other && tab === 'mine'){ show('duty'); return true; }
+  return false;
+}
+
 function paint(){
-  if (tab === 'code') return;
+  if (applyProfile() || tab === 'code') return;
   if (tab === 'mine') return window.showMine();
   const el = $('view-' + tab);
   /* a background refresh must not wipe what is being typed */
@@ -300,7 +352,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.date){ if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur(); if (tab==='team') teamDate = b.dataset.date; else lookDate = b.dataset.date; paint(); }
     else if (b.dataset.person){ open[b.dataset.person] = !open[b.dataset.person]; paint(); }
     else if (b.dataset.act === 'forget'){
-      store.del('fivelink-pass'); store.del('fivelink-roster'); pass = blob = R = null; paint();
+      store.del('fivelink-pass'); store.del('fivelink-roster'); store.del('fivelink-me'); pass = blob = R = null; paint();
     }
   });
   el.addEventListener('change', e => {
