@@ -26,6 +26,8 @@ function iso(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,
 function today(){ return iso(new Date()); }
 /* The earliest day whose duty may still change: a day closes at 03:00 the next morning. */
 function openDay(){ return iso(new Date(Date.now() - 3*3600e3)); }
+/* Nothing older than last week is shown: the earliest date is its Monday. */
+function firstDay(){ return shift(today(), -((new Date().getDay()+6)%7) - 7); }
 function shift(s,n){ const d = new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return iso(d); }
 function nice(s){ return new Date(s+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}); }
 function mins(t){ const m = /^(\d\d?):(\d\d)/.exec(t||''); return m ? +m[1]*60 + +m[2] : null; }
@@ -210,10 +212,10 @@ function weekView(){
     R.people.map((p,k) => `<td class="${p.id===R.me?'me':''}"><button data-day="${d}" data-who="${esc(p.id)}">${
       week[n] ? cell(d, week[n][k]) : '<span>—</span>'}</button></td>`).join('')}</tr>`).join('');
   const later = R.board_until && dates[6] > R.board_until;
-  const nav = (to,l,on) => `<button data-date="${to}" class="${on?'on':''}">${l}</button>`;
+  const nav = (to,l,on,off) => `<button data-date="${to}" class="${on?'on':''}" ${off?'disabled':''}>${l}</button>`;
   return `<div class="dbar">${modeBar()}<div class="dtitle">${short(start,{day:'numeric',month:'short'})} – ${short(dates[6],{day:'numeric',month:'short',year:'numeric'})}</div>
-    <div class="dnav three">${nav(shift(start,-7),'‹ Prev week')}${nav(t,'This week',start===monday(t))}${nav(shift(start,7),'Next week ›')}</div>
-    <input type="date" value="${teamDate}" aria-label="Date"></div>
+    <div class="dnav three">${nav(shift(start,-7),'‹ Prev week',false, start <= firstDay())}${nav(t,'This week',start===monday(t))}${nav(shift(start,7),'Next week ›')}</div>
+    <input type="date" value="${teamDate}" min="${firstDay()}" aria-label="Date"></div>
     ${later?'<div class="dwarn">Faded days are beyond the notice board (base roster) and may change.</div>':''}
     <table class="week"><thead><tr><th></th>${R.people.map(p => `<th class="${p.id===R.me?'me':''}">${esc(p.id)}</th>`).join('')}</tr></thead>
     <tbody>${rows}</tbody></table>${freshness()}`;
@@ -283,13 +285,13 @@ const redDay = d => HOLIDAYS.has(d) || new Date(d+'T12:00:00').getDay() === 0;
 /* My Duty and Team Day: previous week, the seven days Monday to Sunday, next week. */
 function weekNav(d){
   const t = today(), monday = shift(d, -((new Date(d+'T12:00:00').getDay()+6)%7));
-  const b = (to,top,bottom,cls,label) => `<button data-date="${to}" class="${cls}" aria-label="${label}"><small>${top}</small><b>${bottom}</b></button>`;
+  const b = (to,top,bottom,cls,label,off) => `<button data-date="${to}" class="${cls}" aria-label="${label}" ${off?'disabled':''}><small>${top}</small><b>${bottom}</b></button>`;
   const days = [0,1,2,3,4,5,6].map(n => { const x = shift(monday,n), o = new Date(x+'T12:00:00');
     return b(x, o.toLocaleDateString('en-GB',{weekday:'short'}), o.getDate(), `${x===d?'on':''}${x===t?' today':''}${redDay(x)?' hol':''}`, nice(x)); }).join('');
-  return `<div class="wknav">${b(shift(d,-7),'Wk','‹','wkstep','Previous week')}${days}${b(shift(d,7),'Wk','›','wkstep','Next week')}</div>
+  return `<div class="wknav">${b(shift(d,-7),'Wk','‹','wkstep','Previous week', monday <= firstDay())}${days}${b(shift(d,7),'Wk','›','wkstep','Next week')}</div>
     <div class="dpick"><button type="button" data-date="${t}" class="todaybtn">Today</button>
       <span class="calbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4M7.5 14h1M11.5 14h1M15.5 14h1M7.5 17.5h1M11.5 17.5h1"/></svg>
-      <input type="date" value="${d}" aria-label="Pick a date"></span></div>`;
+      <input type="date" value="${d}" min="${firstDay()}" aria-label="Pick a date"></span></div>`;
 }
 function dutyBar(){
   const b = (v,l) => `<button data-view="${v}" class="${(v==='list')===listMode?'on':''}">${l}</button>`;
@@ -304,8 +306,8 @@ function editable(date){
 const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg>';
 /* The pen beside the day's title; the form it opens sits under that line. */
 function editPen(date){
-  if (!editable(date) || (editing && editing.date === date)) return '';
-  return `<button class="editpen" data-act="edit" aria-label="Edit duty">${PEN}</button>`;
+  if (!canBulk() || (editing && editing.date === date)) return '';
+  return `<button class="editpen" data-act="edit" aria-label="Edit duty" ${editable(date)?'':'disabled'}>${PEN}</button>`;
 }
 function editBox(date){
   const can = editable(date);
@@ -415,7 +417,7 @@ async function saveEdit(){
 function listView(){
   const k = R.people.findIndex(p => p.id === R.me), t = today();
   let month = '';
-  const from = shift(t, -((new Date(t+'T12:00:00').getDay()+6)%7) - 7);  // Monday of last week
+  const from = firstDay();
   const e = bulk, otCol = !!e && R.me === R.owner;
   const rows = Object.keys(R.days).filter(d => d >= from).sort().map(d => {
     const i = info(d, k >= 0 ? R.days[d][k] : ''), at = new Date(d+'T12:00:00');
@@ -611,7 +613,8 @@ document.querySelector('.tabs').addEventListener('click', e => {
   });
   el.addEventListener('change', e => {
     if (e.target.type !== 'date' || !e.target.value) return;
-    if (tab==='team') teamDate = e.target.value; else lookDate = e.target.value;
+    const picked = e.target.value < firstDay() ? firstDay() : e.target.value;   // not every phone honours min
+    if (tab==='team') teamDate = picked; else lookDate = picked;
     e.target.blur(); paint();
   });
   el.addEventListener('input', e => {
