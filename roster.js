@@ -351,7 +351,8 @@ async function saveEdit(){
 function listView(){
   const k = R.people.findIndex(p => p.id === R.me), t = today();
   let month = '';
-  const rows = Object.keys(R.days).sort().map(d => {
+  const from = shift(t, -((new Date(t+'T12:00:00').getDay()+6)%7) - 7);  // Monday of last week
+  const rows = Object.keys(R.days).filter(d => d >= from).sort().map(d => {
     const i = info(d, k >= 0 ? R.days[d][k] : ''), at = new Date(d+'T12:00:00');
     const m = at.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
     const head = m !== month ? `<tr class="month"><td colspan="4">${esc(month = m)}</td></tr>` : '';
