@@ -231,6 +231,7 @@ function jobsView(){
 }
 function paint(){
   if (tab === 'code') return;
+  if (tab === 'mine') return window.showMine();
   const el = $('view-' + tab);
   /* a background refresh must not wipe what is being typed */
   const a = document.activeElement;
@@ -241,9 +242,9 @@ function paint(){
   el.innerHTML = !R ? lockView() : tab === 'team' ? teamView() : tab === 'jobs' ? jobsView() : dutyView();
 }
 function show(name){
-  tab = ['duty','team','jobs','code'].includes(name) ? name : 'duty';
+  tab = ['duty','team','mine','jobs','code'].includes(name) ? name : 'duty';
   store.set('fivelink-tab', tab);
-  ['duty','team','jobs','code'].forEach(n => $('view-'+n).hidden = n !== tab);
+  ['duty','team','mine','jobs','code'].forEach(n => $('view-'+n).hidden = n !== tab);
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   window.scrollTo(0,0);
   paint();

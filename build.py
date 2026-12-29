@@ -700,7 +700,7 @@ payload = {
 
 template = (ROOT / "app.template.html").read_text()
 out = (template.replace("/*__ROSTER_CSS__*/", (ROOT / "roster.css").read_text())
-       .replace("/*__ROSTER_JS__*/", (ROOT / "roster.js").read_text()))
+       .replace("/*__ROSTER_JS__*/", (ROOT / "myroster.js").read_text() + (ROOT / "roster.js").read_text()))
 out = out.replace("/*__DATA__*/null", json.dumps(payload, separators=(",", ":")))
 (ROOT / "fivelink.html").write_text(out)
 
