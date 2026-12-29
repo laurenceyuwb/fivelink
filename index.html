@@ -310,27 +310,30 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .job a{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:11px;border-radius:10px;
   border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700;text-decoration:none}
 
-/* ---------- my roster ---------- */
-.tabs button{font-size:13px}
-.mine{width:100%;margin-top:12px;border-collapse:collapse;background:var(--card);font-size:14px;font-variant-numeric:tabular-nums}
-.mine th,.mine td{padding:7px 5px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+/* ---------- duty list and editing ---------- */
+.mine{width:100%;margin-top:12px;border-collapse:collapse;background:var(--card);font-size:15px;font-variant-numeric:tabular-nums}
+.mine th,.mine td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
 .mine thead th{font-size:11.5px;color:var(--mute)}
 .mine tbody th{white-space:nowrap;font-weight:700}
 .mine tr.day{cursor:pointer;height:44px}
 .mine tr.mon th,.mine tr.mon td{border-top:2px solid var(--mute)}
 .mine tr.past{opacity:.55}
-.mine tr.now{background:var(--warn-bg);color:var(--warn)}
-.mine tr.month td{font-weight:800;font-size:15px;padding-top:14px}
+.mine tr.hol th{color:var(--red)}
+.mine tr.now{background:var(--warn-bg)}
+.mine tr.now th{box-shadow:inset 0 0 0 2px var(--ibis)}
+.mine tr.month td{font-weight:800;padding-top:14px}
 .mine td.mduty{font-weight:800}
 .mine td.mduty.x{color:var(--red)}
-.mine td.mb{font-size:12.5px;color:var(--mute);white-space:nowrap}
-.mine tr.edit>td{padding:0;background:var(--bg);color:var(--ink)}
-.mine .dgrid{grid-template-columns:repeat(4,1fr);border-top:0}
-.medit{padding:4px 12px 12px}
-.medit label{display:block;font-size:11.5px;font-weight:800;color:var(--mute);margin-bottom:8px}
-.medit input,.setup input{display:block;width:100%;box-sizing:border-box;min-height:46px;margin-top:3px;border-radius:10px;
-  border:2px solid var(--line);background:var(--card);color:var(--ink);font:700 17px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;padding:8px 12px}
-.setup input{margin-bottom:9px}
+.editbtn,.dedit{margin:0 0 12px}
+.editbtn{display:block;width:100%;min-height:48px;border-radius:11px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;font-size:16px;cursor:pointer}
+.dedit{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:12px}
+.dedit label{display:block;font-size:11.5px;font-weight:800;color:var(--mute);margin-bottom:10px}
+.dedit input:not([type=checkbox]){display:block;width:100%;box-sizing:border-box;min-height:48px;margin-top:3px;border-radius:10px;
+  border:2px solid var(--line);background:var(--bg);color:var(--ink);font:700 18px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;padding:8px 12px}
+.dedit input:disabled{opacity:.5}
+.dedit .ot{display:flex;align-items:center;gap:10px;min-height:44px;font-size:17px;color:var(--ink)}
+.dedit .ot input{width:26px;height:26px}
+.dedit .dwarn{margin:0 0 10px}
 .mbtns{display:flex;gap:8px}
 .mbtns button{flex:1;min-height:46px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:800}
 .mbtns button[type=submit]{background:var(--red);border-color:var(--red);color:#fff}
@@ -413,7 +416,6 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 
 <div class="wrap view" id="view-duty" hidden></div>
 <div class="wrap view" id="view-team" hidden></div>
-<div class="wrap view" id="view-mine" hidden></div>
 <div class="wrap view" id="view-jobs" hidden></div>
 
 <div class="wrap view" id="view-code">
@@ -574,7 +576,6 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 <nav class="tabs">
   <button data-tab="duty">My Duty</button>
   <button data-tab="team">Team</button>
-  <button data-tab="mine">My Roster</button>
   <button data-tab="jobs">Jobs</button>
   <button data-tab="code">Codes</button>
 </nav>
@@ -1748,142 +1749,15 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0){
   navigator.serviceWorker.register('sw.js').catch(function(){});
 }
 
-/* My Roster tab: the owner's own sheet, read and written through their Google Apps Script
-   (apps_script/MyRoster.gs). Nothing here goes through the shared encrypted roster. */
-(function(){
-const get = k => { try{ return localStorage.getItem(k); }catch(e){ return null; } };
-const put = (k,v) => { try{ v===null ? localStorage.removeItem(k) : localStorage.setItem(k,v); }catch(e){} };
-const APP = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/;
-let conf = JSON.parse(get('fivelink-mine-conf') || 'null');
-let rows = JSON.parse(get('fivelink-mine') || 'null');
-let at = get('fivelink-mine-at'), editing = null, msg = '', note = '', busy = false, saving = false;
-
-const el = () => $('view-mine');
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
-const day = (s,o) => new Date(s+'T12:00:00').toLocaleDateString('en-GB',o);
-const short = t => (t||'').replace(/^(\d\d?:\d\d):\d\d$/, '$1');
-
-async function call(body){
-  const r = await fetch(conf.url, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'},
-    body: JSON.stringify({...body, key:conf.key})});
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return r.json();
-}
-function keep(){ at = new Date().toISOString(); put('fivelink-mine', JSON.stringify(rows)); put('fivelink-mine-at', at); }
-async function load(){
-  if (busy || !conf) return;
-  busy = true;
-  try{
-    const r = await call({op:'list'});
-    if (r.error) msg = r.error;
-    else { const first = !rows; rows = r.rows; msg = ''; keep(); if (first) { paint(); toToday(); } }
-  }catch(e){ msg = 'Could not reach your sheet – showing the copy saved on this phone.'; }
-  busy = false;
-  if (!editing) paint();
-}
-function setupView(){
-  return `<form class="lock setup"><p>Connect this phone to your own roster sheet. You only need to do this once.</p>
-    <input name="url" type="url" autocapitalize="off" autocorrect="off" placeholder="Web app URL (…/exec)">
-    <input name="key" type="password" autocapitalize="off" autocorrect="off" placeholder="Key">
-    <button type="submit">Connect</button>${msg?`<div class="dwarn">${esc(msg)}</div>`:''}</form>`;
-}
-function editor(r){
-  const item = (k,v) => v ? `<div><span>${k}</span><b>${esc(short(v))}</b></div>` : '';
-  const info = item('Paid',r.paid)+item('1st Set',r.set1)+item('MB at',r.mbloc)+item('2nd Set',r.set2)+
-    item('Line',r.line)+item('Max hour',r.max)+item('Worked',r.worked)+item('OT',r.ot);
-  return `<tr class="edit"><td colspan="5">
-    ${info?`<div class="dgrid">${info}</div>`:''}
-    ${r.editable ? `<form class="medit"><label>Duty<input name="duty" value="${esc(r.duty)}" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" maxlength="20"></label>
-      <div class="mbtns"><button type="button" data-act="cancel">Cancel</button><button type="submit" ${saving?'disabled':''}>${saving?'Saving…':'Save to sheets'}</button></div></form>`
-    : `<div class="dsrc">Frozen week – change it in Google Sheets.</div>`}
-    ${msg?`<div class="dwarn" style="margin:0 12px 12px">${esc(msg)}</div>`:''}</td></tr>`;
-}
-function tableView(){
-  if (!rows) return `<div class="dsum">${esc(msg || 'Loading your roster…')}</div>
-    <div class="dfoot"><button data-act="disconnect">Disconnect this phone</button></div>`;
-  const t = today();
-  let month = '';
-  const body = rows.map(r => {
-    const m = day(r.date,{month:'long',year:'numeric'});
-    const head = m !== month ? `<tr class="month"><td colspan="5">${esc(month = m)}</td></tr>` : '';
-    const off = ['RD','ARD','AL','SL'].includes(r.duty);
-    const wd = new Date(r.date+'T12:00:00').getDay();
-    return `${head}<tr class="day${r.date===t?' now':''}${r.date<t?' past':''}${wd===1?' mon':''}" data-row="${r.date}">
-      <th>${day(r.date,{weekday:'short'})} ${day(r.date,{day:'numeric'})}</th>
-      <td class="mduty${off?' x':''}">${esc(r.duty.replace(/_.*/,''))}</td>
-      <td>${esc(short(r.on))}</td>
-      <td class="mb">${r.mbs?`${esc(short(r.mbs))}–${esc(short(r.mbf))}`:''}</td>
-      <td>${esc(short(r.off))}</td></tr>${editing===r.date?editor(r):''}`;
-  }).join('');
-  return `${note?`<div class="dwarn">${esc(note)}</div>`:''}${msg&&!editing?`<div class="dwarn">${esc(msg)}</div>`:''}
-    <table class="mine"><thead><tr><th>Date</th><th>Duty</th><th>On</th><th>Meal break</th><th>Off</th></tr></thead><tbody>${body}</tbody></table>
-    <button class="totoday" data-act="today">Today</button>
-    <div class="dfoot">Loaded ${at?esc(new Date(at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})):'—'}<br>
-    <button data-act="disconnect">Disconnect this phone</button></div>`;
-}
-function paint(){
-  if (el().hidden) return;
-  const a = document.activeElement;
-  if (a && a.tagName === 'INPUT' && el().contains(a) && !saving) return;   // do not wipe typing
-  el().innerHTML = conf ? tableView() : setupView();
-}
-function toToday(){
-  const hit = el().querySelector(`[data-row="${today()}"]`);
-  if (hit) hit.scrollIntoView({block:'center'});
-}
-async function save(r, duty){
-  saving = true; msg = ''; note = ''; paint();
-  try{
-    const out = await call({op:'save', date:r.date, duty, was:r.duty});
-    if (out.error){ msg = out.error; if (out.stale){ saving = false; await load(); msg = out.error; } }
-    else{
-      rows = rows.map(x => x.date === r.date ? out.row : x); keep(); editing = null;
-      if (out.team !== 'ok') note = 'Saved to My Roster. ' + out.team;
-      saving = false; paint(); return load();   // weekly totals move too
-    }
-  }catch(e){ msg = 'Not confirmed – check your signal, then reload and look before saving again.'; }
-  saving = false;
-  if (document.activeElement) document.activeElement.blur();
-  paint();
-}
-window.showMine = function(){
-  const fresh = !el().firstChild;
-  paint();
-  if (fresh) toToday();
-  if (!editing && !saving) load();
-};
-el().addEventListener('submit', e => {
-  e.preventDefault();
-  const f = e.target;
-  if (f.classList.contains('setup')){
-    const url = f.url.value.trim(), key = f.key.value.trim().toLowerCase();
-    f.url.blur(); f.key.blur();
-    if (!APP.test(url) || !key){ msg = 'Paste the web app URL ending in /exec, and the key.'; return paint(); }
-    conf = {url, key}; put('fivelink-mine-conf', JSON.stringify(conf)); msg = ''; paint(); load();
-    return;
-  }
-  const r = rows.find(x => x.date === editing);
-  const duty = f.duty.value.trim().toUpperCase();
-  if (document.activeElement) document.activeElement.blur();
-  if (r && !saving) save(r, duty);
-});
-el().addEventListener('click', e => {
-  const b = e.target.closest('button');
-  if (b && b.dataset.act === 'today') return toToday();
-  if (b && b.dataset.act === 'cancel'){ editing = null; msg = ''; return paint(); }
-  if (b && b.dataset.act === 'disconnect'){
-    ['fivelink-mine-conf','fivelink-mine','fivelink-mine-at'].forEach(k => put(k, null));
-    conf = rows = at = editing = null; msg = note = ''; return paint();
-  }
-  const tr = e.target.closest('tr.day');
-  if (tr && !saving){ editing = editing === tr.dataset.row ? null : tr.dataset.row; msg = note = ''; if (document.activeElement) document.activeElement.blur(); paint(); }
-});
-})();
 /* Duty lookup and team roster tabs. The data is published encrypted on the repo's
    `data` branch by roster_sync.py; it is decrypted here with the passcode and kept
    (still encrypted) on the phone, so both tabs also work with no signal. */
 (function(){
 const URL_ = 'https://raw.githubusercontent.com/laurenceyuwb/fivelink/data/roster.enc';
+const JOBS_URL = URL_.replace('roster.enc', 'jobs.json');
+/* The owner's Google Apps Script. Set at build time; until then there is no login or editing
+   and the passcode works as before. */
+const API = ''.startsWith('https://') ? '' : '';
 const OFF = ['RD','ARD','AL','SL'], UNKNOWN = ['OS','E','L','M','D','SP'];
 const store = {
   get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
@@ -1894,6 +1768,10 @@ let R = null, blob = store.get('fivelink-roster'), pass = store.get('fivelink-pa
 let msg = '', tab = store.get('fivelink-tab') || 'duty';
 let teamDate = today(), lookDate = today(), lookDuty = store.get('fivelink-duty') || '';
 let seenToday = today(), open = {}, mode = store.get('fivelink-team') || 'day';
+let listMode = store.get('fivelink-duty-view') === 'list', editing = null;
+let session = JSON.parse(store.get('fivelink-session') || 'null');      // {who, token}
+let names = JSON.parse(store.get('fivelink-names') || '[]');
+let jobs = JSON.parse(store.get('fivelink-jobs') || 'null');
 
 function iso(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function today(){ return iso(new Date()); }
@@ -1916,7 +1794,28 @@ async function decrypt(text, password){
   const me = store.get('fivelink-me');                 // the profile chosen on this phone
   data.owner = data.me;
   data.me = data.people.some(p => p.id === me) ? me : '';
+  applyPending(data);
   return data;
+}
+/* Duties saved from this phone stay shown until the published data is newer than the save. */
+function applyPending(data){
+  const list = JSON.parse(store.get('fivelink-pending') || '[]').filter(p => p.at > data.checked);
+  list.forEach(p => { const k = data.people.findIndex(x => x.id === p.who);
+    if (data.days[p.date] && k >= 0) data.days[p.date][k] = p.duty; });
+  store.set('fivelink-pending', JSON.stringify(list));
+}
+async function call(body){
+  const r = await fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body)});
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+}
+/* Vacancies are public, so they are published unencrypted and need no passcode. */
+async function loadJobs(){
+  try{
+    const r = await fetch(JOBS_URL + '?t=' + Date.now(), {cache:'no-store'});
+    if (!r.ok) return;
+    jobs = await r.json(); store.set('fivelink-jobs', JSON.stringify(jobs)); paint();
+  }catch(e){}
 }
 async function fetchBlob(){
   const r = await fetch(URL_ + '?t=' + Date.now(), {cache:'no-store'});
@@ -2022,6 +1921,7 @@ function grid(i){
 
 /* ------------------------------------------------------------------ views */
 function freshness(){
+  if (!R) return '';
   const at = new Date(R.checked), old = Date.now() - at > 36*3600e3;
   return `${msg?`<div class="dwarn">${esc(msg)}</div>`:''}${
     old?'<div class="dwarn">This data is more than a day old – check the notice board.</div>':''}
@@ -2029,6 +1929,8 @@ function freshness(){
     ${tab==='jobs'?'':'· read automatically from photos, so check the paper roster if in doubt'}</div>`;
 }
 function lockView(){
+  if (API) return `<div class="lock"><p>Log in to see duties.</p><button type="button" data-act="login">Log in</button>${
+    msg?`<div class="dwarn">${esc(msg)}</div>`:''}</div>`;
   return `<form class="lock"><p>Enter the passcode to see duties. You only need to do this once on this phone.</p>
     <input type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" placeholder="Passcode">
     <button type="submit">Unlock</button>${msg?`<div class="dwarn">${esc(msg)}</div>`:''}</form>`;
@@ -2133,18 +2035,104 @@ function weekNav(d){
   return `<div class="wknav">${b(shift(d,-7),'Wk','‹','wkstep','Previous week')}${days}${b(shift(d,7),'Wk','›','wkstep','Next week')}</div>
     <input type="date" value="${d}" aria-label="Date">`;
 }
+function dutyBar(){
+  const b = (v,l) => `<button data-view="${v}" class="${(v==='list')===listMode?'on':''}">${l}</button>`;
+  return `<div class="dmode">${b('day','Day')}${b('list','List')}</div>`;
+}
+/* Who may change what: the duty from today on; the owner's OT tick up to a week back. */
+function editable(date){
+  if (!API || !session || !R.me || session.who !== R.me) return null;
+  const duty = date >= today(), ot = R.me === R.owner && date >= shift(today(), -7);
+  return duty || ot ? {duty, ot} : null;
+}
+function editBox(date){
+  const can = editable(date);
+  if (!can) return '';
+  const e = editing;
+  if (!e || e.date !== date) return '<button class="editbtn" data-act="edit">Edit</button>';
+  if (e.loading) return '<div class="dsum">Reading the sheet…</div>';
+  return `<form class="dedit">${e.ready ? `<label>Duty number<input id="editDuty" value="${esc(e.duty)}" ${can.duty?'':'disabled'}
+      autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20"></label>
+    ${can.ot?`<label class="ot"><input type="checkbox" id="editOt" ${e.ot?'checked':''}> OT</label>`:''}` : ''}
+    ${e.error?`<div class="dwarn">${esc(e.error)}</div>`:''}
+    <div class="mbtns"><button type="button" data-act="cancel">Cancel</button>${
+      e.ready?`<button type="submit" ${e.saving?'disabled':''}>${e.saving?'Saving…':'Save'}</button>`:''}</div></form>`;
+}
+function expired(){
+  session = editing = null; store.del('fivelink-session');
+  msg = ''; asking = {who:R ? R.me : null}; paint(); paintProfile('Please log in again.');
+}
+async function startEdit(){
+  const date = lookDate;
+  editing = {date, loading:true}; paint();
+  try{
+    const out = await call({op:'day', who:session.who, token:session.token, date});
+    if (!editing || editing.date !== date) return;
+    if (out.login) return expired();
+    editing = out.error ? {date, error:out.error}
+      : {date, ready:true, duty:out.duty, was:out.duty, ot:out.ot};
+  }catch(e){ editing = {date, error:'Could not reach the sheet – check your signal.'}; }
+  paint();
+}
+async function saveEdit(){
+  const e = editing;
+  if (!e || e.saving) return;
+  e.saving = true; e.error = ''; paint();
+  try{
+    const out = await call({op:'save', who:session.who, token:session.token, date:e.date,
+      duty:e.duty, was:e.was, ot:e.ot});
+    if (out.login) return expired();
+    if (out.error){
+      e.error = out.error;
+      if (out.stale){ e.duty = e.was = out.duty; e.ot = out.ot; }
+    }else{
+      const k = R.people.findIndex(p => p.id === R.me);
+      if (R.days[e.date]) R.days[e.date][k] = out.duty;
+      const list = JSON.parse(store.get('fivelink-pending') || '[]').filter(p => !(p.date===e.date && p.who===R.me));
+      list.push({date:e.date, who:R.me, duty:out.duty, at:new Date().toISOString()});
+      store.set('fivelink-pending', JSON.stringify(list));
+      editing = null;
+      msg = out.team === 'ok' ? '' : 'Saved to your own sheet. ' + out.team;
+    }
+  }catch(err){ e.error = 'Not confirmed – check your signal, then reopen Edit before saving again.'; }
+  if (editing) editing.saving = false;
+  paint();
+}
+/* The whole roster for one driver, one line a day, to scroll like the sheet. */
+function listView(){
+  const k = R.people.findIndex(p => p.id === R.me), t = today();
+  let month = '';
+  const rows = Object.keys(R.days).sort().map(d => {
+    const i = info(d, k >= 0 ? R.days[d][k] : ''), at = new Date(d+'T12:00:00');
+    const m = at.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
+    const head = m !== month ? `<tr class="month"><td colspan="4">${esc(month = m)}</td></tr>` : '';
+    return `${head}<tr class="day${d===t?' now':''}${d<t?' past':''}${redDay(d)?' hol':''}${at.getDay()===1?' mon':''}" data-go="${d}">
+      <th>${at.toLocaleDateString('en-GB',{weekday:'short'})} ${at.getDate()}</th>
+      <td class="mduty${i.kind==='off'?' x':''}">${esc(/^(SP|SB)\d*_/.test(i.code) ? i.code.split('_')[0] : i.code)}</td>
+      <td>${esc(i.d ? i.d.on : '')}</td><td>${esc(i.d ? i.d.off : '')}</td></tr>`;
+  }).join('');
+  return `<div class="dbar">${dutyBar()}</div>
+    <table class="mine"><thead><tr><th>Date</th><th>Duty</th><th>On</th><th>Off</th></tr></thead><tbody>${rows}</tbody></table>
+    <button class="totoday" data-act="today">Today</button>${freshness()}`;
+}
+function toToday(){
+  const hit = $('view-duty').querySelector(`[data-go="${today()}"]`);
+  if (hit) hit.scrollIntoView({block:'center'});
+}
 function dutyView(){
+  if (listMode) return listView();
   const mine = myDuty(lookDate);
-  return `<div class="dbar">${weekNav(lookDate)}</div>
+  return `<div class="dbar">${dutyBar()}${weekNav(lookDate)}</div>
     <div class="dsum">My duty · ${esc(nice(lookDate))}</div>
     ${mine.kind==='none' ? '<div class="drow"><div class="dhead">No roster for this date in the sheet.</div></div>' : dutyCard(mine)}
+    ${editBox(lookDate)}
     <div class="dbar"><label for="dutyNo">SEARCH ANOTHER DUTY</label>
     <input id="dutyNo" value="${esc(lookDuty)}" placeholder="e.g. TD5028 or 5028" autocapitalize="characters"
       autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
     <div id="lookOut">${lookResult()}</div>${freshness()}`;
 }
 function jobsView(){
-  const j = R.jobs, t = today();
+  const j = jobs || (R && R.jobs), t = today();
   if (!j) return `<div class="dsum">No job scan yet.</div>${freshness()}`;
   const list = j.list.filter(x => x.deadline >= t).sort((a,b) => a.deadline.localeCompare(b.deadline));
   const left = d => Math.round((new Date(d+'T12:00:00') - new Date(t+'T12:00:00')) / 864e5);
@@ -2167,56 +2155,79 @@ function paintProfile(error){
   const box = $('profile');
   box.classList.toggle('on', !!asking);
   if (!asking) return box.innerHTML = '';
-  const who = asking.who, choosing = R && R.profiles && !R.me;      // a first choice cannot be skipped
+  const who = asking.who;
+  const list = R ? R.people.map(p => p.id) : names;
+  const choosing = !API && R && R.profiles && !R.me;          // without a login, a first choice cannot be skipped
   const foot = who ? '' : `<div class="mbtns pfoot">${choosing ? '' : '<button type="button" data-p="close">Cancel</button>'}${
     R ? '<button type="button" data-p="logout">Logout</button>' : ''}</div>`;
   let body;
-  if (!R || !R.profiles) body = '<p>Unlock with the passcode on the My Duty tab first.</p>';
+  if (!API && (!R || !R.profiles)) body = '<p>Unlock with the passcode on the My Duty tab first.</p>';
   else if (who) body = `<form><p>Password for <b>${esc(who)}</b></p>
       <input type="password" autocapitalize="off" autocorrect="off" autocomplete="current-password" placeholder="Password">
       ${error?`<div class="dwarn">${esc(error)}</div>`:''}
-      <div class="mbtns"><button type="button" data-p="back">Back</button><button type="submit">Switch</button></div></form>`;
-  else body = `<p>${R.me?`You are <b>${esc(R.me)}</b>. Tap another name to switch.`:'Who are you?'}</p>
-      <div class="plist">${R.people.map(p => `<button data-who="${esc(p.id)}" class="${p.id===R.me?'on':''}">${esc(p.id)}</button>`).join('')}</div>`;
+      <div class="mbtns"><button type="button" data-p="back">Back</button><button type="submit" ${asking.busy?'disabled':''}>${
+        asking.busy?'Checking…':API?'Log in':'Switch'}</button></div></form>`;
+  else body = `<p>${R && R.me && (!API || session)?`You are <b>${esc(R.me)}</b>. Tap another name to switch.`:'Who are you?'}</p>
+      ${error?`<div class="dwarn">${esc(error)}</div>`:''}
+      <div class="plist">${list.map(id => `<button data-who="${esc(id)}" class="${R && id===R.me?'on':''}">${esc(id)}</button>`).join('')}</div>`;
   box.innerHTML = `<div class="card"><h3>Profile</h3>${body}${foot}</div>`;
 }
-window.openProfile = () => { asking = {who:null}; paintProfile(); };
+async function openLogin(){
+  asking = {who:null}; paintProfile();
+  if (!API || R) return;
+  try{ const out = await call({op:'names'}); names = out.names || names; store.set('fivelink-names', JSON.stringify(names)); }
+  catch(e){ if (!names.length) return paintProfile('Connect to the internet to log in.'); }
+  if (asking && !asking.who) paintProfile();
+}
+async function logIn(who, typed){
+  asking.busy = true; paintProfile();
+  let out;
+  try{ out = await call({op:'login', who, password:typed}); }
+  catch(e){ out = {error:'Could not reach the login – check your signal.'}; }
+  if (!asking) return;
+  if (out.error){ asking.busy = false; return paintProfile(out.error); }
+  session = {who, token:out.token}; store.set('fivelink-session', JSON.stringify(session));
+  store.set('fivelink-me', who); asking = null; editing = null; open = {}; paintProfile();
+  if (R && pass === out.key){ R.me = who; return show(tab); }
+  blob = null; store.del('fivelink-roster'); R = null;
+  await unlock(out.key);
+}
+window.openProfile = openLogin;
 $('profile').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.p === 'close'){ asking = null; paintProfile(); }
   else if (b.dataset.p === 'logout'){
     /* forget everything private on this phone, then start again from the lock screen */
-    ['pass','roster','me','mine-conf','mine','mine-at'].forEach(k => store.del('fivelink-' + k));
+    ['pass','roster','me','session','pending','mine-conf','mine','mine-at'].forEach(k => store.del('fivelink-' + k));
     location.reload();
   }
   else if (b.dataset.p === 'back'){ asking = {who:null}; paintProfile(); }
   else if (b.dataset.who){
-    if (b.dataset.who === R.me){ asking = null; paintProfile(); }
+    if (R && b.dataset.who === R.me && (!API || session)){ asking = null; paintProfile(); }
     else { asking = {who:b.dataset.who}; paintProfile(); }
   }
 });
 $('profile').addEventListener('submit', async e => {
   e.preventDefault();
   const who = asking.who, typed = e.target.querySelector('input').value.trim().toLowerCase();
+  if (API) return logIn(who, typed);
   if (await sha(typed) !== R.profiles[who]) return paintProfile('Wrong password.');
   document.activeElement.blur();
   R.me = who; store.set('fivelink-me', who); asking = null; open = {};
   paintProfile(); show(tab);
 });
-/* My Roster is the owner's own sheet, so another profile does not get the tab. A phone
-   with no profile yet is asked for one. Returns true if it moved to another tab. */
-function applyProfile(){
-  const other = !!(R && R.me && R.me !== R.owner);
-  document.querySelector('.tabs [data-tab="mine"]').hidden = other;
-  if (R && R.profiles && Object.keys(R.profiles).length && !R.me && !asking) window.openProfile();
-  if (other && tab === 'mine'){ show('duty'); return true; }
-  return false;
+/* The first time a phone shows duties it is asked who it belongs to. */
+let prompted = false;
+function promptProfile(){
+  if (asking) return;
+  if (API){ if (!prompted && !session && (tab === 'duty' || tab === 'team')){ prompted = true; openLogin(); } }
+  else if (R && R.profiles && Object.keys(R.profiles).length && !R.me) openLogin();
 }
 
 function paint(){
-  if (applyProfile() || tab === 'code') return;
-  if (tab === 'mine') return window.showMine();
+  promptProfile();
+  if (tab === 'code') return;
   const el = $('view-' + tab);
   /* a background refresh must not wipe what is being typed */
   const a = document.activeElement;
@@ -2224,15 +2235,18 @@ function paint(){
     if (a.id === 'dutyNo' && R) $('lookOut').innerHTML = lookResult();
     return;
   }
-  el.innerHTML = !R ? lockView() : tab === 'team' ? teamView() : tab === 'jobs' ? jobsView() : dutyView();
+  if (a && a.id === 'editDuty' && editing && !editing.saving) return;
+  el.innerHTML = tab === 'jobs' ? jobsView() : !R ? lockView() : tab === 'team' ? teamView() : dutyView();
 }
 function show(name){
-  tab = ['duty','team','mine','jobs','code'].includes(name) ? name : 'duty';
+  tab = ['duty','team','jobs','code'].includes(name) ? name : 'duty';
   store.set('fivelink-tab', tab);
-  ['duty','team','mine','jobs','code'].forEach(n => $('view-'+n).hidden = n !== tab);
+  ['duty','team','jobs','code'].forEach(n => $('view-'+n).hidden = n !== tab);
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   window.scrollTo(0,0);
   paint();
+  if (tab === 'duty' && listMode && R) toToday();
+  if (tab === 'jobs') loadJobs();
 }
 
 document.querySelector('.tabs').addEventListener('click', e => {
@@ -2241,8 +2255,15 @@ document.querySelector('.tabs').addEventListener('click', e => {
 ['duty','team','jobs'].forEach(n => {
   const el = $('view-'+n);
   el.addEventListener('click', e => {
+    const go = e.target.closest('tr[data-go]');
+    if (go){ lookDate = go.dataset.go; listMode = false; store.set('fivelink-duty-view', 'day'); paint(); window.scrollTo(0,0); return; }
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.mode){ mode = b.dataset.mode; store.set('fivelink-team', mode); paint(); }
+    if (b.dataset.act === 'login') openLogin();
+    else if (b.dataset.act === 'edit') startEdit();
+    else if (b.dataset.act === 'cancel'){ editing = null; paint(); }
+    else if (b.dataset.act === 'today') toToday();
+    else if (b.dataset.view){ listMode = b.dataset.view === 'list'; editing = null; store.set('fivelink-duty-view', b.dataset.view); window.scrollTo(0,0); paint(); if (listMode) toToday(); }
+    else if (b.dataset.mode){ mode = b.dataset.mode; store.set('fivelink-team', mode); paint(); }
     else if (b.dataset.day){
       teamDate = b.dataset.day; mode = 'day'; store.set('fivelink-team', mode);
       open = b.dataset.who ? {[b.dataset.who]:true} : {}; paint();
@@ -2258,6 +2279,8 @@ document.querySelector('.tabs').addEventListener('click', e => {
     e.target.blur(); paint();
   });
   el.addEventListener('input', e => {
+    if (editing && e.target.id === 'editDuty') editing.duty = e.target.value.toUpperCase();
+    if (editing && e.target.id === 'editOt') editing.ot = e.target.checked;
     if (e.target.id !== 'dutyNo') return;
     lookDuty = e.target.value; store.set('fivelink-duty', lookDuty);
     $('lookOut').innerHTML = lookResult();
@@ -2265,6 +2288,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
   el.addEventListener('keydown', e => { if (e.key==='Enter' && e.target.id==='dutyNo') e.target.blur(); });
   el.addEventListener('submit', e => {
     e.preventDefault();
+    if (e.target.classList.contains('dedit')){ if (document.activeElement) document.activeElement.blur(); return saveEdit(); }
     const v = e.target.querySelector('input').value.trim().toLowerCase();
     e.target.querySelector('input').blur();
     if (v) unlock(v, true);
@@ -2285,6 +2309,7 @@ if (given){
   history.replaceState(null, '', location.pathname + location.search);
 }
 show(tab);
+loadJobs();
 if (pass){
   (async () => {
     if (blob){ try{ R = await decrypt(blob, pass); paint(); }catch(e){ blob = null; } }
