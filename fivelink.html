@@ -1757,7 +1757,7 @@ const URL_ = 'https://raw.githubusercontent.com/laurenceyuwb/fivelink/data/roste
 const JOBS_URL = URL_.replace('roster.enc', 'jobs.json');
 /* The owner's Google Apps Script. Set at build time; until then there is no login or editing
    and the passcode works as before. */
-const API = ''.startsWith('https://') ? '' : '';
+const API = 'https://script.google.com/macros/s/AKfycbygXXkgpVjK6vtYacHh50g14Vf0p8z9O3VreRjyWooRzHVODwSa0lJAcDvimFYIn0TV/exec'.startsWith('https://') ? 'https://script.google.com/macros/s/AKfycbygXXkgpVjK6vtYacHh50g14Vf0p8z9O3VreRjyWooRzHVODwSa0lJAcDvimFYIn0TV/exec' : '';
 const OFF = ['RD','ARD','AL','SL'], UNKNOWN = ['OS','E','L','M','D','SP'];
 const store = {
   get(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } },
@@ -1835,7 +1835,7 @@ async function refresh(){
         catch(e){ changed = true; R = pass = null; store.del('fivelink-pass'); }
       }
       blob = fresh; store.set('fivelink-roster', blob);
-      if (changed){ msg = 'The passcode has changed – enter the new one.'; busy = false; return paint(); }
+      if (changed){ msg = API ? 'Please log in again.' : 'The passcode has changed – enter the new one.'; busy = false; return paint(); }
     }
     msg = '';
   }catch(e){ msg = 'Could not update – showing the copy saved on this phone.'; }

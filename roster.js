@@ -84,7 +84,7 @@ async function refresh(){
         catch(e){ changed = true; R = pass = null; store.del('fivelink-pass'); }
       }
       blob = fresh; store.set('fivelink-roster', blob);
-      if (changed){ msg = 'The passcode has changed – enter the new one.'; busy = false; return paint(); }
+      if (changed){ msg = API ? 'Please log in again.' : 'The passcode has changed – enter the new one.'; busy = false; return paint(); }
     }
     msg = '';
   }catch(e){ msg = 'Could not update – showing the copy saved on this phone.'; }
