@@ -62,7 +62,11 @@ async function refresh(){
   busy = false;
   paint();
 }
-async function unlock(password){
+async function sha(text){
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+  return [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2,'0')).join('');
+}
+async function unlock(password, typed){
   try{
     if (!blob){ blob = await fetchBlob(); store.set('fivelink-roster', blob); }
   }catch(e){ msg = 'No data yet – connect to the internet once.'; return paint(); }
@@ -72,6 +76,11 @@ async function unlock(password){
     catch(e2){ msg = 'Wrong passcode.'; return paint(); }
   }
   pass = password; store.set('fivelink-pass', pass); msg = '';
+  /* a typed passcode that is also one driver's password signs that driver in: no second prompt */
+  if (typed && !R.me && R.profiles){
+    const hex = await sha(password), who = Object.keys(R.profiles).find(id => R.profiles[id] === hex);
+    if (who){ R.me = who; store.set('fivelink-me', who); }
+  }
   paint(); refresh();
 }
 
@@ -309,9 +318,7 @@ $('profile').addEventListener('click', e => {
 $('profile').addEventListener('submit', async e => {
   e.preventDefault();
   const who = asking.who, typed = e.target.querySelector('input').value.trim().toLowerCase();
-  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(typed));
-  const hex = [...new Uint8Array(hash)].map(x => x.toString(16).padStart(2,'0')).join('');
-  if (hex !== R.profiles[who]) return paintProfile('Wrong password.');
+  if (await sha(typed) !== R.profiles[who]) return paintProfile('Wrong password.');
   document.activeElement.blur();
   R.me = who; store.set('fivelink-me', who); asking = null; open = {};
   paintProfile(); show(tab);
@@ -379,7 +386,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
     e.preventDefault();
     const v = e.target.querySelector('input').value.trim().toLowerCase();
     e.target.querySelector('input').blur();
-    if (v) unlock(v);
+    if (v) unlock(v, true);
   });
 });
 /* A home-screen app stays alive for days: move "today" on and re-check the data. */
