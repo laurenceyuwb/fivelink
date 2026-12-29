@@ -26,8 +26,9 @@ function iso(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,
 function today(){ return iso(new Date()); }
 /* The earliest day whose duty may still change: a day closes at 03:00 the next morning. */
 function openDay(){ return iso(new Date(Date.now() - 3*3600e3)); }
-/* Nothing older than last week is shown: the earliest date is its Monday. */
-function firstDay(){ return shift(today(), -((new Date().getDay()+6)%7) - 7); }
+/* Nothing before this week is shown (older rosters are still kept in the data). Counted from the
+   open day, so Sunday stays reachable until 03:00 on Monday. */
+function firstDay(){ const d = openDay(); return shift(d, -((new Date(d+'T12:00:00').getDay()+6)%7)); }
 function shift(s,n){ const d = new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return iso(d); }
 function nice(s){ return new Date(s+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}); }
 function mins(t){ const m = /^(\d\d?):(\d\d)/.exec(t||''); return m ? +m[1]*60 + +m[2] : null; }
