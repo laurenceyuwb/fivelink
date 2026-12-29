@@ -285,7 +285,9 @@ function weekNav(d){
   const days = [0,1,2,3,4,5,6].map(n => { const x = shift(monday,n), o = new Date(x+'T12:00:00');
     return b(x, o.toLocaleDateString('en-GB',{weekday:'short'}), o.getDate(), `${x===d?'on':''}${x===t?' today':''}${redDay(x)?' hol':''}`, nice(x)); }).join('');
   return `<div class="wknav">${b(shift(d,-7),'Wk','‹','wkstep','Previous week')}${days}${b(shift(d,7),'Wk','›','wkstep','Next week')}</div>
-    <input type="date" value="${d}" aria-label="Date">`;
+    <div class="dpick"><button type="button" data-date="${t}" class="todaybtn">Today</button>
+      <span class="calbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4M7.5 14h1M11.5 14h1M15.5 14h1M7.5 17.5h1M11.5 17.5h1"/></svg>
+      <input type="date" value="${d}" aria-label="Pick a date"></span></div>`;
 }
 function dutyBar(){
   const b = (v,l) => `<button data-view="${v}" class="${(v==='list')===listMode?'on':''}">${l}</button>`;
@@ -583,6 +585,8 @@ document.querySelector('.tabs').addEventListener('click', e => {
   const el = $('view-'+n);
   el.addEventListener('click', e => {
     const go = e.target.closest('tr[data-go]');
+    /* phones open the calendar on tap; a desktop browser has to be asked */
+    if (e.target.type === 'date'){ try{ e.target.showPicker(); }catch(err){} return; }
     if (go){ lookDate = go.dataset.go; listMode = false; store.set('fivelink-duty-view', 'day'); paint(); window.scrollTo(0,0); return; }
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'login') openLogin();
