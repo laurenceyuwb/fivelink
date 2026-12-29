@@ -89,8 +89,10 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mine tr.month td{font-weight:800;padding-top:14px}
 .mine td.mduty{font-weight:800}
 .mine td.mduty.x{color:var(--red)}
-.editbtn,.dedit{margin:0 0 12px}
-.editbtn{display:block;width:100%;min-height:48px;border-radius:11px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;font-size:16px;cursor:pointer}
+.dedit{margin:0 0 12px}
+.dtitle{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}
+.editpen{flex:none;width:44px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:11px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;padding:0}
+.editpen svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dedit{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:12px}
 .dedit label{display:block;font-size:11.5px;font-weight:800;color:var(--mute);margin-bottom:10px}
 .dedit input:not([type=checkbox]){display:block;width:100%;box-sizing:border-box;min-height:48px;margin-top:3px;border-radius:10px;

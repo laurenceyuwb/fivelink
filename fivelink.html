@@ -324,8 +324,10 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mine tr.month td{font-weight:800;padding-top:14px}
 .mine td.mduty{font-weight:800}
 .mine td.mduty.x{color:var(--red)}
-.editbtn,.dedit{margin:0 0 12px}
-.editbtn{display:block;width:100%;min-height:48px;border-radius:11px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;font-size:16px;cursor:pointer}
+.dedit{margin:0 0 12px}
+.dtitle{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px}
+.editpen{flex:none;width:44px;height:40px;display:flex;align-items:center;justify-content:center;border-radius:11px;border:2px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer;padding:0}
+.editpen svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .dedit{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:12px}
 .dedit label{display:block;font-size:11.5px;font-weight:800;color:var(--mute);margin-bottom:10px}
 .dedit input:not([type=checkbox]){display:block;width:100%;box-sizing:border-box;min-height:48px;margin-top:3px;border-radius:10px;
@@ -2059,11 +2061,16 @@ function editable(date){
   const duty = date >= today(), ot = R.me === R.owner && date >= shift(today(), -7);
   return duty || ot ? {duty, ot} : null;
 }
+/* The pen beside the day's title; the form it opens sits under that line. */
+function editPen(date){
+  if (!editable(date) || (editing && editing.date === date)) return '';
+  return `<button class="editpen" data-act="edit" aria-label="Edit duty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button>`;
+}
 function editBox(date){
   const can = editable(date);
   if (!can) return '';
   const e = editing;
-  if (!e || e.date !== date) return '<button class="editbtn" data-act="edit">Edit</button>';
+  if (!e || e.date !== date) return '';
   if (e.loading) return '<div class="dsum">Reading the sheet…</div>';
   return `<form class="dedit">${e.ready ? `<label>Duty number<input id="editDuty" value="${esc(e.duty)}" ${can.duty?'':'disabled'}
       autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20"></label>
@@ -2138,9 +2145,9 @@ function dutyView(){
   if (listMode) return listView();
   const mine = myDuty(lookDate);
   return `<div class="dbar">${dutyBar()}${weekNav(lookDate)}</div>
-    <div class="dsum">My duty · ${esc(nice(lookDate))}</div>
-    ${mine.kind==='none' ? '<div class="drow"><div class="dhead">No roster for this date in the sheet.</div></div>' : dutyCard(mine)}
+    <div class="dsum dtitle"><span>My duty · ${esc(nice(lookDate))}</span>${editPen(lookDate)}</div>
     ${editBox(lookDate)}
+    ${mine.kind==='none' ? '<div class="drow"><div class="dhead">No roster for this date in the sheet.</div></div>' : dutyCard(mine)}
     <div class="dbar"><label for="dutyNo">SEARCH ANOTHER DUTY</label>
     <input id="dutyNo" value="${esc(lookDuty)}" placeholder="e.g. TD5028 or 5028" autocapitalize="characters"
       autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>

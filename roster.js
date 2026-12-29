@@ -294,11 +294,16 @@ function editable(date){
   const duty = date >= today(), ot = R.me === R.owner && date >= shift(today(), -7);
   return duty || ot ? {duty, ot} : null;
 }
+/* The pen beside the day's title; the form it opens sits under that line. */
+function editPen(date){
+  if (!editable(date) || (editing && editing.date === date)) return '';
+  return `<button class="editpen" data-act="edit" aria-label="Edit duty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button>`;
+}
 function editBox(date){
   const can = editable(date);
   if (!can) return '';
   const e = editing;
-  if (!e || e.date !== date) return '<button class="editbtn" data-act="edit">Edit</button>';
+  if (!e || e.date !== date) return '';
   if (e.loading) return '<div class="dsum">Reading the sheet…</div>';
   return `<form class="dedit">${e.ready ? `<label>Duty number<input id="editDuty" value="${esc(e.duty)}" ${can.duty?'':'disabled'}
       autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20"></label>
@@ -373,9 +378,9 @@ function dutyView(){
   if (listMode) return listView();
   const mine = myDuty(lookDate);
   return `<div class="dbar">${dutyBar()}${weekNav(lookDate)}</div>
-    <div class="dsum">My duty · ${esc(nice(lookDate))}</div>
-    ${mine.kind==='none' ? '<div class="drow"><div class="dhead">No roster for this date in the sheet.</div></div>' : dutyCard(mine)}
+    <div class="dsum dtitle"><span>My duty · ${esc(nice(lookDate))}</span>${editPen(lookDate)}</div>
     ${editBox(lookDate)}
+    ${mine.kind==='none' ? '<div class="drow"><div class="dhead">No roster for this date in the sheet.</div></div>' : dutyCard(mine)}
     <div class="dbar"><label for="dutyNo">SEARCH ANOTHER DUTY</label>
     <input id="dutyNo" value="${esc(lookDuty)}" placeholder="e.g. TD5028 or 5028" autocapitalize="characters"
       autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
