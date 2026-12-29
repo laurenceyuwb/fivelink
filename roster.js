@@ -136,8 +136,7 @@ function freshness(){
   return `${msg?`<div class="dwarn">${esc(msg)}</div>`:''}${
     old?'<div class="dwarn">This data is more than a day old – check the notice board.</div>':''}
     <div class="dfoot">Synced ${esc(at.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}
-    ${tab==='jobs'?'':'· read automatically from photos, so check the paper roster if in doubt'}<br>
-    <button data-act="forget">Lock this phone</button></div>`;
+    ${tab==='jobs'?'':'· read automatically from photos, so check the paper roster if in doubt'}</div>`;
 }
 function lockView(){
   return `<form class="lock"><p>Enter the passcode to see duties. You only need to do this once on this phone.</p>
@@ -278,7 +277,9 @@ function paintProfile(error){
   const box = $('profile');
   box.classList.toggle('on', !!asking);
   if (!asking) return box.innerHTML = '';
-  const who = asking.who, close = R && R.profiles && !R.me ? '' : '<button class="close" data-p="close">Close</button>';
+  const who = asking.who, choosing = R && R.profiles && !R.me;      // a first choice cannot be skipped
+  const foot = who ? '' : `<div class="mbtns pfoot">${choosing ? '' : '<button type="button" data-p="close">Cancel</button>'}${
+    R ? '<button type="button" data-p="logout">Logout</button>' : ''}</div>`;
   let body;
   if (!R || !R.profiles) body = '<p>Unlock with the passcode on the My Duty tab first.</p>';
   else if (who) body = `<form><p>Password for <b>${esc(who)}</b></p>
@@ -287,13 +288,18 @@ function paintProfile(error){
       <div class="mbtns"><button type="button" data-p="back">Back</button><button type="submit">Switch</button></div></form>`;
   else body = `<p>${R.me?`You are <b>${esc(R.me)}</b>. Tap another name to switch.`:'Who are you?'}</p>
       <div class="plist">${R.people.map(p => `<button data-who="${esc(p.id)}" class="${p.id===R.me?'on':''}">${esc(p.id)}</button>`).join('')}</div>`;
-  box.innerHTML = `<div class="card"><h3>Profile</h3>${body}${close}</div>`;
+  box.innerHTML = `<div class="card"><h3>Profile</h3>${body}${foot}</div>`;
 }
 window.openProfile = () => { asking = {who:null}; paintProfile(); };
 $('profile').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.p === 'close'){ asking = null; paintProfile(); }
+  else if (b.dataset.p === 'logout'){
+    /* forget everything private on this phone, then start again from the lock screen */
+    ['pass','roster','me','mine-conf','mine','mine-at'].forEach(k => store.del('fivelink-' + k));
+    location.reload();
+  }
   else if (b.dataset.p === 'back'){ asking = {who:null}; paintProfile(); }
   else if (b.dataset.who){
     if (b.dataset.who === R.me){ asking = null; paintProfile(); }
@@ -357,9 +363,6 @@ document.querySelector('.tabs').addEventListener('click', e => {
     }
     else if (b.dataset.date){ if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur(); if (tab==='team') teamDate = b.dataset.date; else lookDate = b.dataset.date; paint(); }
     else if (b.dataset.person){ open[b.dataset.person] = !open[b.dataset.person]; paint(); }
-    else if (b.dataset.act === 'forget'){
-      store.del('fivelink-pass'); store.del('fivelink-roster'); store.del('fivelink-me'); pass = blob = R = null; paint();
-    }
   });
   el.addEventListener('change', e => {
     if (e.target.type !== 'date' || !e.target.value) return;
