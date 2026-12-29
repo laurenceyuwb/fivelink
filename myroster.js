@@ -44,7 +44,6 @@ function editor(r){
   return `<tr class="edit"><td colspan="5">
     ${info?`<div class="dgrid">${info}</div>`:''}
     ${r.editable ? `<form class="medit"><label>Duty<input name="duty" value="${esc(r.duty)}" autocapitalize="characters" autocorrect="off" autocomplete="off" spellcheck="false" maxlength="20"></label>
-      <label>Remark<input name="remark" value="${esc(r.remark)}" maxlength="300"></label>
       <div class="mbtns"><button type="button" data-act="cancel">Cancel</button><button type="submit" ${saving?'disabled':''}>${saving?'Saving…':'Save to sheets'}</button></div></form>`
     : `<div class="dsrc">Frozen week – change it in Google Sheets.</div>`}
     ${msg?`<div class="dwarn" style="margin:0 12px 12px">${esc(msg)}</div>`:''}</td></tr>`;
@@ -61,7 +60,7 @@ function tableView(){
     const wd = new Date(r.date+'T12:00:00').getDay();
     return `${head}<tr class="day${r.date===t?' now':''}${r.date<t?' past':''}${wd===1?' mon':''}" data-row="${r.date}">
       <th>${day(r.date,{weekday:'short'})} ${day(r.date,{day:'numeric'})}</th>
-      <td class="mduty${off?' x':''}">${esc(r.duty.replace(/_.*/,''))}${r.remark?`<small>${esc(r.remark)}</small>`:''}</td>
+      <td class="mduty${off?' x':''}">${esc(r.duty.replace(/_.*/,''))}</td>
       <td>${esc(short(r.on))}</td>
       <td class="mb">${r.mbs?`${esc(short(r.mbs))}–${esc(short(r.mbf))}`:''}</td>
       <td>${esc(short(r.off))}</td></tr>${editing===r.date?editor(r):''}`;
@@ -82,10 +81,10 @@ function toToday(){
   const hit = el().querySelector(`[data-row="${today()}"]`);
   if (hit) hit.scrollIntoView({block:'center'});
 }
-async function save(r, duty, remark){
+async function save(r, duty){
   saving = true; msg = ''; note = ''; paint();
   try{
-    const out = await call({op:'save', date:r.date, duty, remark, was:r.duty});
+    const out = await call({op:'save', date:r.date, duty, was:r.duty});
     if (out.error){ msg = out.error; if (out.stale){ saving = false; await load(); msg = out.error; } }
     else{
       rows = rows.map(x => x.date === r.date ? out.row : x); keep(); editing = null;
@@ -114,9 +113,9 @@ el().addEventListener('submit', e => {
     return;
   }
   const r = rows.find(x => x.date === editing);
-  const duty = f.duty.value.trim().toUpperCase(), remark = f.remark.value.trim();
+  const duty = f.duty.value.trim().toUpperCase();
   if (document.activeElement) document.activeElement.blur();
-  if (r && !saving) save(r, duty, remark);
+  if (r && !saving) save(r, duty);
 });
 el().addEventListener('click', e => {
   const b = e.target.closest('button');

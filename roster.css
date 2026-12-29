@@ -88,7 +88,6 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mine tr.month td{font-weight:800;font-size:15px;padding-top:14px}
 .mine td.mduty{font-weight:800}
 .mine td.mduty.x{color:var(--red)}
-.mine td.mduty small{display:block;font-weight:600;font-size:11px;color:var(--mute)}
 .mine td.mb{font-size:12.5px;color:var(--mute);white-space:nowrap}
 .mine tr.edit>td{padding:0;background:var(--bg);color:var(--ink)}
 .mine .dgrid{grid-template-columns:repeat(4,1fr);border-top:0}

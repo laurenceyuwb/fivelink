@@ -201,7 +201,7 @@ in the same encrypted file. Closed vacancies are hidden.
 ## My Roster tab
 
 The owner's own sheet, read and edited through a Google Apps Script web app
-(`apps_script/MyRoster.gs`, run in the owner's account). Saving writes Duty and Remark in
+(`apps_script/MyRoster.gs`, run in the owner's account). Saving writes only the Duty column of
 "My Roster" and the owner's column in the team sheet; the sheet's formulas fill in the times.
 The URL and key are entered once on the phone; none of this data is in `roster.enc`.
 

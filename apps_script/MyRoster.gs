@@ -8,7 +8,7 @@ const ME = 'LY';                      // column in the team sheet
 const DAYS_BACK = 60, DAYS_AHEAD = 370;
 const COLS = {date:'Date', duty:'Duty', on:'Sign On', mbs:'MB Start', mbf:'MB Finish', off:'Sign Off',
   paid:'Paid Time', set1:'1st Set', mbloc:'MB Location', set2:'2nd Set', line:'Line', max:'Max Hour',
-  worked:'Worked Hour', ot:'OT', desc:'Description', remark:'Remark'};
+  worked:'Worked Hour', ot:'OT', desc:'Description'};
 
 function doGet() { return ContentService.createTextOutput('FiveLink My Roster is running.'); }
 
@@ -100,12 +100,8 @@ function writeTeam_(date, duty) {
   } catch (err) { return 'Team sheet not updated: ' + (err.message || err); }
 }
 
-/* Text that Sheets must not read as a formula. */
-function plain_(s) { return /^[=+\-@']/.test(s) ? "'" + s : s; }
-
 function save_(q) {
   const duty = String(q.duty || '').trim().toUpperCase();
-  const remark = String(q.remark || '').trim().slice(0, 300);
   if (!/^([A-Z0-9][A-Z0-9_<>:@ \-]{0,19})?$/.test(duty)) return {error: 'That duty has characters a duty cannot have.'};
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
@@ -118,7 +114,6 @@ function save_(q) {
     if (now.duty !== q.was) return {error: 'The sheet has changed since you opened it. Reloaded – check and save again.', stale: true};
     if (!now.editable) return {error: 'This week is frozen in the sheet; change it in Google Sheets.'};
     if (duty !== now.duty) m.sheet.getRange(i + 2, m.col.duty + 1).setValue(duty);
-    if (remark !== now.remark) m.sheet.getRange(i + 2, m.col.remark + 1).setValue(plain_(remark));
     const team = writeTeam_(q.date, duty);
     SpreadsheetApp.flush();
     return {row: rows_(m, i + 2, 1)[0], team: team};
