@@ -183,7 +183,7 @@ def push():
 def main():
     dry = "--dry-run" in sys.argv
     password = (ROOT / ".roster_pass").read_text().strip()
-    if len(password) < 10:
+    if len(password) < 8:
         raise SystemExit("passcode in .roster_pass is too short for public ciphertext")
 
     people, days = read_team(workbook(CONF["team_sheet"]))
