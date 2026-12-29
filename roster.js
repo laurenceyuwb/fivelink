@@ -133,8 +133,11 @@ function card(date, duty){
   const v = ver && ver.cards[duty];
   return v ? pack(v, `Baseline card from ${nice(ver.from)}`, '', '') : null;
 }
+/* AL is shown as RD to everyone. The sheets keep AL: a box that still reads RD is left as it was. */
+const shown = c => /^AL$/i.test((c||'').trim()) ? 'RD' : c;
+const typed = (v, was) => v === 'RD' && /^AL$/i.test(was) ? was : v;
 function info(date, code){
-  const c = (code||'').trim();
+  const c = (shown(code)||'').trim();
   if (!c) return {code:'—', kind:'none'};
   if (OFF.includes(c)) return {code:c, kind:'off'};
   if (UNKNOWN.includes(c)) return {code:c, kind:'work', note:'Duty not known yet'};
@@ -306,7 +309,7 @@ function editBox(date){
   const e = editing;
   if (!e || e.date !== date) return '';
   if (e.loading) return '<div class="dsum">Reading the sheet…</div>';
-  return `<form class="dedit">${e.ready ? `<label>Duty number<input id="editDuty" value="${esc(e.duty)}" ${can.duty?'':'disabled'}
+  return `<form class="dedit">${e.ready ? `<label>Duty number<input id="editDuty" value="${esc(shown(e.duty))}" ${can.duty?'':'disabled'}
       autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20"></label>
     ${can.ot?`<label class="ot"><input type="checkbox" id="editOt" ${e.ot?'checked':''}> OT</label>`:''}` : ''}
     ${e.error?`<div class="dwarn">${esc(e.error)}</div>`:''}
@@ -421,7 +424,7 @@ function listView(){
     if (!e) return `${head}<tr class="${cls}" data-go="${d}">${th}${plain}
       <td>${esc(i.d ? i.d.on : '')}</td><td>${esc(i.d ? i.d.off : '')}</td></tr>`;
     const r = e.rows[d], otOk = otCol && r && d >= shift(t,-7);
-    const duty = r && d >= t ? `<td><input class="bduty" data-d="${d}" value="${esc(r.duty)}" ${e.saving?'disabled':''}
+    const duty = r && d >= t ? `<td><input class="bduty" data-d="${d}" value="${esc(shown(r.duty))}" ${e.saving?'disabled':''}
         aria-label="Duty ${esc(nice(d))}" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20"></td>` : plain;
     const ot = otCol ? `<td class="bot">${otOk?`<input type="checkbox" data-o="${d}" aria-label="OT ${esc(nice(d))}" ${r.ot?'checked':''} ${e.saving?'disabled':''}>`:''}</td>` : '';
     const bad = e.errors[d];
@@ -606,11 +609,11 @@ document.querySelector('.tabs').addEventListener('click', e => {
     e.target.blur(); paint();
   });
   el.addEventListener('input', e => {
-    if (editing && e.target.id === 'editDuty') editing.duty = e.target.value.toUpperCase();
+    if (editing && e.target.id === 'editDuty') editing.duty = typed(e.target.value.toUpperCase(), editing.was);
     if (editing && e.target.id === 'editOt') editing.ot = e.target.checked;
     if (bulk && (e.target.dataset.d || e.target.dataset.o)){
       const t = e.target, row = bulk.rows[t.dataset.d || t.dataset.o];
-      if (t.dataset.d) row.duty = t.value.trim().toUpperCase(); else row.ot = t.checked;
+      if (t.dataset.d) row.duty = typed(t.value.trim().toUpperCase(), row.was); else row.ot = t.checked;
       el.querySelector('[data-act=bsave]').textContent = saveLabel();
       return;
     }
