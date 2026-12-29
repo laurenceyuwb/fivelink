@@ -21,6 +21,7 @@ CONF = json.loads((ROOT / ".roster.conf").read_text())
 CACHE = ROOT / ".roster_cache.json"
 STATE = ROOT / ".roster_state.json"
 OUT = ROOT / "roster.enc"
+JOBS_OUT = ROOT / "jobs.json"            # public vacancies, not encrypted
 JOB_RESULTS = ROOT.parent / "LYJobScraper" / "state" / "results"
 ITERATIONS = 600_000
 REPUBLISH_HOURS = 12          # publish even if unchanged, so the app can show freshness
@@ -185,8 +186,8 @@ def git(*args, stdin=None):
 
 def push():
     """A single parentless commit, force-pushed: the data branch never grows history."""
-    blob = git("hash-object", "-w", str(OUT))
-    tree = git("mktree", stdin=f"100644 blob {blob}\troster.enc\n")
+    files = [(git("hash-object", "-w", str(f)), f.name) for f in (JOBS_OUT, OUT)]
+    tree = git("mktree", stdin="".join(f"100644 blob {blob}\t{name}\n" for blob, name in files))
     commit = git("commit-tree", tree, "-m", "roster data")
     git("push", "-q", "-f", "origin", f"{commit}:refs/heads/data")
 
@@ -202,9 +203,11 @@ def main():
     merge_history(days, special)
     body = {"me": CONF.get("me", ""), "people": people, "days": days,
             "base": base, "special": special, "board_until": board_until(),
-            "jobs": jobs(), "profiles": profiles(people)}
+            "profiles": {} if CONF.get("web_app") else profiles(people)}
+    # with the web app, logins are checked there; no password material goes in the data
+    vacancies = jobs()
 
-    digest = hashlib.sha256((password + json.dumps(body, sort_keys=True)).encode()).hexdigest()
+    digest = hashlib.sha256((password + json.dumps([body, vacancies], sort_keys=True)).encode()).hexdigest()
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
     now = dt.datetime.now(dt.timezone.utc)
     changed = digest != state.get("digest")
@@ -216,6 +219,7 @@ def main():
         return
 
     salt = base64.b64decode(state["salt"]) if "salt" in state else os.urandom(16)
+    JOBS_OUT.write_text(json.dumps(vacancies, separators=(",", ":")))
     body["checked"] = now.isoformat(timespec="seconds")
     OUT.write_text(encrypt(body, password, salt))
     info = (f"{len(people)} drivers, {len(days)} days, "

@@ -698,9 +698,12 @@ payload = {
     "viaMarkers": VIA_MARKERS,
 }
 
+# The login/edit web app's address, from the private config; empty means not switched on yet.
+_conf = ROOT / ".roster.conf"
+WEB_APP = json.loads(_conf.read_text()).get("web_app", "") if _conf.exists() else ""
 template = (ROOT / "app.template.html").read_text()
 out = (template.replace("/*__ROSTER_CSS__*/", (ROOT / "roster.css").read_text())
-       .replace("/*__ROSTER_JS__*/", (ROOT / "myroster.js").read_text() + (ROOT / "roster.js").read_text()))
+       .replace("/*__ROSTER_JS__*/", (ROOT / "roster.js").read_text().replace("__WEB_APP__", WEB_APP)))
 out = out.replace("/*__DATA__*/null", json.dumps(payload, separators=(",", ":")))
 (ROOT / "fivelink.html").write_text(out)
 

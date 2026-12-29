@@ -17,3 +17,8 @@ conversation_logs/
 .my_roster_filled.gs
 .my_key
 .profiles.json
+.fivelink_script.gs
+.logins.json
+.data_key
+.token_secret
+jobs.json

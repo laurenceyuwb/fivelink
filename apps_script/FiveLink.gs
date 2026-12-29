@@ -1,0 +1,216 @@
+/* FiveLink web app: logs drivers in and is the only thing that writes the sheets. It must be
+   deployed by WRITER (Execute as "Me", Who has access "Anyone") and refuses to write as anyone
+   else. Run setup() once. The filled-in copy holds secrets: never commit it. */
+const WRITER = '__WRITER__';          // the only account that may write
+const NOTIFY = '__NOTIFY__';          // told when the guard puts a manual duty back
+const SECRET = '__SECRET__';          // signs login tokens
+const DATA_KEY = '__DATA_KEY__';      // opens the app's encrypted data
+const LOGINS = __LOGINS__;            // driver initials -> password
+const MY_SHEET = '__MY_SHEET__';      // tab "My Roster"
+const TEAM_SHEET = '__TEAM_SHEET__';  // tabs "Roster Duty" and "Manual"
+const OWNER = 'LY';                   // also has My Roster, and the OT tick
+const OT_DAYS = 7, GUARD_DAYS = 30, MAX_WRONG = 10, LOCK_MINUTES = 10;
+
+function doGet() { return ContentService.createTextOutput('FiveLink is running.'); }
+
+function doPost(e) {
+  let out;
+  try {
+    const q = JSON.parse(e.postData.contents);
+    if (q.op === 'names') out = {names: Object.keys(LOGINS)};
+    else if (q.op === 'login') out = locked_(() => login_(q));
+    else if (!LOGINS[q.who] || q.token !== token_(q.who)) out = {error: 'Please log in again.', login: true};
+    else if (q.op === 'day') out = day_(q);
+    else if (q.op === 'save') out = locked_(() => save_(q));
+    else out = {error: 'Unknown request.'};
+  } catch (err) { out = {error: String(err.message || err)}; }
+  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+function locked_(fn) {
+  const lock = LockService.getScriptLock();
+  lock.waitLock(20000);
+  try { return fn(); } finally { lock.releaseLock(); }
+}
+function assertWriter_() {
+  if (Session.getEffectiveUser().getEmail().toLowerCase() !== WRITER)
+    throw new Error('Nothing written: this script must be run by ' + WRITER + '.');
+}
+
+/* ---------- login ---------- */
+function token_(who) {
+  return Utilities.base64Encode(Utilities.computeHmacSha256Signature(who + '|' + LOGINS[who], SECRET));
+}
+function login_(q) {
+  const who = String(q.who), props = PropertiesService.getScriptProperties();
+  if (!LOGINS[who]) return {error: 'Unknown driver.'};
+  const s = JSON.parse(props.getProperty('try_' + who) || '{"n":0,"until":0}'), now = Date.now();
+  if (s.until > now) return {error: 'Too many wrong tries. Wait ' + Math.ceil((s.until - now) / 60000) + ' minutes.'};
+  if (String(q.password || '').trim().toLowerCase() !== LOGINS[who].toLowerCase()) {
+    s.n += 1;
+    if (s.n >= MAX_WRONG) { s.n = 0; s.until = now + LOCK_MINUTES * 60000; }
+    props.setProperty('try_' + who, JSON.stringify(s));
+    return {error: s.until > now ? 'Too many wrong tries. Wait ' + LOCK_MINUTES + ' minutes.' : 'Wrong password.'};
+  }
+  props.deleteProperty('try_' + who);
+  return {key: DATA_KEY, token: token_(who), owner: who === OWNER};
+}
+
+/* ---------- sheets ---------- */
+function iso_(v, tz) {
+  if (v instanceof Date) return Utilities.formatDate(v, tz, 'yyyy-MM-dd');
+  const s = String(v).trim();
+  return /^\d{4}-\d\d-\d\d$/.test(s) ? s : '';
+}
+function shift_(day, n) {
+  const d = new Date(day + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+function today_() { return Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd'); }
+
+/* A tab laid out like "Roster Duty": a header row starting "Date", one column per driver. */
+function grid_(tab, tz) {
+  const range = tab.getDataRange(), values = range.getValues(), shown = range.getDisplayValues();
+  const head = shown.findIndex(r => r[0].trim() === 'Date');
+  if (head < 0) return null;
+  const cols = {};
+  shown[head].forEach((h, c) => {
+    const m = /^([A-Z]{2,3})\s*(\(|$)/.exec(h.trim());
+    if (m) cols[m[1]] = c;
+  });
+  const dates = values.map((r, i) => i > head ? iso_(r[0], tz) : '');
+  return {tab: tab, shown: shown, head: head, cols: cols, dates: dates};
+}
+function team_() {
+  const ss = SpreadsheetApp.openById(TEAM_SHEET), tz = ss.getSpreadsheetTimeZone();
+  const t = grid_(ss.getSheetByName('Roster Duty'), tz);
+  if (!t || !Object.keys(t.cols).length) throw new Error('Team sheet layout not recognised.');
+  t.ss = ss; t.tz = tz;
+  return t;
+}
+function mine_() {
+  const ss = SpreadsheetApp.openById(MY_SHEET), tab = ss.getSheetByName('My Roster');
+  const head = tab.getRange(1, 1, 1, tab.getLastColumn()).getDisplayValues()[0].map(h => h.replace(/\s+/g, ' ').trim());
+  const col = {};
+  ['Date', 'Duty', 'OT'].forEach(name => {
+    col[name] = head.indexOf(name) + 1;
+    if (!col[name]) throw new Error('Column "' + name + '" not found in My Roster.');
+  });
+  const tz = ss.getSpreadsheetTimeZone();
+  const dates = tab.getRange(2, col.Date, tab.getLastRow() - 1, 1).getValues().map(r => iso_(r[0], tz));
+  return {tab: tab, col: col, row: date => { const i = dates.indexOf(date); return i < 0 ? 0 : i + 2; }};
+}
+const cell_ = (m, row, name) => m.tab.getRange(row, m.col[name]).getDisplayValues()[0][0].trim();
+
+/* ---------- the "Manual" tab: duties changed in the app, at the same cell as "Roster Duty" ---------- */
+function manual_(t) {
+  const tab = t.ss.getSheetByName('Manual'), map = {};
+  if (!tab || tab.getLastRow() === 0) return map;
+  const g = grid_(tab, t.tz);
+  if (!g) return map;
+  g.dates.forEach((d, i) => {
+    if (d) Object.keys(g.cols).forEach(id => { const v = g.shown[i][g.cols[id]].trim(); if (v) map[d + '|' + id] = v; });
+  });
+  return map;
+}
+/* Rewrite the tab so it lines up with "Roster Duty" even after rows were added or removed. */
+function writeManual_(t, map) {
+  const tab = t.ss.getSheetByName('Manual') || t.ss.insertSheet('Manual', t.ss.getNumSheets());
+  const width = t.shown[0].length;
+  const out = t.shown.map((row, i) => {
+    if (i <= t.head) return row.slice();
+    const line = new Array(width).fill('');
+    line[0] = t.dates[i];
+    if (t.dates[i]) Object.keys(t.cols).forEach(id => { line[t.cols[id]] = map[t.dates[i] + '|' + id] || ''; });
+    return line;
+  });
+  if (tab.getMaxRows() < out.length) tab.insertRowsAfter(tab.getMaxRows(), out.length - tab.getMaxRows());
+  if (tab.getMaxColumns() < width) tab.insertColumnsAfter(tab.getMaxColumns(), width - tab.getMaxColumns());
+  tab.clearContents();
+  tab.getRange(1, 1, out.length, width).setNumberFormat('@').setValues(out);
+}
+
+/* ---------- read and save one day ---------- */
+function now_(who, date) {
+  if (who === OWNER) {
+    const m = mine_(), row = m.row(date);
+    if (!row) throw new Error('No row for this date in My Roster.');
+    return {duty: cell_(m, row, 'Duty'), ot: cell_(m, row, 'OT').toLowerCase() === 'y', m: m, row: row};
+  }
+  const t = team_(), i = t.dates.indexOf(date);
+  if (i < 0 || !(who in t.cols)) throw new Error('No roster for this date in the team sheet.');
+  return {duty: t.shown[i][t.cols[who]].trim()};
+}
+function day_(q) {
+  const n = now_(q.who, q.date);
+  return {duty: n.duty, ot: !!n.ot};
+}
+function save_(q) {
+  assertWriter_();
+  const who = q.who, date = String(q.date), today = today_(), n = now_(who, date);
+  const duty = String(q.duty || '').trim().toUpperCase();
+  const newDuty = duty !== n.duty.toUpperCase();
+  const newOt = who === OWNER && typeof q.ot === 'boolean' && q.ot !== n.ot;
+  if (newDuty) {
+    if (date < today) return {error: 'A duty cannot be changed after its day.'};
+    if (n.duty !== q.was) return {error: 'The sheet has changed since you opened it – check and save again.', stale: true, duty: n.duty, ot: !!n.ot};
+    if (!/^[A-Z0-9][A-Z0-9_<>:\-]{0,19}$/.test(duty)) return {error: 'Enter a duty, for example TD1062 or RD.'};
+  }
+  if (newOt && date < shift_(today, -OT_DAYS)) return {error: 'OT can only be changed within ' + OT_DAYS + ' days.'};
+  let team = 'ok';
+  if (newOt) n.m.tab.getRange(n.row, n.m.col.OT).setValue(q.ot ? 'y' : '');
+  if (newDuty) {
+    const t = team_(), i = t.dates.indexOf(date), map = manual_(t);
+    if (who === OWNER) n.m.tab.getRange(n.row, n.m.col.Duty).setValue(duty);
+    if (i < 0 || !(who in t.cols)) team = 'The team sheet has no row for this date.';
+    else {
+      map[date + '|' + who] = duty;
+      writeManual_(t, map);              // mark first, so the other updater sees it
+      t.tab.getRange(i + 1, t.cols[who] + 1).setValue(duty);
+    }
+  }
+  SpreadsheetApp.flush();
+  return {duty: newDuty ? duty : n.duty, ot: newOt ? q.ot : !!n.ot, team: team};
+}
+
+/* ---------- every 30 minutes: put back any manual duty that was overwritten ---------- */
+function guard() {
+  locked_(() => {
+    assertWriter_();
+    const t = team_();
+    if (!t.ss.getSheetByName('Manual')) return;
+    const map = manual_(t), from = shift_(today_(), -GUARD_DAYS), back = [];
+    let m = null;
+    Object.keys(map).forEach(k => {
+      const [date, who] = k.split('|'), i = t.dates.indexOf(date);
+      if (date < from || i < 0 || !(who in t.cols)) return;
+      if (who === OWNER) {               // My Roster is the owner's master copy
+        m = m || mine_();
+        const row = m.row(date), own = row ? cell_(m, row, 'Duty') : '';
+        if (own) map[k] = own;
+      }
+      const c = t.cols[who], was = t.shown[i][c].trim();
+      if (was !== map[k]) {
+        t.tab.getRange(i + 1, c + 1).setValue(map[k]);
+        back.push(date + '  ' + who + ':  ' + (was || '(empty)') + '  ->  ' + map[k]);
+      }
+    });
+    writeManual_(t, map);
+    if (back.length) MailApp.sendEmail(NOTIFY, '[FiveLink] Manual duty put back',
+      'These were changed in "Roster Duty" and put back to what was entered by hand:\n\n' + back.join('\n') +
+      '\n\nTo let the automatic update take over a day, clear that cell on the "Manual" tab.');
+  });
+}
+
+/* Run once from the editor, signed in as WRITER. */
+function setup() {
+  assertWriter_();
+  const t = team_();
+  Logger.log('Team drivers: ' + Object.keys(t.cols).join(', '));
+  mine_();
+  writeManual_(t, manual_(t));
+  ScriptApp.getProjectTriggers().filter(x => x.getHandlerFunction() === 'guard').forEach(x => ScriptApp.deleteTrigger(x));
+  ScriptApp.newTrigger('guard').timeBased().everyMinutes(30).create();
+  Logger.log('Ready. Now deploy as a web app.');
+}

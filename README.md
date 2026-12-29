@@ -196,20 +196,18 @@ board. Dates past the team sheet show no roster.
 ## Jobs tab
 
 Metrolink vacancies from the newest result of `~/Projects/LYJobScraper` (daily 07:00 cron), published
-in the same encrypted file. Closed vacancies are hidden.
-
-## My Roster tab
-
-The owner's own sheet, read and edited through a Google Apps Script web app
-(`apps_script/MyRoster.gs`, run in the owner's account). Saving writes only the Duty column of
-"My Roster" and the owner's column in the team sheet; the sheet's formulas fill in the times.
-The URL and key are entered once on the phone; none of this data is in `roster.enc`.
-
-The script in the repo has placeholders. The filled copy (`.my_roster_filled.gs`) and the key
-(`.my_key`) are gitignored.
+as plain `jobs.json` (public information), so no passcode is needed. Closed vacancies are hidden.
 
 ## Profiles
 
 Each phone picks a driver (person icon, top right); My Duty and the highlights follow it.
 Switching asks for that driver's password from the gitignored `.profiles.json`. It is a
 convenience lock only: the data is protected by the passcode, not by profile passwords.
+
+## Login and editing (on once `web_app` is set in `.roster.conf`)
+
+`apps_script/FiveLink.gs`, filled in by `tools/make_script.py` and deployed by the `writer`
+account, checks each driver's password, hands the app its data key and writes the sheets: a
+driver's own column in "Roster Duty" (from today on) and, for the owner, Duty and the OT tick in
+"My Roster". Hand edits are mirrored on a "Manual" tab at the same cell; a 30-minute trigger puts
+them back if overwritten. Vacancies are published unencrypted as `jobs.json`.

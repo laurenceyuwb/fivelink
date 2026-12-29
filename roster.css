@@ -75,27 +75,30 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .job a{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:11px;border-radius:10px;
   border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700;text-decoration:none}
 
-/* ---------- my roster ---------- */
-.tabs button{font-size:13px}
-.mine{width:100%;margin-top:12px;border-collapse:collapse;background:var(--card);font-size:14px;font-variant-numeric:tabular-nums}
-.mine th,.mine td{padding:7px 5px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+/* ---------- duty list and editing ---------- */
+.mine{width:100%;margin-top:12px;border-collapse:collapse;background:var(--card);font-size:15px;font-variant-numeric:tabular-nums}
+.mine th,.mine td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:left}
 .mine thead th{font-size:11.5px;color:var(--mute)}
 .mine tbody th{white-space:nowrap;font-weight:700}
 .mine tr.day{cursor:pointer;height:44px}
 .mine tr.mon th,.mine tr.mon td{border-top:2px solid var(--mute)}
 .mine tr.past{opacity:.55}
-.mine tr.now{background:var(--warn-bg);color:var(--warn)}
-.mine tr.month td{font-weight:800;font-size:15px;padding-top:14px}
+.mine tr.hol th{color:var(--red)}
+.mine tr.now{background:var(--warn-bg)}
+.mine tr.now th{box-shadow:inset 0 0 0 2px var(--ibis)}
+.mine tr.month td{font-weight:800;padding-top:14px}
 .mine td.mduty{font-weight:800}
 .mine td.mduty.x{color:var(--red)}
-.mine td.mb{font-size:12.5px;color:var(--mute);white-space:nowrap}
-.mine tr.edit>td{padding:0;background:var(--bg);color:var(--ink)}
-.mine .dgrid{grid-template-columns:repeat(4,1fr);border-top:0}
-.medit{padding:4px 12px 12px}
-.medit label{display:block;font-size:11.5px;font-weight:800;color:var(--mute);margin-bottom:8px}
-.medit input,.setup input{display:block;width:100%;box-sizing:border-box;min-height:46px;margin-top:3px;border-radius:10px;
-  border:2px solid var(--line);background:var(--card);color:var(--ink);font:700 17px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;padding:8px 12px}
-.setup input{margin-bottom:9px}
+.editbtn,.dedit{margin:0 0 12px}
+.editbtn{display:block;width:100%;min-height:48px;border-radius:11px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;font-size:16px;cursor:pointer}
+.dedit{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:12px}
+.dedit label{display:block;font-size:11.5px;font-weight:800;color:var(--mute);margin-bottom:10px}
+.dedit input:not([type=checkbox]){display:block;width:100%;box-sizing:border-box;min-height:48px;margin-top:3px;border-radius:10px;
+  border:2px solid var(--line);background:var(--bg);color:var(--ink);font:700 18px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;padding:8px 12px}
+.dedit input:disabled{opacity:.5}
+.dedit .ot{display:flex;align-items:center;gap:10px;min-height:44px;font-size:17px;color:var(--ink)}
+.dedit .ot input{width:26px;height:26px}
+.dedit .dwarn{margin:0 0 10px}
 .mbtns{display:flex;gap:8px}
 .mbtns button{flex:1;min-height:46px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:800}
 .mbtns button[type=submit]{background:var(--red);border-color:var(--red);color:#fff}
