@@ -389,6 +389,10 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .dpick .calbtn svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .dpick .calbtn input{position:absolute;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;border:0;opacity:0;cursor:pointer}
 .editpen:disabled,.wknav button:disabled,.dnav button:disabled{opacity:.3;cursor:default}
+.qnote{margin:12px 0;padding:11px 12px;border-radius:12px;border:2px solid #d9a406;background:var(--card);font-size:14.5px}
+.qnote.bad{border-color:var(--red)}
+.qnote .qsub{color:var(--mute);margin:3px 0 8px}
+.qnote button{min-height:40px;margin-right:8px;padding:0 14px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:800}
 
 </style>
 </head>
@@ -1836,6 +1840,7 @@ async function decrypt(text, password){
   data.owner = data.me;
   data.me = data.people.some(p => p.id === me) ? me : '';
   applyPending(data);
+  overlay(data);
   return data;
 }
 /* Duties saved from this phone stay shown until the published data is newer than the save. */
@@ -1845,8 +1850,9 @@ function applyPending(data){
     if (data.days[p.date] && k >= 0) data.days[p.date][k] = p.duty; });
   store.set('fivelink-pending', JSON.stringify(list));
 }
-async function call(body){
-  const r = await fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body)});
+async function call(body, ms){
+  const signal = AbortSignal.timeout ? AbortSignal.timeout(ms || 45000) : undefined;   // a weak signal must not hang
+  const r = await fetch(API, {method:'POST', headers:{'Content-Type':'text/plain;charset=utf-8'}, body:JSON.stringify(body), signal});
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
@@ -1882,6 +1888,7 @@ async function refresh(){
   }catch(e){ msg = 'Could not update – showing the copy saved on this phone.'; }
   busy = false;
   paint();
+  flush(); learn();
 }
 async function sha(text){
   const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -2108,6 +2115,7 @@ function editBox(date){
   return `<form class="dedit">${e.ready ? `<label>Duty number<input id="editDuty" value="${esc(shown(e.duty))}" ${can.duty?'':'disabled'}
       autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20"></label>
     ${can.ot?`<label class="ot"><input type="checkbox" id="editOt" ${e.ot?'checked':''}> OT</label>`:''}` : ''}
+    ${e.offline?'<div class="bnote">No signal – Save keeps it on this phone and sends it later.</div>':''}
     ${e.error?`<div class="dwarn">${esc(e.error)}</div>`:''}
     <div class="mbtns"><button type="button" data-act="cancel">Cancel</button>${
       e.ready?`<button type="submit" ${e.saving?'disabled':''}>${e.saving?'Saving…':'Save'}</button>`:''}</div></form>`;
@@ -2120,12 +2128,17 @@ async function startEdit(){
   const date = lookDate;
   editing = {date, loading:true}; paint();
   try{
-    const out = await call({op:'day', who:session.who, token:session.token, date});
+    const out = await call({op:'day', who:session.who, token:session.token, date}, 8000);
     if (!editing || editing.date !== date) return;
     if (out.login) return expired();
+    const c = waiting()[date];
     editing = out.error ? {date, error:out.error}
-      : {date, ready:true, duty:out.duty, was:out.duty, ot:out.ot};
-  }catch(e){ editing = {date, error:'Could not reach the sheet – check your signal.'}; }
+      : {date, ready:true, ...(c && !c.problem ? offlineDay(date) : {duty:out.duty, was:out.duty, ot:out.ot, wasOt:out.ot})};
+  }catch(e){
+    if (!editing || editing.date !== date) return;
+    const v = offlineDay(date);
+    editing = v ? {date, ready:true, offline:true, ...v} : {date, error:'Could not reach the sheet – check your signal.'};
+  }
   paint();
 }
 /* Show a saved duty at once; the next sync confirms it. */
@@ -2136,6 +2149,87 @@ function keep(date, duty){
   list.push({date, who:R.me, duty, at:new Date().toISOString()});
   store.set('fivelink-pending', JSON.stringify(list));
 }
+/* ---------- offline: a change waits on the phone and is sent when there is signal ---------- */
+let queue = JSON.parse(store.get('fivelink-queue') || '{}');     // {driver: {date: {duty, was, ot, wasOt, problem, server}}}
+let known = JSON.parse(store.get('fivelink-range') || 'null');   // {who, at, days}: the sheet as last read
+let sending = false;
+const waiting = () => (R && queue[R.me]) || {};
+const saveQueue = () => store.set('fivelink-queue', JSON.stringify(queue));
+function overlay(data){
+  const k = data.people.findIndex(p => p.id === data.me);
+  Object.entries(queue[data.me] || {}).forEach(([d,c]) => {
+    if (k >= 0 && data.days[d] && !c.problem && c.duty !== c.was) data.days[d][k] = c.duty;
+  });
+}
+function enqueue(date, duty, was, ot, wasOt){
+  const q = queue[session.who] = queue[session.who] || {}, old = q[date];
+  if (old && !old.problem){ was = old.was; wasOt = old.wasOt; }
+  if (duty === was && ot === wasOt) delete q[date]; else q[date] = {duty, was, ot, wasOt};
+  saveQueue();
+  const k = R.people.findIndex(p => p.id === R.me);
+  if (k >= 0 && R.days[date]) R.days[date][k] = duty;
+}
+function dequeue(date){ if (queue[session.who]){ delete queue[session.who][date]; saveQueue(); } }
+function remember(days){
+  known = {who:session.who, at:Date.now(), days}; store.set('fivelink-range', JSON.stringify(known));
+}
+/* Keep a copy of the editable days, so they can be edited with no signal. */
+async function learn(force){
+  if (!canBulk() || (!force && known && known.who === session.who && Date.now() - known.at < 600e3)) return;
+  try{ const out = await call({op:'range', who:session.who, token:session.token}, 20000); if (out.days) remember(out.days); }catch(e){}
+}
+/* One day as the editor should start: a waiting change first, else the copy kept on the phone. */
+function offlineDay(date){
+  const c = waiting()[date];
+  if (c && !c.problem) return {duty:c.duty, was:c.was, ot:c.ot, wasOt:c.wasOt};
+  const v = known && known.who === session.who && known.days[date];
+  return v ? {duty:v.duty, was:v.duty, ot:v.ot, wasOt:v.ot} : null;
+}
+async function flush(){
+  if (sending || !canBulk()) return;
+  const q = queue[session.who] || {};
+  const items = Object.entries(q).filter(([,c]) => !c.problem).map(([date,c]) => ({date, duty:c.duty, was:c.was, ot:c.ot}));
+  if (!items.length) return;
+  sending = true;
+  try{
+    const out = await call({op:'saveMany', who:session.who, token:session.token, items});
+    if (out.login){ sending = false; return expired(); }
+    for (const r of out.results || []){
+      const c = q[r.date], sent = items.find(i => i.date === r.date);
+      if (!c || c.duty !== sent.duty || c.ot !== sent.ot) continue;        // changed again while sending
+      if (!r.error){ if (sent.duty !== sent.was) keep(r.date, r.duty); delete q[r.date]; }
+      else if (r.stale && sent.duty === sent.was){ c.duty = c.was = r.duty; }  // only the OT tick: goes next round
+      else {                       // not sent: show what the sheet says, the note shows what was entered
+        c.problem = r.error; c.server = r.stale ? r.duty : '';
+        const k = R.people.findIndex(p => p.id === R.me);
+        if (k >= 0 && R.days[r.date]) R.days[r.date][k] = c.server || c.was;
+      }
+    }
+    saveQueue(); learn(true);
+  }catch(e){}
+  sending = false; paint();
+}
+function queueNote(){
+  const all = Object.entries(waiting()).sort();
+  if (!all.length) return '';
+  const day = d => new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+  const what = c => `${esc(shown(c.duty))}${c.ot !== c.wasOt ? (c.ot ? ' · OT' : ' · no OT') : ''}`;
+  const ok = all.filter(([,c]) => !c.problem);
+  return (ok.length ? `<div class="qnote"><b>Waiting to send</b> ${ok.map(([d,c]) => `${day(d)} → ${what(c)}`).join(', ')}
+      <div class="qsub">Sent when FiveLink is open with signal.</div><button data-act="send">Send now</button></div>` : '') +
+    all.filter(([,c]) => c.problem).map(([d,c]) => `<div class="qnote bad"><b>Not sent</b> ${day(d)} → ${what(c)}.
+      <div class="qsub">${c.server ? `The sheet now says ${esc(shown(c.server))}.` : esc(c.problem)}</div>
+      ${c.server ? `<button data-act="qmine" data-q="${d}">Send mine</button>` : ''}<button data-act="qdrop" data-q="${d}">Drop</button></div>`).join('');
+}
+async function settle(date, mine){
+  const c = waiting()[date];
+  if (!c) return;
+  if (mine){ c.was = c.server; delete c.problem; delete c.server; saveQueue(); return flush(); }
+  dequeue(date);
+  try{ R = await decrypt(blob, pass); }catch(e){}
+  paint();
+}
+
 /* ---------- bulk edit in List: change many days, save once ---------- */
 const canBulk = () => !!(API && session && R && R.me && session.who === R.me);
 const bulkItems = () => Object.entries(bulk.rows).filter(([,r]) => r.duty !== r.was || r.ot !== r.wasOt)
@@ -2143,13 +2237,21 @@ const bulkItems = () => Object.entries(bulk.rows).filter(([,r]) => r.duty !== r.
 const saveLabel = () => { const n = bulkItems().length; return bulk.saving ? 'Saving…' : n ? `Save ${n} day${n>1?'s':''}` : 'Save'; };
 async function startBulk(){
   const b = bulk = {loading:true, rows:{}, errors:{}}; paint(); toToday();
+  const fill = days => {
+    for (const [d,v] of Object.entries(days)) b.rows[d] = {duty:v.duty, was:v.duty, ot:v.ot, wasOt:v.ot};
+    for (const [d,c] of Object.entries(waiting())) if (!c.problem) b.rows[d] = {duty:c.duty, was:c.was, ot:c.ot, wasOt:c.wasOt};
+  };
   try{
-    const out = await call({op:'range', who:session.who, token:session.token});
+    const out = await call({op:'range', who:session.who, token:session.token}, 8000);
     if (bulk !== b) return;
     if (out.login) return expired();
     if (out.error) b.error = out.error === 'Unknown request.' ? 'Update the Google script first (deploy a new version).' : out.error;
-    else for (const [d,v] of Object.entries(out.days)) b.rows[d] = {duty:v.duty, was:v.duty, ot:v.ot, wasOt:v.ot};
-  }catch(e){ if (bulk !== b) return; b.error = 'Could not reach the sheet – check your signal.'; }
+    else { remember(out.days); fill(out.days); }
+  }catch(e){
+    if (bulk !== b) return;
+    if (known && known.who === session.who){ b.offline = true; fill(known.days); }
+    else b.error = 'Could not reach the sheet – check your signal.';
+  }
   b.loading = false; paint(); toToday();
 }
 async function saveBulk(){
@@ -2170,6 +2272,7 @@ async function saveBulk(){
           b.errors[r.date] = r.error;
           if (r.stale){ row.duty = row.was = r.duty; row.ot = row.wasOt = r.ot; }
         }else{
+          dequeue(r.date);
           if (sent.duty !== sent.was) keep(r.date, r.duty);
           row.duty = row.was = r.duty; row.ot = row.wasOt = r.ot;
           if (r.team !== 'ok') warn = 'Saved to your own sheet. ' + r.team;
@@ -2180,7 +2283,10 @@ async function saveBulk(){
       if (bad) b.error = `${bad} day${bad>1?'s were':' was'} not saved – see the red rows.`;
       else if (bulk === b) bulk = null;
     }
-  }catch(err){ b.error = 'Not confirmed – check your signal, then close and reopen Edit before saving again.'; }
+  }catch(err){
+    items.forEach(i => enqueue(i.date, i.duty, i.was, i.ot, b.rows[i.date].wasOt));
+    if (bulk === b) bulk = null;
+  }
   b.saving = false; paint();
 }
 async function saveEdit(){
@@ -2196,10 +2302,11 @@ async function saveEdit(){
       if (out.stale){ e.duty = e.was = out.duty; e.ot = out.ot; }
     }else{
       keep(e.date, out.duty);
+      dequeue(e.date);
       editing = null;
       msg = out.team === 'ok' ? '' : 'Saved to your own sheet. ' + out.team;
     }
-  }catch(err){ e.error = 'Not confirmed – check your signal, then reopen Edit before saving again.'; }
+  }catch(err){ enqueue(e.date, e.duty.trim(), e.was, e.ot, e.wasOt); editing = null; }
   if (editing) editing.saving = false;
   paint();
 }
@@ -2230,10 +2337,10 @@ function listView(){
   const cols = e ? `<th>Date</th><th>Duty</th>${otCol?'<th>OT</th>':''}` : '<th>Date</th><th>Duty</th><th>On</th><th>Off</th>';
   const pen = canBulk() && !e ? `<button class="editpen" data-act="bulk" aria-label="Edit many duties">${PEN}</button>` : '';
   const foot = !e ? '<button class="totoday" data-act="today">Today</button>' : `<div class="bbar">
-      ${e.loading?'<div class="bnote">Reading the sheet…</div>':''}${e.error?`<div class="dwarn">${esc(e.error)}</div>`:''}
+      ${e.loading?'<div class="bnote">Reading the sheet…</div>':''}${e.offline?'<div class="bnote">No signal – Save keeps changes on this phone and sends them later.</div>':''}${e.error?`<div class="dwarn">${esc(e.error)}</div>`:''}
       <div class="mbtns"><button type="button" data-act="bcancel" ${e.saving?'disabled':''}>Cancel</button>
       <button type="button" data-act="bsave" ${e.loading||e.saving?'disabled':''}>${saveLabel()}</button></div></div>`;
-  return `<div class="dbar lbar">${dutyBar()}${pen}</div>
+  return `<div class="dbar lbar">${dutyBar()}${pen}</div>${queueNote()}
     <table class="mine${e?' bulk':''}"><thead><tr>${cols}</tr></thead><tbody>${rows}</tbody></table>
     ${foot}${freshness()}`;
 }
@@ -2244,7 +2351,7 @@ function toToday(){
 function dutyView(){
   if (listMode) return listView();
   const mine = myDuty(lookDate);
-  return `<div class="dbar">${dutyBar()}${weekNav(lookDate)}</div>
+  return `<div class="dbar">${dutyBar()}${weekNav(lookDate)}</div>${queueNote()}
     <div class="dsum dtitle"><span>My duty · ${esc(nice(lookDate))}</span>${editPen(lookDate)}</div>
     ${editBox(lookDate)}
     ${mine.kind==='none' ? '<div class="drow"><div class="dhead">No roster for this date in the sheet.</div></div>' : dutyCard(mine)}
@@ -2310,7 +2417,7 @@ async function logIn(who, typed){
   if (out.error){ asking.busy = false; return paintProfile(out.error); }
   session = {who, token:out.token}; store.set('fivelink-session', JSON.stringify(session));
   store.set('fivelink-me', who); asking = null; editing = bulk = null; open = {}; paintProfile();
-  if (R && pass === out.key){ R.me = who; return show(tab); }
+  if (R && pass === out.key){ R.me = who; show(tab); flush(); return learn(true); }
   blob = null; store.del('fivelink-roster'); R = null;
   await unlock(out.key);
 }
@@ -2320,8 +2427,9 @@ $('profile').addEventListener('click', e => {
   if (!b) return;
   if (b.dataset.p === 'close'){ asking = null; paintProfile(); }
   else if (b.dataset.p === 'logout'){
+    if (Object.values(queue).some(q => Object.keys(q).length) && !confirm('Changes not yet sent will be lost. Log out?')) return;
     /* forget everything private on this phone, then start again from the lock screen */
-    ['pass','roster','me','session','pending','mine-conf','mine','mine-at'].forEach(k => store.del('fivelink-' + k));
+    ['pass','roster','me','session','pending','queue','range','mine-conf','mine','mine-at'].forEach(k => store.del('fivelink-' + k));
     location.reload();
   }
   else if (b.dataset.p === 'back'){ asking = {who:null}; paintProfile(); }
@@ -2388,6 +2496,9 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.act === 'cancel'){ editing = null; paint(); }
     else if (b.dataset.act === 'today') toToday();
     else if (b.dataset.act === 'bulk') startBulk();
+    else if (b.dataset.act === 'send') flush();
+    else if (b.dataset.act === 'qmine') settle(b.dataset.q, true);
+    else if (b.dataset.act === 'qdrop') settle(b.dataset.q, false);
     else if (b.dataset.act === 'bsave') saveBulk();
     else if (b.dataset.act === 'bcancel'){ bulk = null; msg = ''; paint(); toToday(); }
     else if (b.dataset.view){ listMode = b.dataset.view === 'list'; editing = bulk = null; store.set('fivelink-duty-view', b.dataset.view); window.scrollTo(0,0); paint(); if (listMode) toToday(); }
@@ -2429,6 +2540,8 @@ document.querySelector('.tabs').addEventListener('click', e => {
     if (v) unlock(v, true);
   });
 });
+window.addEventListener('online', () => { flush(); if (pass) refresh(); });
+setInterval(() => { if (!document.hidden) flush(); }, 30000);
 /* A home-screen app stays alive for days: move "today" on and re-check the data. */
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;

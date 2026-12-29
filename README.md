@@ -210,6 +210,8 @@ convenience lock only: the data is protected by the passcode, not by profile pas
 account, checks each driver's password, hands the app its data key and writes the sheets: a
 driver's own column in "Roster Duty" (from today on) and, for the owner, Duty and the OT tick in
 "My Roster". In List, the pen button edits many days and saves them together.
+With no signal a save waits on the phone and is sent when the app is next open online; a day that
+changed in the meantime is shown for the driver to decide.
 The same trigger keeps the owner's two sheets together from today on: whichever of My Roster and
 the LY column changed is copied to the other (AL/SL/ARD count as RD, and AL, SL or ARD
 is written to the team sheet as RD for everyone, and shown as RD in the app). Changes coming from the team
