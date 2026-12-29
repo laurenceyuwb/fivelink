@@ -1746,7 +1746,21 @@ load(); paintButtons(); render();
 /* Register the service worker when served over http(s) — this is what caches the
    whole app on the phone so it opens with no signal. Harmless (and skipped) on file://. */
 if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0){
-  navigator.serviceWorker.register('sw.js').catch(function(){});
+  /* A new version takes over by itself: look for one each time the app comes back to the front,
+     and reload once it is in place (later, if something is being typed). */
+  var hadWorker = !!navigator.serviceWorker.controller, swapped = false;
+  navigator.serviceWorker.addEventListener('controllerchange', function(){
+    if (!hadWorker || swapped) return;
+    swapped = true;
+    var el = document.activeElement;
+    if (!(el && el.tagName === 'INPUT') && !document.querySelector('.dedit')) return location.reload();
+    document.addEventListener('visibilitychange', function(){ if (document.hidden) location.reload(); });
+  });
+  navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(function(reg){
+    document.addEventListener('visibilitychange', function(){
+      if (!document.hidden) reg.update().catch(function(){});
+    });
+  }).catch(function(){});
 }
 
 /* Duty lookup and team roster tabs. The data is published encrypted on the repo's
