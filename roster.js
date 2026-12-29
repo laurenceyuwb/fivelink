@@ -137,9 +137,10 @@ function card(date, duty){
   const v = ver && ver.cards[duty];
   return v ? pack(v, `Baseline card from ${nice(ver.from)}`, '', '') : null;
 }
-/* AL is shown as RD to everyone. The sheets keep AL: a box that still reads RD is left as it was. */
-const shown = c => /^AL$/i.test((c||'').trim()) ? 'RD' : c;
-const typed = (v, was) => v === 'RD' && /^AL$/i.test(was) ? was : v;
+/* Leave (AL, SL, ARD) is shown as RD to everyone. A box that still reads RD leaves the sheet as it was. */
+const LEAVE = /^(AL|SL|ARD)$/i;
+const shown = c => LEAVE.test((c||'').trim()) ? 'RD' : c;
+const typed = (v, was) => v === 'RD' && LEAVE.test(was) ? was : v;
 function info(date, code){
   const c = (shown(code)||'').trim();
   if (!c) return {code:'—', kind:'none'};

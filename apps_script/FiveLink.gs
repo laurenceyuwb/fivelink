@@ -235,8 +235,9 @@ function apply_(who, items) {
     const i = t.dates.indexOf(p.date);
     if (i < 0 || !(who in t.cols)) { p.team = 'The team sheet has no row for this date.'; return; }
     map[p.date + '|' + who] = who;
-    props.setProperty('v_' + p.date + '|' + who, p.duty);
-    cells.push([i, owner ? public_(p.duty) : p.duty]);
+    props.setProperty('v_' + p.date + '|' + who, public_(p.duty));
+    cells.push([i, public_(p.duty)]);
+    if (!owner) p.duty = public_(p.duty);
   });
   if (cells.length) {
     writeManual_(t, map);                               // mark first, so the other updater sees it
@@ -252,8 +253,8 @@ function same_(mine, team) {
   const a = mine.toUpperCase(), b = team.toUpperCase();
   return a === b || (b === 'RD' && ['AL', 'SL', 'ARD'].indexOf(a) >= 0);
 }
-/* Leave stays private: colleagues see the owner's AL or SL as RD on the team sheet. */
-const public_ = duty => /^(AL|SL)$/i.test(duty) ? 'RD' : duty;
+/* Leave stays private: AL, SL and ARD go on the team sheet as RD, whoever's they are. */
+const public_ = duty => /^(AL|SL|ARD)$/i.test(duty) ? 'RD' : duty;
 function guard() {
   try { locked_(run_); }
   catch (err) {                        // say so, at most every 6 hours, rather than stop quietly
@@ -279,7 +280,7 @@ function run_() {
     const [date, who] = k.split('|'), i = t.dates.indexOf(date);
     if (who === OWNER || date < from || i < 0 || !(who in t.cols)) return;
     const c = t.cols[who], was = t.shown[i][c].trim(), held = props.getProperty('v_' + k);
-    const want = held || was;          // initials typed by hand: hold the duty as it is now
+    const want = public_(held || was); // initials typed by hand: hold the duty as it is now
     if (want !== held) props.setProperty('v_' + k, want);
     if (was !== want) {
       t.tab.getRange(i + 1, c + 1).setValue(want);
