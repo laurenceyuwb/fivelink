@@ -69,29 +69,22 @@ header .t{font-size:21px;font-weight:800;letter-spacing:.3px;line-height:1}
 
 /* ---------- pickers ---------- */
 .pick{
-  display:flex; flex-direction:column; gap:10px;
-  background:var(--card); border-radius:14px; padding:14px;
-  margin-top:14px; box-shadow:var(--shadow);
+  display:grid; grid-template-columns:minmax(0,1fr) 58px minmax(0,1fr); gap:10px;
+  margin-top:14px;
 }
-.pbtn{
-  display:flex; align-items:center; gap:12px; width:100%;
-  min-height:60px; padding:10px 14px; text-align:left;
-  background:var(--bg); border:2px solid var(--line); border-radius:11px;
+.pbtn,.swapbtn,.clearbtn{
+  background:var(--card); border:2px solid var(--line); border-radius:14px;
   color:var(--ink); font:inherit; cursor:pointer;
 }
-.pbtn:active{border-color:var(--red)}
-.pbtn .lab{font-size:11.5px;font-weight:800;letter-spacing:1.1px;color:var(--mute);width:46px;flex:none}
-.pbtn .val{flex:1;min-width:0}
-.pbtn .code{font-weight:800;font-size:19px;font-variant-numeric:tabular-nums}
-.pbtn .name{font-size:14px;color:var(--mute);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.pbtn .empty{color:var(--mute);font-size:16.5px}
-.pbtn .chev{color:var(--mute);font-size:20px;flex:none}
-.rowtools{display:flex;gap:10px}
-.rowtools button{
-  flex:1;min-height:46px;border-radius:10px;border:2px solid var(--line);
-  background:var(--card);color:var(--ink);font:600 15px/1 inherit;cursor:pointer;
-}
-.rowtools button:active{background:var(--bg)}
+.pbtn:active,.swapbtn:active,.clearbtn:active{border-color:var(--red)}
+.pbtn{display:flex;flex-direction:column;justify-content:center;gap:2px;min-height:76px;padding:10px 12px;text-align:left}
+.pbtn .lab{font-size:13px;color:var(--mute)}
+.pbtn .val{line-height:1.25;overflow-wrap:anywhere}
+.pbtn .name{font-weight:800;font-size:17px}
+.pbtn .code{font-weight:800;font-size:13.5px;color:var(--mute);white-space:nowrap}
+.pbtn .empty{color:var(--mute);font-size:15px}
+.swapbtn{display:flex;align-items:center;justify-content:center;color:var(--tms)}
+.clearbtn{grid-column:1/-1;min-height:56px;margin-top:4px;color:var(--tms);font-size:17px}
 
 /* ---------- results ---------- */
 .sec{margin-top:20px}
@@ -292,19 +285,17 @@ footer .disc{background:var(--warn-bg);color:var(--warn);border-radius:10px;padd
 
   <div class="pick">
     <button class="pbtn" id="btnFrom" onclick="openPicker('from')">
-      <span class="lab">FROM</span>
-      <span class="val"><span class="empty">Tap to choose your location</span></span>
-      <span class="chev">›</span>
+      <span class="lab">From</span>
+      <span class="val"><span class="empty">Choose location</span></span>
+    </button>
+    <button class="swapbtn" onclick="swap()" aria-label="Swap From and To">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h17M16 4l4 4-4 4M21 16H4M8 12l-4 4 4 4"/></svg>
     </button>
     <button class="pbtn" id="btnTo" onclick="openPicker('to')">
-      <span class="lab">TO</span>
-      <span class="val"><span class="empty">Tap to choose destination</span></span>
-      <span class="chev">›</span>
+      <span class="lab">To</span>
+      <span class="val"><span class="empty">Choose destination</span></span>
     </button>
-    <div class="rowtools">
-      <button onclick="swap()">⇅&nbsp; Swap</button>
-      <button onclick="clearAll()">Clear</button>
-    </div>
+    <button class="clearbtn" onclick="clearAll()">× Reset</button>
   </div>
 
   <div id="results"></div>
@@ -1586,11 +1577,11 @@ function choose(code){
   save();
 }
 function paintButtons(){
-  [['from','btnFrom','Tap to choose your location'],
-   ['to','btnTo','Tap to choose destination']].forEach(([k, id, ph]) => {
+  [['from','btnFrom','Choose location'],
+   ['to','btnTo','Choose destination']].forEach(([k, id, ph]) => {
     const v = sel[k];
     $(id).querySelector('.val').innerHTML = v
-      ? `<span class="code">${esc(v)}</span> <span class="name">${esc(pointLabel(v))}</span>`
+      ? `<span class="name">${esc(pointLabel(v))}</span> <span class="code">${esc(v)}</span>`
       : `<span class="empty">${ph}</span>`;
   });
 }
