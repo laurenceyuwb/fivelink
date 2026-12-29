@@ -109,3 +109,4 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .wknav .today{border-color:var(--red);color:var(--red)}
 .wknav .on{background:var(--red);border-color:var(--red);color:#fff}
 .wknav .on small{color:#fff}
+.dgrid.vs{border-top:0}

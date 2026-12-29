@@ -201,8 +201,30 @@ function lookResult(){
     return `<div class="dwarn">No card for <b>${esc(q)}</b> on ${esc(nice(lookDate))}.${
       special?' Numbers starting 5–9 are special cards – it may not have been published or read yet.':''}</div>`;
   }
-  return found.map(i => `<div class="drow" style="margin-top:12px"><div class="dhead">
-      <span class="dcode${i.kind==='off'?' off':''}">${esc(i.code)}</span>${times(i)}</div>${grid(i)}</div>`).join('');
+  const mine = myDuty(lookDate);
+  return found.map(i => versus(mine, i) + `<div style="margin-top:12px">${dutyCard(i)}</div>`).join('');
+}
+function dutyCard(i){
+  return `<div class="drow"><div class="dhead"><span class="dcode${i.kind==='off'?' off':''}">${esc(i.code)}</span>${times(i)}</div>${grid(i)}</div>`;
+}
+function myDuty(date){
+  const k = R.people.findIndex(p => p.id === R.me);
+  return info(date, R.days[date] && k >= 0 ? R.days[date][k] : '');
+}
+/* How the searched duty differs from mine that day, to help decide on a swap. */
+function versus(mine, other){
+  const a = mine.d, b = other.d;
+  if (!a || !b) return '';
+  const diff = (k,label,clock) => {
+    const x = mins(a[k]), y = mins(b[k]);
+    if (x===null || y===null) return '';
+    let n = y - x;
+    if (clock) n = ((n + 2160) % 1440) - 720;          // nearest way round midnight
+    const word = !n ? 'same' : clock ? (n<0?'earlier':'later') : (n<0?'less':'more');
+    return `<div><span>${label}</span><b>${n?hm(Math.abs(n))+' ':''}${word}</b></div>`;
+  };
+  const body = diff('on','Sign On',true) + diff('off','Sign Off',true) + diff('paid','Paid Time',false);
+  return body ? `<div class="dsum">${esc(other.code)} compared with my ${esc(mine.code)}</div><div class="drow"><div class="dgrid vs">${body}</div></div>` : '';
 }
 /* Duty tab: previous week, the seven days Monday to Sunday, next week. */
 function weekNav(d){
@@ -214,8 +236,11 @@ function weekNav(d){
     <input type="date" value="${d}" aria-label="Date">`;
 }
 function dutyView(){
-  return `<div class="dbar">${weekNav(lookDate)}
-    <label for="dutyNo">DUTY NUMBER</label>
+  const mine = myDuty(lookDate);
+  return `<div class="dbar">${weekNav(lookDate)}</div>
+    <div class="dsum">My duty · ${esc(nice(lookDate))}</div>
+    ${mine.kind==='none' ? '<div class="drow"><div class="dhead">No roster for this date in the sheet.</div></div>' : dutyCard(mine)}
+    <div class="dbar"><label for="dutyNo">SEARCH ANOTHER DUTY</label>
     <input id="dutyNo" value="${esc(lookDuty)}" placeholder="e.g. TD5028 or 5028" autocapitalize="characters"
       autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
     <div id="lookOut">${lookResult()}</div>${freshness()}`;
