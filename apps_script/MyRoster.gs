@@ -83,7 +83,7 @@ function team_() {
   const values = tab.getDataRange().getValues();
   for (let i = 0; i < values.length; i++) {
     if (String(values[i][0]).trim() !== 'Date') continue;
-    const col = values[i].findIndex(h => new RegExp('^' + ME + '\\s*\\(').test(String(h).trim()));
+    const col = values[i].findIndex(h => new RegExp('^' + ME + '\\s*(\\(|$)').test(String(h).trim()));
     if (col < 0) break;
     return {tab: tab, values: values, col: col + 1, tz: sheet.getSpreadsheetTimeZone()};
   }

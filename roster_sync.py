@@ -83,10 +83,10 @@ def read_team(wb):
         if not cols:
             if row and text(row[0]) == "Date":
                 for i, c in enumerate(row):
-                    m = re.match(r"^([A-Z]{2,3})\s*\(([^)]*)\)", text(c))
+                    m = re.fullmatch(r"([A-Z]{2,3})\s*(?:\(([^)]*)\))?", text(c))
                     if m:
                         cols.append(i)
-                        people.append({"id": m[1], "line": m[2]})
+                        people.append({"id": m[1], "line": m[2] or ""})
             continue
         d = day(row[0]) if row else None
         if d:
