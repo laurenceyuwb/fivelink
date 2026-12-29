@@ -1619,7 +1619,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0){
     if (!hadWorker || swapped) return;
     swapped = true;
     var el = document.activeElement;
-    if (!(el && el.tagName === 'INPUT') && !document.querySelector('.dedit')) return location.reload();
+    if (!(el && el.tagName === 'INPUT') && !document.querySelector('.dedit, .bulk')) return location.reload();
     document.addEventListener('visibilitychange', function(){ if (document.hidden) location.reload(); });
   });
   navigator.serviceWorker.register('sw.js', {updateViaCache:'none'}).then(function(reg){

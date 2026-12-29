@@ -209,6 +209,7 @@ convenience lock only: the data is protected by the passcode, not by profile pas
 `apps_script/FiveLink.gs`, filled in by `tools/make_script.py` and deployed by the `writer`
 account, checks each driver's password, hands the app its data key and writes the sheets: a
 driver's own column in "Roster Duty" (from today on) and, for the owner, Duty and the OT tick in
-"My Roster". A "Manual" tab, laid out like "Roster Duty", says who set each duty: `muse` (the automatic update
+"My Roster". In List, the pen button edits many days and saves them together.
+A "Manual" tab, laid out like "Roster Duty", says who set each duty: `muse` (the automatic update
 may change it) or a driver's initials (a person set it); a 30-minute trigger puts a person's duty back
 if it is overwritten. Vacancies are published unencrypted as `jobs.json`.

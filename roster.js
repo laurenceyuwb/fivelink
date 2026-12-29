@@ -17,7 +17,7 @@ let R = null, blob = store.get('fivelink-roster'), pass = store.get('fivelink-pa
 let msg = '', tab = store.get('fivelink-tab') || 'duty';
 let teamDate = today(), lookDate = today(), lookDuty = store.get('fivelink-duty') || '';
 let seenToday = today(), open = {}, mode = store.get('fivelink-team') || 'day';
-let listMode = store.get('fivelink-duty-view') === 'list', editing = null;
+let listMode = store.get('fivelink-duty-view') === 'list', editing = null, bulk = null;
 let session = JSON.parse(store.get('fivelink-session') || 'null');      // {who, token}
 let names = JSON.parse(store.get('fivelink-names') || '[]');
 let jobs = JSON.parse(store.get('fivelink-jobs') || 'null');
@@ -294,10 +294,11 @@ function editable(date){
   const duty = date >= today(), ot = R.me === R.owner && date >= shift(today(), -7);
   return duty || ot ? {duty, ot} : null;
 }
+const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg>';
 /* The pen beside the day's title; the form it opens sits under that line. */
 function editPen(date){
   if (!editable(date) || (editing && editing.date === date)) return '';
-  return `<button class="editpen" data-act="edit" aria-label="Edit duty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg></button>`;
+  return `<button class="editpen" data-act="edit" aria-label="Edit duty">${PEN}</button>`;
 }
 function editBox(date){
   const can = editable(date);
@@ -313,7 +314,7 @@ function editBox(date){
       e.ready?`<button type="submit" ${e.saving?'disabled':''}>${e.saving?'Saving…':'Save'}</button>`:''}</div></form>`;
 }
 function expired(){
-  session = editing = null; store.del('fivelink-session');
+  session = editing = bulk = null; store.del('fivelink-session');
   msg = ''; asking = {who:R ? R.me : null}; paint(); paintProfile('Please log in again.');
 }
 async function startEdit(){
@@ -328,6 +329,61 @@ async function startEdit(){
   }catch(e){ editing = {date, error:'Could not reach the sheet – check your signal.'}; }
   paint();
 }
+/* Show a saved duty at once; the next sync confirms it. */
+function keep(date, duty){
+  const k = R.people.findIndex(p => p.id === R.me);
+  if (R.days[date]) R.days[date][k] = duty;
+  const list = JSON.parse(store.get('fivelink-pending') || '[]').filter(p => !(p.date===date && p.who===R.me));
+  list.push({date, who:R.me, duty, at:new Date().toISOString()});
+  store.set('fivelink-pending', JSON.stringify(list));
+}
+/* ---------- bulk edit in List: change many days, save once ---------- */
+const canBulk = () => !!(API && session && R && R.me && session.who === R.me);
+const bulkItems = () => Object.entries(bulk.rows).filter(([,r]) => r.duty !== r.was || r.ot !== r.wasOt)
+  .map(([date,r]) => ({date, duty:r.duty, was:r.was, ot:r.ot}));
+const saveLabel = () => { const n = bulkItems().length; return bulk.saving ? 'Saving…' : n ? `Save ${n} day${n>1?'s':''}` : 'Save'; };
+async function startBulk(){
+  const b = bulk = {loading:true, rows:{}, errors:{}}; paint(); toToday();
+  try{
+    const out = await call({op:'range', who:session.who, token:session.token});
+    if (bulk !== b) return;
+    if (out.login) return expired();
+    if (out.error) b.error = out.error === 'Unknown request.' ? 'Update the Google script first (deploy a new version).' : out.error;
+    else for (const [d,v] of Object.entries(out.days)) b.rows[d] = {duty:v.duty, was:v.duty, ot:v.ot, wasOt:v.ot};
+  }catch(e){ if (bulk !== b) return; b.error = 'Could not reach the sheet – check your signal.'; }
+  b.loading = false; paint(); toToday();
+}
+async function saveBulk(){
+  const b = bulk;
+  if (!b || b.saving || b.loading) return;
+  const items = bulkItems();
+  if (!items.length){ bulk = null; return paint(); }
+  b.saving = true; b.error = ''; b.errors = {}; paint();
+  try{
+    const out = await call({op:'saveMany', who:session.who, token:session.token, items});
+    if (out.login) return expired();
+    if (out.error) b.error = out.error;
+    else{
+      let warn = '';
+      for (const r of out.results){
+        const row = b.rows[r.date], sent = items.find(i => i.date === r.date);
+        if (r.error){
+          b.errors[r.date] = r.error;
+          if (r.stale){ row.duty = row.was = r.duty; row.ot = row.wasOt = r.ot; }
+        }else{
+          if (sent.duty !== sent.was) keep(r.date, r.duty);
+          row.duty = row.was = r.duty; row.ot = row.wasOt = r.ot;
+          if (r.team !== 'ok') warn = 'Saved to your own sheet. ' + r.team;
+        }
+      }
+      msg = warn;
+      const bad = Object.keys(b.errors).length;
+      if (bad) b.error = `${bad} day${bad>1?'s were':' was'} not saved – see the red rows.`;
+      else if (bulk === b) bulk = null;
+    }
+  }catch(err){ b.error = 'Not confirmed – check your signal, then close and reopen Edit before saving again.'; }
+  b.saving = false; paint();
+}
 async function saveEdit(){
   const e = editing;
   if (!e || e.saving) return;
@@ -340,11 +396,7 @@ async function saveEdit(){
       e.error = out.error;
       if (out.stale){ e.duty = e.was = out.duty; e.ot = out.ot; }
     }else{
-      const k = R.people.findIndex(p => p.id === R.me);
-      if (R.days[e.date]) R.days[e.date][k] = out.duty;
-      const list = JSON.parse(store.get('fivelink-pending') || '[]').filter(p => !(p.date===e.date && p.who===R.me));
-      list.push({date:e.date, who:R.me, duty:out.duty, at:new Date().toISOString()});
-      store.set('fivelink-pending', JSON.stringify(list));
+      keep(e.date, out.duty);
       editing = null;
       msg = out.team === 'ok' ? '' : 'Saved to your own sheet. ' + out.team;
     }
@@ -357,21 +409,37 @@ function listView(){
   const k = R.people.findIndex(p => p.id === R.me), t = today();
   let month = '';
   const from = shift(t, -((new Date(t+'T12:00:00').getDay()+6)%7) - 7);  // Monday of last week
+  const e = bulk, otCol = !!e && R.me === R.owner;
   const rows = Object.keys(R.days).filter(d => d >= from).sort().map(d => {
     const i = info(d, k >= 0 ? R.days[d][k] : ''), at = new Date(d+'T12:00:00');
     const m = at.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
     const head = m !== month ? `<tr class="month"><td colspan="4">${esc(month = m)}</td></tr>` : '';
-    return `${head}<tr class="day${d===t?' now':''}${d<t?' past':''}${redDay(d)?' hol':''}${at.getDay()===1?' mon':''}" data-go="${d}">
-      <th>${at.toLocaleDateString('en-GB',{weekday:'short'})} ${at.getDate()}</th>
-      <td class="mduty${i.kind==='off'?' x':''}">${esc(/^(SP|SB)\d*_/.test(i.code) ? i.code.split('_')[0] : i.code)}</td>
+    const cls = `day${d===t?' now':''}${d<t?' past':''}${redDay(d)?' hol':''}${at.getDay()===1?' mon':''}`;
+    const th = `<th>${at.toLocaleDateString('en-GB',{weekday:'short'})} ${at.getDate()}</th>`;
+    const code = esc(/^(SP|SB)\d*_/.test(i.code) ? i.code.split('_')[0] : i.code);
+    const plain = `<td class="mduty${i.kind==='off'?' x':''}">${code}</td>`;
+    if (!e) return `${head}<tr class="${cls}" data-go="${d}">${th}${plain}
       <td>${esc(i.d ? i.d.on : '')}</td><td>${esc(i.d ? i.d.off : '')}</td></tr>`;
+    const r = e.rows[d], otOk = otCol && r && d >= shift(t,-7);
+    const duty = r && d >= t ? `<td><input class="bduty" data-d="${d}" value="${esc(r.duty)}" ${e.saving?'disabled':''}
+        aria-label="Duty ${esc(nice(d))}" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20"></td>` : plain;
+    const ot = otCol ? `<td class="bot">${otOk?`<input type="checkbox" data-o="${d}" aria-label="OT ${esc(nice(d))}" ${r.ot?'checked':''} ${e.saving?'disabled':''}>`:''}</td>` : '';
+    const bad = e.errors[d];
+    return `${head}<tr class="${cls}${bad?' bad':''}" data-row="${d}">${th}${duty}${ot}</tr>${
+      bad?`<tr class="why"><td colspan="3">${esc(bad)}</td></tr>`:''}`;
   }).join('');
-  return `<div class="dbar">${dutyBar()}</div>
-    <table class="mine"><thead><tr><th>Date</th><th>Duty</th><th>On</th><th>Off</th></tr></thead><tbody>${rows}</tbody></table>
-    <button class="totoday" data-act="today">Today</button>${freshness()}`;
+  const cols = e ? `<th>Date</th><th>Duty</th>${otCol?'<th>OT</th>':''}` : '<th>Date</th><th>Duty</th><th>On</th><th>Off</th>';
+  const pen = canBulk() && !e ? `<button class="editpen" data-act="bulk" aria-label="Edit many duties">${PEN}</button>` : '';
+  const foot = !e ? '<button class="totoday" data-act="today">Today</button>' : `<div class="bbar">
+      ${e.loading?'<div class="bnote">Reading the sheet…</div>':''}${e.error?`<div class="dwarn">${esc(e.error)}</div>`:''}
+      <div class="mbtns"><button type="button" data-act="bcancel" ${e.saving?'disabled':''}>Cancel</button>
+      <button type="button" data-act="bsave" ${e.loading||e.saving?'disabled':''}>${saveLabel()}</button></div></div>`;
+  return `<div class="dbar lbar">${dutyBar()}${pen}</div>
+    <table class="mine${e?' bulk':''}"><thead><tr>${cols}</tr></thead><tbody>${rows}</tbody></table>
+    ${foot}${freshness()}`;
 }
 function toToday(){
-  const hit = $('view-duty').querySelector(`[data-go="${today()}"]`);
+  const hit = $('view-duty').querySelector(`[data-go="${today()}"],[data-row="${today()}"]`);
   if (hit) hit.scrollIntoView({block:'center'});
 }
 function dutyView(){
@@ -442,7 +510,7 @@ async function logIn(who, typed){
   if (!asking) return;
   if (out.error){ asking.busy = false; return paintProfile(out.error); }
   session = {who, token:out.token}; store.set('fivelink-session', JSON.stringify(session));
-  store.set('fivelink-me', who); asking = null; editing = null; open = {}; paintProfile();
+  store.set('fivelink-me', who); asking = null; editing = bulk = null; open = {}; paintProfile();
   if (R && pass === out.key){ R.me = who; return show(tab); }
   blob = null; store.del('fivelink-roster'); R = null;
   await unlock(out.key);
@@ -491,6 +559,7 @@ function paint(){
     return;
   }
   if (a && a.id === 'editDuty' && editing && !editing.saving) return;
+  if (a && a.classList.contains('bduty') && bulk && !bulk.saving) return;
   el.innerHTML = tab === 'jobs' ? jobsView() : !R ? lockView() : tab === 'team' ? teamView() : dutyView();
 }
 function show(name){
@@ -517,7 +586,10 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.act === 'edit') startEdit();
     else if (b.dataset.act === 'cancel'){ editing = null; paint(); }
     else if (b.dataset.act === 'today') toToday();
-    else if (b.dataset.view){ listMode = b.dataset.view === 'list'; editing = null; store.set('fivelink-duty-view', b.dataset.view); window.scrollTo(0,0); paint(); if (listMode) toToday(); }
+    else if (b.dataset.act === 'bulk') startBulk();
+    else if (b.dataset.act === 'bsave') saveBulk();
+    else if (b.dataset.act === 'bcancel'){ bulk = null; msg = ''; paint(); toToday(); }
+    else if (b.dataset.view){ listMode = b.dataset.view === 'list'; editing = bulk = null; store.set('fivelink-duty-view', b.dataset.view); window.scrollTo(0,0); paint(); if (listMode) toToday(); }
     else if (b.dataset.mode){ mode = b.dataset.mode; store.set('fivelink-team', mode); paint(); }
     else if (b.dataset.day){
       teamDate = b.dataset.day; mode = 'day'; store.set('fivelink-team', mode);
@@ -536,6 +608,12 @@ document.querySelector('.tabs').addEventListener('click', e => {
   el.addEventListener('input', e => {
     if (editing && e.target.id === 'editDuty') editing.duty = e.target.value.toUpperCase();
     if (editing && e.target.id === 'editOt') editing.ot = e.target.checked;
+    if (bulk && (e.target.dataset.d || e.target.dataset.o)){
+      const t = e.target, row = bulk.rows[t.dataset.d || t.dataset.o];
+      if (t.dataset.d) row.duty = t.value.trim().toUpperCase(); else row.ot = t.checked;
+      el.querySelector('[data-act=bsave]').textContent = saveLabel();
+      return;
+    }
     if (e.target.id !== 'dutyNo') return;
     lookDuty = e.target.value; store.set('fivelink-duty', lookDuty);
     $('lookOut').innerHTML = lookResult();

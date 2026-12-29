@@ -23,6 +23,8 @@ function doPost(e) {
     else if (!LOGINS[q.who] || q.token !== token_(q.who)) out = {error: 'Please log in again.', login: true};
     else if (q.op === 'day') out = day_(q);
     else if (q.op === 'save') out = locked_(() => save_(q));
+    else if (q.op === 'range') out = range_(q);
+    else if (q.op === 'saveMany') out = locked_(() => ({results: apply_(q.who, (q.items || []).slice(0, 400))}));
     else out = {error: 'Unknown request.'};
   } catch (err) { out = {error: String(err.message || err)}; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
@@ -100,7 +102,7 @@ function mine_() {
   });
   const tz = ss.getSpreadsheetTimeZone();
   const dates = tab.getRange(2, col.Date, tab.getLastRow() - 1, 1).getValues().map(r => iso_(r[0], tz));
-  return {tab: tab, col: col, row: date => { const i = dates.indexOf(date); return i < 0 ? 0 : i + 2; }};
+  return {tab: tab, col: col, dates: dates, row: date => { const i = dates.indexOf(date); return i < 0 ? 0 : i + 2; }};
 }
 const cell_ = (m, row, name) => m.tab.getRange(row, m.col[name]).getDisplayValues()[0][0].trim();
 
@@ -155,33 +157,84 @@ function day_(q) {
   const n = now_(q.who, q.date);
   return {duty: n.duty, ot: !!n.ot};
 }
-function save_(q) {
-  assertWriter_();
-  const who = q.who, date = String(q.date), today = today_(), n = now_(who, date);
-  const duty = String(q.duty || '').trim().toUpperCase();
-  const newDuty = duty !== n.duty.toUpperCase();
-  const newOt = who === OWNER && typeof q.ot === 'boolean' && q.ot !== n.ot;
-  if (newDuty) {
-    if (date < today) return {error: 'A duty cannot be changed after its day.'};
-    if (n.duty !== q.was) return {error: 'The sheet has changed since you opened it – check and save again.', stale: true, duty: n.duty, ot: !!n.ot};
-    if (!/^[A-Z0-9][A-Z0-9_<>:\-]{0,19}$/.test(duty)) return {error: 'Enter a duty, for example TD1062 or RD.'};
+/* Every day the bulk editor may change, read in one go. */
+function range_(q) {
+  const days = {}, today = today_();
+  if (q.who === OWNER) {
+    const m = mine_(), from = shift_(today, -OT_DAYS), n = m.dates.length;
+    const duty = m.tab.getRange(2, m.col.Duty, n, 1).getDisplayValues();
+    const ot = m.tab.getRange(2, m.col.OT, n, 1).getDisplayValues();
+    m.dates.forEach((d, i) => {
+      if (d && d >= from) days[d] = {duty: duty[i][0].trim(), ot: ot[i][0].trim().toLowerCase() === 'y'};
+    });
+  } else {
+    const t = team_();
+    if (!(q.who in t.cols)) return {error: 'No column for you in the team sheet.'};
+    t.dates.forEach((d, i) => { if (d && d >= today) days[d] = {duty: t.shown[i][t.cols[q.who]].trim(), ot: false}; });
   }
-  if (newOt && date < shift_(today, -OT_DAYS)) return {error: 'OT can only be changed within ' + OT_DAYS + ' days.'};
-  let team = 'ok';
-  if (newOt) n.m.tab.getRange(n.row, n.m.col.OT).setValue(q.ot ? 'y' : '');
-  if (newDuty) {
-    const t = team_(), i = t.dates.indexOf(date), map = marks_(t);
-    if (who === OWNER) n.m.tab.getRange(n.row, n.m.col.Duty).setValue(duty);
-    if (i < 0 || !(who in t.cols)) team = 'The team sheet has no row for this date.';
-    else {
-      map[date + '|' + who] = who;
-      PropertiesService.getScriptProperties().setProperty('v_' + date + '|' + who, duty);
-      writeManual_(t, map);              // mark first, so the other updater sees it
-      t.tab.getRange(i + 1, t.cols[who] + 1).setValue(duty);
+  return {days: days};
+}
+
+function save_(q) {
+  const r = apply_(q.who, [q])[0];
+  delete r.date;
+  return r;
+}
+/* Check every change first, then write. A refused day does not stop the others. */
+function apply_(who, items) {
+  assertWriter_();
+  const owner = who === OWNER, today = today_(), m = owner ? mine_() : null;
+  let t = null, map = null;
+  const team = () => t || (t = team_());
+  let mineDuty = null, mineOt = null;
+  if (owner) {
+    mineDuty = m.tab.getRange(2, m.col.Duty, m.dates.length, 1).getDisplayValues();
+    mineOt = m.tab.getRange(2, m.col.OT, m.dates.length, 1).getDisplayValues();
+  }
+  const plan = items.map(q => {
+    const date = String(q.date);
+    let row = 0, i = -1, now = '', ot = false;
+    if (owner) {
+      row = m.row(date);
+      if (!row) return {date: date, error: 'No row for this date in My Roster.'};
+      now = mineDuty[row - 2][0].trim();
+      ot = mineOt[row - 2][0].trim().toLowerCase() === 'y';
+    } else {
+      i = team().dates.indexOf(date);
+      if (i < 0 || !(who in t.cols)) return {date: date, error: 'No roster for this date in the team sheet.'};
+      now = t.shown[i][t.cols[who]].trim();
     }
+    const duty = String(q.duty || '').trim().toUpperCase();
+    const newDuty = duty !== now.toUpperCase();
+    const newOt = owner && typeof q.ot === 'boolean' && q.ot !== ot;
+    if (newDuty) {
+      if (date < today) return {date: date, error: 'A duty cannot be changed after its day.'};
+      if (now !== q.was) return {date: date, error: 'The sheet has changed since you opened it – check and save again.', stale: true, duty: now, ot: ot};
+      if (!/^[A-Z0-9][A-Z0-9_<>:\-]{0,19}$/.test(duty)) return {date: date, error: 'Enter a duty, for example TD1062 or RD.'};
+    }
+    if (newOt && date < shift_(today, -OT_DAYS)) return {date: date, error: 'OT can only be changed within ' + OT_DAYS + ' days.'};
+    return {date: date, row: row, newDuty: newDuty, newOt: newOt, duty: newDuty ? duty : now, ot: newOt ? q.ot : ot};
+  });
+  const duties = plan.filter(p => p.newDuty);
+  if (duties.length) { team(); map = marks_(t); }       // read both before writing anything
+  plan.forEach(p => {
+    if (p.newOt) m.tab.getRange(p.row, m.col.OT).setValue(p.ot ? 'y' : '');
+    if (p.newDuty && owner) m.tab.getRange(p.row, m.col.Duty).setValue(p.duty);
+  });
+  const props = PropertiesService.getScriptProperties(), cells = [];
+  duties.forEach(p => {
+    const i = t.dates.indexOf(p.date);
+    if (i < 0 || !(who in t.cols)) { p.team = 'The team sheet has no row for this date.'; return; }
+    map[p.date + '|' + who] = who;
+    props.setProperty('v_' + p.date + '|' + who, p.duty);
+    cells.push([i, p.duty]);
+  });
+  if (cells.length) {
+    writeManual_(t, map);                               // mark first, so the other updater sees it
+    cells.forEach(c => t.tab.getRange(c[0] + 1, t.cols[who] + 1).setValue(c[1]));
   }
   SpreadsheetApp.flush();
-  return {duty: newDuty ? duty : n.duty, ot: newOt ? q.ot : !!n.ot, team: team};
+  return plan.map(p => p.error ? p : {date: p.date, duty: p.duty, ot: p.ot, team: p.team || 'ok'});
 }
 
 /* ---------- every 30 minutes: put back any duty set by a person that was overwritten ---------- */
