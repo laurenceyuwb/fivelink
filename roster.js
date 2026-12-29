@@ -45,8 +45,13 @@ async function refresh(){
   try{
     const fresh = await fetchBlob();
     if (fresh !== blob){
-      if (pass) R = await decrypt(fresh, pass);
+      let changed = false;
+      if (pass){
+        try{ R = await decrypt(fresh, pass); }
+        catch(e){ changed = true; R = pass = null; store.del('fivelink-pass'); }
+      }
       blob = fresh; store.set('fivelink-roster', blob);
+      if (changed){ msg = 'The passcode has changed – enter the new one.'; busy = false; return paint(); }
     }
     msg = '';
   }catch(e){ msg = 'Could not update – showing the copy saved on this phone.'; }
