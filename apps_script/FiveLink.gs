@@ -74,6 +74,8 @@ function shift_(day, n) {
   return d.toISOString().slice(0, 10);
 }
 function today_() { return Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd'); }
+/* The earliest day whose duty may still change: a day closes at 03:00 the next morning. */
+function open_() { return Utilities.formatDate(new Date(Date.now() - 3 * 3600000), 'Europe/London', 'yyyy-MM-dd'); }
 
 /* A tab laid out like "Roster Duty": a header row starting "Date", one column per driver. */
 function grid_(tab, tz) {
@@ -162,7 +164,7 @@ function day_(q) {
 }
 /* Every day the bulk editor may change, read in one go. */
 function range_(q) {
-  const days = {}, today = today_();
+  const days = {}, today = today_(), open = open_();
   if (q.who === OWNER) {
     const m = mine_(), from = shift_(today, -OT_DAYS), n = m.dates.length;
     const duty = m.tab.getRange(2, m.col.Duty, n, 1).getDisplayValues();
@@ -173,7 +175,7 @@ function range_(q) {
   } else {
     const t = team_();
     if (!(q.who in t.cols)) return {error: 'No column for you in the team sheet.'};
-    t.dates.forEach((d, i) => { if (d && d >= today) days[d] = {duty: t.shown[i][t.cols[q.who]].trim(), ot: false}; });
+    t.dates.forEach((d, i) => { if (d && d >= open) days[d] = {duty: t.shown[i][t.cols[q.who]].trim(), ot: false}; });
   }
   return {days: days};
 }
@@ -186,7 +188,7 @@ function save_(q) {
 /* Check every change first, then write. A refused day does not stop the others. */
 function apply_(who, items) {
   assertWriter_();
-  const owner = who === OWNER, today = today_(), m = owner ? mine_() : null;
+  const owner = who === OWNER, today = today_(), open = open_(), m = owner ? mine_() : null;
   let t = null, map = null;
   const team = () => t || (t = team_());
   let mineDuty = null, mineOt = null;
@@ -210,12 +212,12 @@ function apply_(who, items) {
     const duty = String(q.duty || '').trim().toUpperCase();
     const newOt = owner && typeof q.ot === 'boolean' && q.ot !== ot;
     let newDuty = duty !== now.toUpperCase();
-    if (!newDuty && !newOt && owner && duty && date >= today) {      // saved as it was: repair the team sheet
+    if (!newDuty && !newOt && owner && duty && date >= open) {      // saved as it was: repair the team sheet
       const at = team().dates.indexOf(date);
       newDuty = at >= 0 && who in t.cols && !same_(duty, t.shown[at][t.cols[who]].trim());
     }
     if (newDuty) {
-      if (date < today) return {date: date, error: 'A duty cannot be changed after its day.'};
+      if (date < open) return {date: date, error: 'This day closed at 03:00 the next morning.'};
       if (now !== q.was) return {date: date, error: 'The sheet has changed since you opened it – check and save again.', stale: true, duty: now, ot: ot};
       if (!/^[A-Z0-9][A-Z0-9_<>:\-]{0,19}$/.test(duty)) return {date: date, error: 'Enter a duty, for example TD1062 or RD.'};
     }
@@ -295,7 +297,7 @@ function run_() {
 /* The owner's two sheets, from today on. Whichever changed since the last run is copied to the
    other; "snap_yyyy-mm" properties remember what both said. My Roster wins a tie. */
 function sync_(t, map, props, notes) {
-  const m = mine_(), today = today_(), limit = shift_(today, SYNC_DAYS), c = t.cols[OWNER];
+  const m = mine_(), today = open_(), limit = shift_(today_(), SYNC_DAYS), c = t.cols[OWNER];
   const duty = m.tab.getRange(2, m.col.Duty, m.dates.length, 1).getDisplayValues();
   const all = props.getProperties(), seen = [], pulls = [];
   m.dates.forEach((date, n) => {

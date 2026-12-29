@@ -24,6 +24,8 @@ let jobs = JSON.parse(store.get('fivelink-jobs') || 'null');
 
 function iso(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function today(){ return iso(new Date()); }
+/* The earliest day whose duty may still change: a day closes at 03:00 the next morning. */
+function openDay(){ return iso(new Date(Date.now() - 3*3600e3)); }
 function shift(s,n){ const d = new Date(s+'T12:00:00'); d.setDate(d.getDate()+n); return iso(d); }
 function nice(s){ return new Date(s+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'}); }
 function mins(t){ const m = /^(\d\d?):(\d\d)/.exec(t||''); return m ? +m[1]*60 + +m[2] : null; }
@@ -293,10 +295,10 @@ function dutyBar(){
   const b = (v,l) => `<button data-view="${v}" class="${(v==='list')===listMode?'on':''}">${l}</button>`;
   return `<div class="dmode">${b('day','Day')}${b('list','List')}</div>`;
 }
-/* Who may change what: the duty from today on; the owner's OT tick up to a week back. */
+/* Who may change what: the duty until 03:00 the next morning; the owner's OT tick up to a week back. */
 function editable(date){
   if (!API || !session || !R.me || session.who !== R.me) return null;
-  const duty = date >= today(), ot = R.me === R.owner && date >= shift(today(), -7);
+  const duty = date >= openDay(), ot = R.me === R.owner && date >= shift(today(), -7);
   return duty || ot ? {duty, ot} : null;
 }
 const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg>';
@@ -426,7 +428,7 @@ function listView(){
     if (!e) return `${head}<tr class="${cls}" data-go="${d}">${th}${plain}
       <td>${esc(i.d ? i.d.on : '')}</td><td>${esc(i.d ? i.d.off : '')}</td></tr>`;
     const r = e.rows[d], otOk = otCol && r && d >= shift(t,-7);
-    const duty = r && d >= t ? `<td><input class="bduty" data-d="${d}" value="${esc(shown(r.duty))}" ${e.saving?'disabled':''}
+    const duty = r && d >= openDay() ? `<td><input class="bduty" data-d="${d}" value="${esc(shown(r.duty))}" ${e.saving?'disabled':''}
         aria-label="Duty ${esc(nice(d))}" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20"></td>` : plain;
     const ot = otCol ? `<td class="bot">${otOk?`<input type="checkbox" data-o="${d}" aria-label="OT ${esc(nice(d))}" ${r.ot?'checked':''} ${e.saving?'disabled':''}>`:''}</td>` : '';
     const bad = e.errors[d];
