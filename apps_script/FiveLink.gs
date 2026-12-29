@@ -236,7 +236,7 @@ function apply_(who, items) {
     if (i < 0 || !(who in t.cols)) { p.team = 'The team sheet has no row for this date.'; return; }
     map[p.date + '|' + who] = who;
     props.setProperty('v_' + p.date + '|' + who, p.duty);
-    cells.push([i, p.duty]);
+    cells.push([i, owner ? public_(p.duty) : p.duty]);
   });
   if (cells.length) {
     writeManual_(t, map);                               // mark first, so the other updater sees it
@@ -252,6 +252,8 @@ function same_(mine, team) {
   const a = mine.toUpperCase(), b = team.toUpperCase();
   return a === b || (b === 'RD' && ['AL', 'SL', 'ARD'].indexOf(a) >= 0);
 }
+/* Leave stays private: colleagues see the owner's AL or SL as RD on the team sheet. */
+const public_ = duty => /^(AL|SL)$/i.test(duty) ? 'RD' : duty;
 function guard() {
   try { locked_(run_); }
   catch (err) {                        // say so, at most every 6 hours, rather than stop quietly
@@ -311,9 +313,10 @@ function sync_(t, map, props, notes) {
     const mineChanged = !!last && day.mine !== last[0], teamChanged = !!last && day.team !== last[1];
     if (same_(day.mine, day.team)) return;
     const toTeam = list => {
-      t.tab.getRange(i + 1, c + 1).setValue(day.mine);
-      list.push(date + ':  ' + (day.team || '(empty)') + '  ->  ' + day.mine);
-      day.team = day.mine;
+      const value = public_(day.mine);
+      t.tab.getRange(i + 1, c + 1).setValue(value);
+      list.push(date + ':  ' + (day.team || '(empty)') + '  ->  ' + value);
+      day.team = value;
     };
     if (mineChanged) {
       if (!NORMAL.test(day.mine.toUpperCase()))
