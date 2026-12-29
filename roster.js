@@ -204,8 +204,17 @@ function lookResult(){
   return found.map(i => `<div class="drow" style="margin-top:12px"><div class="dhead">
       <span class="dcode${i.kind==='off'?' off':''}">${esc(i.code)}</span>${times(i)}</div>${grid(i)}</div>`).join('');
 }
+/* Duty tab: previous week, the seven days Monday to Sunday, next week. */
+function weekNav(d){
+  const t = today(), monday = shift(d, -((new Date(d+'T12:00:00').getDay()+6)%7));
+  const b = (to,top,bottom,cls,label) => `<button data-date="${to}" class="${cls}" aria-label="${label}"><small>${top}</small><b>${bottom}</b></button>`;
+  const days = [0,1,2,3,4,5,6].map(n => { const x = shift(monday,n), o = new Date(x+'T12:00:00');
+    return b(x, o.toLocaleDateString('en-GB',{weekday:'short'}), o.getDate(), `${x===d?'on':''}${x===t?' today':''}`, nice(x)); }).join('');
+  return `<div class="wknav">${b(shift(d,-7),'Wk','‹','wkstep','Previous week')}${days}${b(shift(d,7),'Wk','›','wkstep','Next week')}</div>
+    <input type="date" value="${d}" aria-label="Date">`;
+}
 function dutyView(){
-  return `<div class="dbar">${dateNav(lookDate)}
+  return `<div class="dbar">${weekNav(lookDate)}
     <label for="dutyNo">DUTY NUMBER</label>
     <input id="dutyNo" value="${esc(lookDuty)}" placeholder="e.g. TD5028 or 5028" autocapitalize="characters"
       autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
@@ -264,7 +273,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
       const hit = b.dataset.who && el.querySelector(`[data-person="${b.dataset.who}"]`);
       if (hit) hit.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
     }
-    else if (b.dataset.date){ if (tab==='team') teamDate = b.dataset.date; else lookDate = b.dataset.date; paint(); }
+    else if (b.dataset.date){ if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur(); if (tab==='team') teamDate = b.dataset.date; else lookDate = b.dataset.date; paint(); }
     else if (b.dataset.person){ open[b.dataset.person] = !open[b.dataset.person]; paint(); }
     else if (b.dataset.act === 'forget'){
       store.del('fivelink-pass'); store.del('fivelink-roster'); pass = blob = R = null; paint();
