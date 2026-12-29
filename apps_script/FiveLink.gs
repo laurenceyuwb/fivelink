@@ -11,6 +11,9 @@ const TEAM_SHEET = '__TEAM_SHEET__';  // tabs "Roster Duty" and "Manual"
 const OWNER = 'LY';                   // also has My Roster, and the OT tick
 const AUTO = 'muse';                  // on "Manual": the automatic update may change this duty
 const OT_DAYS = 7, GUARD_DAYS = 30, MAX_WRONG = 10, LOCK_MINUTES = 10;
+const SYNC_DAYS = 14;                 // team sheet -> My Roster: only this many days ahead
+const SYNC_MAX = 7;                   // ... and more days than this at once looks like a misread
+const NORMAL = /^(RD|ARD|AL|SL|OS|SP|E|L|M|D)$|^(TD|QR)\d{4}$|^(SP|SB)\d*_\d{4}[>\-]\d{4}$|^(TD|QR)_?[A-Z]{3,8}$/;
 
 function doGet() { return ContentService.createTextOutput('FiveLink is running.'); }
 
@@ -205,8 +208,12 @@ function apply_(who, items) {
       now = t.shown[i][t.cols[who]].trim();
     }
     const duty = String(q.duty || '').trim().toUpperCase();
-    const newDuty = duty !== now.toUpperCase();
     const newOt = owner && typeof q.ot === 'boolean' && q.ot !== ot;
+    let newDuty = duty !== now.toUpperCase();
+    if (!newDuty && !newOt && owner && duty && date >= today) {      // saved as it was: repair the team sheet
+      const at = team().dates.indexOf(date);
+      newDuty = at >= 0 && who in t.cols && !same_(duty, t.shown[at][t.cols[who]].trim());
+    }
     if (newDuty) {
       if (date < today) return {date: date, error: 'A duty cannot be changed after its day.'};
       if (now !== q.was) return {date: date, error: 'The sheet has changed since you opened it – check and save again.', stale: true, duty: now, ot: ot};
@@ -237,40 +244,118 @@ function apply_(who, items) {
   return plan.map(p => p.error ? p : {date: p.date, duty: p.duty, ot: p.ot, team: p.team || 'ok'});
 }
 
-/* ---------- every 30 minutes: put back any duty set by a person that was overwritten ---------- */
+/* ---------- every 30 minutes: keep the two sheets together ---------- */
+/* The team sheet says RD for any day off; My Roster may know which kind. */
+function same_(mine, team) {
+  const a = mine.toUpperCase(), b = team.toUpperCase();
+  return a === b || (b === 'RD' && ['AL', 'SL', 'ARD'].indexOf(a) >= 0);
+}
 function guard() {
-  locked_(() => {
-    assertWriter_();
-    const t = team_();
-    if (!t.ss.getSheetByName('Manual')) return;
-    const map = marks_(t), from = shift_(today_(), -GUARD_DAYS), back = [];
+  try { locked_(run_); }
+  catch (err) {                        // say so, at most every 6 hours, rather than stop quietly
     const props = PropertiesService.getScriptProperties();
-    let m = null;
-    Object.keys(map).forEach(k => {
-      const [date, who] = k.split('|'), i = t.dates.indexOf(date);
-      if (date < from || i < 0 || !(who in t.cols)) return;
-      const c = t.cols[who], was = t.shown[i][c].trim(), held = props.getProperty('v_' + k);
-      let want = held;
-      if (who === OWNER) {               // My Roster is the owner's master copy
-        m = m || mine_();
-        const row = m.row(date), own = row ? cell_(m, row, 'Duty') : '';
-        if (own) want = own;
-      }
-      if (!want) want = was;             // initials typed by hand: hold the duty as it is now
-      if (want !== held) props.setProperty('v_' + k, want);
-      if (was !== want) {
-        t.tab.getRange(i + 1, c + 1).setValue(want);
-        back.push(date + '  ' + who + ':  ' + (was || '(empty)') + '  ->  ' + want);
-      }
-    });
-    Object.keys(props.getProperties()).forEach(p => {       // handed back to the automatic update
-      if (p.indexOf('v_') === 0 && !map[p.slice(2)]) props.deleteProperty(p);
-    });
-    writeManual_(t, map);
-    if (back.length) MailApp.sendEmail(NOTIFY, '[FiveLink] Manual duty put back',
-      'These were changed in "Roster Duty" and put back to what was set by a person:\n\n' + back.join('\n') +
-      '\n\nTo let the automatic update take over a day, type ' + AUTO + ' in that cell on the "Manual" tab.');
+    if (Date.now() - Number(props.getProperty('err_at') || 0) > 6 * 3600000) {
+      props.setProperty('err_at', String(Date.now()));
+      MailApp.sendEmail(NOTIFY, '[FiveLink] Roster sync is not working', String(err.message || err));
+    }
+    throw err;
+  }
+}
+function run_() {
+  assertWriter_();
+  const t = team_();
+  if (!t.ss.getSheetByName('Manual')) throw new Error('The "Manual" tab is missing.');
+  if (!(OWNER in t.cols)) throw new Error('No "' + OWNER + '" column in "Roster Duty".');
+  const map = marks_(t), from = shift_(today_(), -GUARD_DAYS);
+  const props = PropertiesService.getScriptProperties();
+  const notes = {toMine: [], toTeam: [], back: [], skipped: []};
+
+  /* colleagues: put back any duty set by a person that was overwritten */
+  Object.keys(map).forEach(k => {
+    const [date, who] = k.split('|'), i = t.dates.indexOf(date);
+    if (who === OWNER || date < from || i < 0 || !(who in t.cols)) return;
+    const c = t.cols[who], was = t.shown[i][c].trim(), held = props.getProperty('v_' + k);
+    const want = held || was;          // initials typed by hand: hold the duty as it is now
+    if (want !== held) props.setProperty('v_' + k, want);
+    if (was !== want) {
+      t.tab.getRange(i + 1, c + 1).setValue(want);
+      notes.back.push(date + '  ' + who + ':  ' + (was || '(empty)') + '  ->  ' + want);
+    }
   });
+
+  sync_(t, map, props, notes);
+
+  Object.keys(props.getProperties()).forEach(p => {       // handed back to the automatic update
+    if (p.indexOf('v_') === 0 && !map[p.slice(2)]) props.deleteProperty(p);
+  });
+  writeManual_(t, map);
+  report_(notes);
+}
+
+/* The owner's two sheets, from today on. Whichever changed since the last run is copied to the
+   other; "snap_yyyy-mm" properties remember what both said. My Roster wins a tie. */
+function sync_(t, map, props, notes) {
+  const m = mine_(), today = today_(), limit = shift_(today, SYNC_DAYS), c = t.cols[OWNER];
+  const duty = m.tab.getRange(2, m.col.Duty, m.dates.length, 1).getDisplayValues();
+  const all = props.getProperties(), seen = [], pulls = [];
+  m.dates.forEach((date, n) => {
+    if (!date || date < today) return;
+    const i = t.dates.indexOf(date);
+    if (i < 0) return;
+    const k = date + '|' + OWNER, month = 'snap_' + date.slice(0, 7);
+    const day = {date: date, n: n, i: i, mine: duty[n][0].trim(), team: t.shown[i][c].trim()};
+    seen.push(day);
+    const last = all[month] ? JSON.parse(all[month])[date] : null;
+    const mineChanged = !!last && day.mine !== last[0], teamChanged = !!last && day.team !== last[1];
+    if (same_(day.mine, day.team)) return;
+    const toTeam = list => {
+      t.tab.getRange(i + 1, c + 1).setValue(day.mine);
+      list.push(date + ':  ' + (day.team || '(empty)') + '  ->  ' + day.mine);
+      day.team = day.mine;
+    };
+    if (mineChanged) {
+      if (!NORMAL.test(day.mine.toUpperCase()))
+        notes.skipped.push(date + ': My Roster now says "' + day.mine + '"; team sheet still "' + day.team + '"');
+      else {
+        map[k] = OWNER;
+        props.setProperty('v_' + k, day.mine);
+        toTeam(notes.toTeam);
+        if (teamChanged) notes.toTeam[notes.toTeam.length - 1] += '  (both had changed: My Roster kept)';
+      }
+    } else if (map[k]) {                 // set by a person: My Roster is the master copy
+      if (day.mine) toTeam(notes.back);
+    } else if (teamChanged) {
+      const why = !NORMAL.test(day.team.toUpperCase()) ? 'not a normal duty'
+        : date > limit ? 'more than ' + SYNC_DAYS + ' days ahead' : '';
+      if (why) notes.skipped.push(date + ': team sheet now says "' + day.team + '" (' + why + '); My Roster still "' + day.mine + '"');
+      else pulls.push(day);
+    }
+  });
+  if (pulls.length > SYNC_MAX) pulls.forEach(d =>
+    notes.skipped.push(d.date + ': team sheet now says "' + d.team + '" (' + pulls.length + ' days changed at once – check them); My Roster still "' + d.mine + '"'));
+  else pulls.forEach(d => {
+    m.tab.getRange(d.n + 2, m.col.Duty).setValue(d.team);
+    notes.toMine.push(d.date + ':  ' + (d.mine || '(empty)') + '  ->  ' + d.team);
+    d.mine = d.team;
+  });
+
+  const next = {};
+  seen.forEach(d => {
+    const month = 'snap_' + d.date.slice(0, 7);
+    (next[month] = next[month] || {})[d.date] = [d.mine, d.team];
+  });
+  Object.keys(next).forEach(k => { const v = JSON.stringify(next[k]); if (all[k] !== v) props.setProperty(k, v); });
+  Object.keys(all).forEach(k => { if (k.indexOf('snap_') === 0 && !next[k]) props.deleteProperty(k); });
+}
+
+function report_(notes) {
+  const part = (title, list) => list.length ? title + '\n' + list.join('\n') + '\n\n' : '';
+  const body = part('Copied from the team sheet to My Roster:', notes.toMine) +
+    part('Copied from My Roster to the team sheet:', notes.toTeam) +
+    part('Put back in the team sheet (set by a person):', notes.back) +
+    part('NOT copied – please check:', notes.skipped);
+  if (body) MailApp.sendEmail(NOTIFY, '[FiveLink] Roster ' + (notes.skipped.length ? 'needs checking' : 'sync'), body +
+    'Check these against the notice board.');
 }
 
 /* Run once from the editor, signed in as WRITER. */
@@ -282,5 +367,6 @@ function setup() {
   writeManual_(t, marks_(t));
   ScriptApp.getProjectTriggers().filter(x => x.getHandlerFunction() === 'guard').forEach(x => ScriptApp.deleteTrigger(x));
   ScriptApp.newTrigger('guard').timeBased().everyMinutes(30).create();
+  guard();                               // the first run records what both sheets say now
   Logger.log('Ready. Now deploy as a web app.');
 }

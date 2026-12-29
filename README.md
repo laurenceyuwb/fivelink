@@ -210,6 +210,9 @@ convenience lock only: the data is protected by the passcode, not by profile pas
 account, checks each driver's password, hands the app its data key and writes the sheets: a
 driver's own column in "Roster Duty" (from today on) and, for the owner, Duty and the OT tick in
 "My Roster". In List, the pen button edits many days and saves them together.
+The same trigger keeps the owner's two sheets together from today on: whichever of My Roster and
+the LY column changed is copied to the other (AL/SL/ARD count as RD). Changes coming from the team
+sheet are only taken up to 14 days ahead, at most 7 at once; anything odd is emailed, not copied.
 A "Manual" tab, laid out like "Roster Duty", says who set each duty: `muse` (the automatic update
 may change it) or a driver's initials (a person set it); a 30-minute trigger puts a person's duty back
 if it is overwritten. Vacancies are published unencrypted as `jobs.json`.
