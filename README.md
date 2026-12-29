@@ -192,3 +192,8 @@ in force on that date.
 
 Rows later than this week and the two after it are marked in the app as not yet on the notice
 board. Dates past the team sheet show no roster.
+
+## Jobs tab
+
+Metrolink vacancies from the newest result of `~/Projects/LYJobScraper` (daily 07:00 cron), published
+in the same encrypted file. Closed vacancies are hidden.

@@ -63,3 +63,14 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .week .x{color:var(--red)}
 .week tr.now th{background:var(--red)} .week tr.now th button,.week tr.now th small{color:#fff}
 .week tr.guess td{opacity:.6}
+
+/* ---------- jobs ---------- */
+.job{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:13px 14px;margin-bottom:10px}
+.job h3{margin:8px 0 6px;font-size:17px;line-height:1.3;overflow-wrap:anywhere}
+.jtags{display:flex;gap:6px}
+.jtags span{background:var(--bg);color:var(--mute);border-radius:8px;padding:3px 9px;font-size:12px;font-weight:800}
+.jtags span.new{background:var(--red);color:#fff}
+.jmeta{font-size:14px;color:var(--mute);margin-top:3px}
+.jmeta b{color:var(--ink)}
+.job a{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:11px;border-radius:10px;
+  border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700;text-decoration:none}

@@ -127,7 +127,7 @@ function freshness(){
   return `${msg?`<div class="dwarn">${esc(msg)}</div>`:''}${
     old?'<div class="dwarn">This data is more than a day old – check the notice board.</div>':''}
     <div class="dfoot">Synced ${esc(at.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}
-    · read automatically from photos, so check the paper roster if in doubt<br>
+    ${tab==='jobs'?'':'· read automatically from photos, so check the paper roster if in doubt'}<br>
     <button data-act="forget">Lock this phone</button></div>`;
 }
 function lockView(){
@@ -211,6 +211,24 @@ function dutyView(){
       autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
     <div id="lookOut">${lookResult()}</div>${freshness()}`;
 }
+function jobsView(){
+  const j = R.jobs, t = today();
+  if (!j) return `<div class="dsum">No job scan yet.</div>${freshness()}`;
+  const list = j.list.filter(x => x.deadline >= t).sort((a,b) => a.deadline.localeCompare(b.deadline));
+  const left = d => Math.round((new Date(d+'T12:00:00') - new Date(t+'T12:00:00')) / 864e5);
+  const cards = list.map(x => {
+    const n = left(x.deadline), who = (/\((.+)\)/.exec(x.company)||[])[1] || x.company;
+    return `<div class="job"><div class="jtags"><span>${esc(who)}</span>${x.new?'<span class="new">New</span>':''}</div>
+      <h3>${esc(x.title)}</h3>
+      <div class="jmeta">${esc(x.location)} · ${esc(x.salary)}</div>
+      <div class="jmeta">Closes <b>${esc(nice(x.deadline))}</b> · ${n===0?'today':n===1?'tomorrow':n+' days left'}</div>
+      ${/^https:\/\//.test(x.link)?`<a href="${esc(x.link)}" target="_blank" rel="noopener noreferrer">View job</a>`:''}</div>`;
+  }).join('');
+  const stale = j.scanned < shift(t,-2);
+  return `<div class="dsum">Metrolink vacancies <b class="w">${list.length}</b> · scanned ${esc(nice(j.scanned))}</div>
+    ${stale?'<div class="dwarn" style="margin:0 0 10px">The job site has not been read for a few days – check it directly.</div>':''}
+    ${cards || '<div class="dsum">No vacancies open.</div>'}${freshness()}`;
+}
 function paint(){
   if (tab === 'code') return;
   const el = $('view-' + tab);
@@ -220,12 +238,12 @@ function paint(){
     if (a.id === 'dutyNo' && R) $('lookOut').innerHTML = lookResult();
     return;
   }
-  el.innerHTML = !R ? lockView() : tab === 'team' ? teamView() : dutyView();
+  el.innerHTML = !R ? lockView() : tab === 'team' ? teamView() : tab === 'jobs' ? jobsView() : dutyView();
 }
 function show(name){
-  tab = ['duty','team','code'].includes(name) ? name : 'duty';
+  tab = ['duty','team','jobs','code'].includes(name) ? name : 'duty';
   store.set('fivelink-tab', tab);
-  ['duty','team','code'].forEach(n => $('view-'+n).hidden = n !== tab);
+  ['duty','team','jobs','code'].forEach(n => $('view-'+n).hidden = n !== tab);
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   window.scrollTo(0,0);
   paint();
@@ -234,7 +252,7 @@ function show(name){
 document.querySelector('.tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (b) show(b.dataset.tab);
 });
-['duty','team'].forEach(n => {
+['duty','team','jobs'].forEach(n => {
   const el = $('view-'+n);
   el.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;

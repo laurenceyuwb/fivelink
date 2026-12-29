@@ -4,7 +4,8 @@
 The repo and site are public, so only AES-GCM ciphertext ever leaves this machine.
 Read: team sheet tab "Roster Duty"; card sheet tabs "Base Tables", the base card
 tabs it names, and "Special Duties" (without its Source/Updated columns). Nothing
-else in either sheet is used.
+else in either sheet is used. The Jobs tab is the Metrolink part of the newest
+LYJobScraper result (../LYJobScraper, its own daily cron).
 
 Run with .venv/bin/python. --dry-run builds roster.enc but does not push.
 Private, gitignored: .roster.conf (sheet IDs), .roster_pass (passcode).
@@ -20,6 +21,7 @@ CONF = json.loads((ROOT / ".roster.conf").read_text())
 CACHE = ROOT / ".roster_cache.json"
 STATE = ROOT / ".roster_state.json"
 OUT = ROOT / "roster.enc"
+JOB_RESULTS = ROOT.parent / "LYJobScraper" / "state" / "results"
 ITERATIONS = 600_000
 REPUBLISH_HOURS = 12          # publish even if unchanged, so the app can show freshness
 UK = ZoneInfo("Europe/London")
@@ -123,6 +125,23 @@ def read_cards(wb):
     return base, special
 
 
+def jobs():
+    """Metrolink vacancies from the last daily scan that could read the site. A missing or
+    odd result file only empties the Jobs tab; it never stops the roster."""
+    for f in sorted(JOB_RESULTS.glob("*.json"), reverse=True):
+        try:
+            for r in json.loads(f.read_text()):
+                if r["module"] == "metrolink" and r["status"] in ("ok", "empty"):
+                    return {"scanned": dt.datetime.strptime(f.stem, "%Y%m%d_%H%M").date().isoformat(),
+                            "list": [{"title": j["Job Title"], "company": j["Company"],
+                                      "location": j["Location"], "salary": j["Salary"],
+                                      "deadline": j["Deadline"], "link": j["Link"],
+                                      "new": bool(j.get("_new"))} for j in r["jobs"]]}
+        except (OSError, ValueError, KeyError, TypeError):
+            continue
+    return None
+
+
 def merge_history(days, special):
     """The sheets prune past weeks; keep the dates that have gone, so they stay viewable."""
     old = json.loads(CACHE.read_text()) if CACHE.exists() else {}
@@ -171,7 +190,8 @@ def main():
     base, special = read_cards(workbook(CONF["card_sheet"]))
     merge_history(days, special)
     body = {"me": CONF.get("me", ""), "people": people, "days": days,
-            "base": base, "special": special, "board_until": board_until()}
+            "base": base, "special": special, "board_until": board_until(),
+            "jobs": jobs()}
 
     digest = hashlib.sha256((password + json.dumps(body, sort_keys=True)).encode()).hexdigest()
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
