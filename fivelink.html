@@ -433,7 +433,10 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mzoom{display:flex;align-items:center;gap:8px;margin:8px 0}
 .mzoom button{width:42px;height:38px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;font-weight:800}
 .mwrap{background:#fff;border-radius:12px;overflow:auto;max-height:70vh;-webkit-overflow-scrolling:touch}
+.mwrap{touch-action:pan-x pan-y}
 .msvg{display:block}
+.msvg .bayfill{fill:#fff;stroke:#000;stroke-width:1.6}
+.msvg .baytext{fill:#000;font-size:23px;font-weight:700;text-anchor:middle;dominant-baseline:central}
 .msvg text{font-family:Arial,sans-serif}
 .infobtn{min-height:46px;padding:0 16px;margin:0 0 16px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;cursor:pointer}
 .infobtn.iwide{width:100%}
@@ -2570,7 +2573,14 @@ const DEPOTS = {Q:'Queens Road', TF:'Trafford'};
 function depotSvg(){
   if (depot === 'TF') return {w:2800, h:1450, box:'250 600 2800 1450', body:maps.TF.svg};
   return {w:maps.qw, h:maps.qh, box:`0 0 ${maps.qw} ${maps.qh}`,
-    body:`<image x="0" y="0" width="${Number(maps.qw)}" height="${Number(maps.qh)}" href="data:image/jpeg;base64,${maps.qi}"/>`};
+    body:`<image x="0" y="0" width="${Number(maps.qw)}" height="${Number(maps.qh)}" href="data:image/jpeg;base64,${maps.qi}"/>` +
+      maps.Q.map(bayBox).join('')};
+}
+/* Some labels in the picture are faded, so every bay is drawn again, all in the same black. */
+function bayBox([id, points]){
+  const p = points.map(q => q.map(Number)), mid = n => p.reduce((sum, q) => sum + q[n], 0) / p.length;
+  const x = mid(0), y = mid(1), turn = Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]) * 180 / Math.PI;
+  return `<polygon class="bayfill" points="${p.map(q => q.join(',')).join(' ')}"/><text class="baytext" x="${x}" y="${y}" transform="rotate(${turn.toFixed(1)} ${x} ${y})">${esc(id)}</text>`;
 }
 function mapsView(){
   if (!maps) return `<div class="dsum">${esc(mapsNote || 'Loading the maps…')}</div>`;
@@ -2585,6 +2595,29 @@ function fitMap(){
   const svg = wrap.firstElementChild, k = wrap.clientWidth / Number(svg.dataset.w) * zoom;
   svg.style.width = Number(svg.dataset.w) * k + 'px'; svg.style.height = Number(svg.dataset.h) * k + 'px';
 }
+/* Zoom about a point of the window on the map, so that the spot under the fingers stays there. */
+function zoomMap(next, x, y){
+  const wrap = document.querySelector('#view-info .mwrap'); if (!wrap) return;
+  const was = zoom; zoom = Math.min(6, Math.max(.8, next));
+  const left = (wrap.scrollLeft + x) * zoom / was - x, top = (wrap.scrollTop + y) * zoom / was - y;
+  fitMap(); wrap.scrollLeft = left; wrap.scrollTop = top;
+}
+/* Two fingers on the map zoom the map, not the page; one finger still scrolls it. */
+let pinch = null;
+function pinched(e){
+  const wrap = e.target.closest && e.target.closest('.mwrap');
+  if (!wrap || e.touches.length !== 2) return pinch = null;
+  e.preventDefault();
+  const [a, b] = e.touches, box = wrap.getBoundingClientRect(), apart = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+  const x = (a.clientX + b.clientX) / 2 - box.left, y = (a.clientY + b.clientY) / 2 - box.top;
+  if (pinch){
+    zoomMap(zoom * apart / pinch.apart, pinch.x, pinch.y);
+    wrap.scrollLeft += pinch.x - x; wrap.scrollTop += pinch.y - y;
+  }
+  pinch = {apart, x, y};
+}
+['touchstart','touchmove'].forEach(n => $('view-info').addEventListener(n, pinched, {passive:false}));
+['touchend','touchcancel'].forEach(n => $('view-info').addEventListener(n, () => { pinch = null; }));
 function infoView(){
   const tabs = [['events','Key Events'],['contacts','Contacts'],['codes','Access Codes'],['maps','Depot Map']];
   const bar = `<div class="dbar"><div class="dmode">${tabs.map(([k,l]) => `<button type="button" data-info="${k}" class="${infoPage===k?'on':''}">${l}</button>`).join('')}</div></div>`;
@@ -2770,7 +2803,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.view){ listMode = b.dataset.view === 'list'; editing = bulk = null; store.set('fivelink-duty-view', b.dataset.view); window.scrollTo(0,0); paint(); if (listMode) toToday(); }
     else if (b.dataset.info){ infoPage = b.dataset.info; store.set('fivelink-info-page', infoPage); paint(); window.scrollTo(0,0); }
     else if (b.dataset.depot){ depot = b.dataset.depot; store.set('fivelink-depot', depot); paint(); }
-    else if (b.dataset.zoom){ zoom = Math.min(4, Math.max(.8, zoom * (b.dataset.zoom > 0 ? 1.3 : 1/1.3))); fitMap(); }
+    else if (b.dataset.zoom){ const w = el.querySelector('.mwrap'); zoomMap(zoom * (b.dataset.zoom > 0 ? 1.3 : 1/1.3), w.clientWidth/2, w.clientHeight/2); }
     else if (b.dataset.act === 'later'){ later = true; paint(); }
     else if (b.dataset.copy){
       const code = b.dataset.copy, done = ok => { b.textContent = ok ? 'Copied ✓' : code; setTimeout(() => { b.textContent = code; }, 1200); };
