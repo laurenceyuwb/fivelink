@@ -1,0 +1,10 @@
+[
+ {"title":"Manchester Marathon","kind":"run","venue":"Starts near Old Trafford","dates":["2027-04-18"],"when":"From about 09:00 · road closures all day","stop":"Old Trafford area"},
+ {"title":"Great Manchester Run","kind":"run","venue":"City centre","dates":["2027-05-23"],"when":"Morning to early afternoon · road closures","stop":"City centre stops"},
+ {"title":"Oasis","kind":"show","venue":"Etihad Stadium","dates":["2027-06-04","2027-06-06","2027-06-08","2027-06-11","2027-06-12","2027-06-15","2027-06-18","2027-06-19","2027-06-22","2027-06-25","2027-06-26"],"when":"Stadium show · check the door time","stop":"Etihad Campus"},
+ {"title":"Alex Warren","kind":"show","venue":"Heaton Park","dates":["2027-07-02"],"when":"Check the date and time","stop":"Heaton Park"},
+ {"title":"Fontaines D.C.","kind":"show","venue":"Heaton Park","dates":["2027-07-03","2027-07-04"],"when":"Check the date and time","stop":"Heaton Park"},
+ {"title":"Bruno Mars","kind":"show","venue":"Etihad Stadium","dates":["2027-07-03","2027-07-04"],"when":"Stadium show · check the date and time","stop":"Etihad Campus"},
+ {"title":"Parklife","kind":"show","venue":"Heaton Park","dates":["2027-07-10","2027-07-11"],"when":"Festival, all day","stop":"Heaton Park"},
+ {"title":"Sam Fender","kind":"show","venue":"Etihad Stadium","dates":["2027-07-15","2027-07-17"],"when":"Stadium show · check the door time","stop":"Etihad Campus"}
+]

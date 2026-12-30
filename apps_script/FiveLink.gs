@@ -29,6 +29,8 @@ function doPost(e) {
     else if (q.op === 'setLogins') out = locked_(() => setLogins_(q));
     else if (!logins_()[q.who] || q.token !== token_(q.who)) out = {error: 'Please log in again.', login: true};
     else if (q.op === 'password') out = locked_(() => password_(q));
+    else if (q.op === 'info') out = {info: info_()};
+    else if (q.op === 'saveInfo') out = locked_(() => saveInfo_(q));
     else if (q.op === 'day') out = day_(q);
     else if (q.op === 'save') out = locked_(() => save_(q));
     else if (q.op === 'range') out = range_(q);
@@ -94,6 +96,26 @@ function check_(who, password) {
   }
   props.deleteProperty('try_' + who);
   return null;
+}
+
+/* ---------- contacts and access codes (Info tab) ---------- */
+/* Kept in the script's properties, not in a sheet: the sheets can be opened by anyone with
+   their link. Any logged-in driver may correct them. */
+function info_() { return JSON.parse(PropertiesService.getScriptProperties().getProperty('info') || 'null'); }
+function saveInfo_(q) {
+  const clean = (list, keys) => (Array.isArray(list) ? list : []).slice(0, 60).map(row => {
+    const out = {};
+    keys.forEach(k => { out[k] = String((row || {})[k] || '').trim().slice(0, 60); });
+    return out;
+  }).filter(row => row[keys[0]] && row[keys[1]]);
+  const now = info_() || {};
+  const info = {contacts: q.contacts ? clean(q.contacts, ['name', 'number']) : now.contacts,
+                codes: q.codes ? clean(q.codes, ['place', 'code', 'note']) : now.codes,
+                by: q.who, at: new Date().toISOString()};
+  const text = JSON.stringify(info);
+  if (text.length > 8500) return {error: 'The list is too long to save.'};
+  PropertiesService.getScriptProperties().setProperty('info', text);
+  return {info: info};
 }
 
 /* ---------- sheets ---------- */

@@ -224,3 +224,10 @@ No password is written in the script, only a keyed fingerprint of each starting 
 (`.logins.json`, gitignored). Drivers change their own in the app (profile, "Change my password").
 To reset someone, edit `.logins.json` and run `python3 tools/set_logins.py VC`. Neither needs the
 script to be pasted or redeployed.
+
+## Info tab
+Key Events comes from `events.py` (Premier League home games, AO Arena's list, and
+`events_manual.json` for running races, stadium and park shows; add dates there). It is published
+unencrypted as `events.json`. Contacts and access codes start from the gitignored `.info.json`,
+published only inside the encrypted data; edits made in the app are kept in the script's
+properties and win over it. Never commit them.

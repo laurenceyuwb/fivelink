@@ -22,4 +22,7 @@ conversation_logs/
 .data_key
 .token_secret
 jobs.json
+.info.json
+.events_cache.json
+events.json
 .admin_key

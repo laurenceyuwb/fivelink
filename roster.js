@@ -4,6 +4,7 @@
 (function(){
 const URL_ = 'https://raw.githubusercontent.com/laurenceyuwb/fivelink/data/roster.enc';
 const JOBS_URL = URL_.replace('roster.enc', 'jobs.json');
+const EVENTS_URL = URL_.replace('roster.enc', 'events.json');
 /* The owner's Google Apps Script. Set at build time; until then there is no login or editing
    and the passcode works as before. */
 const API = '__WEB_APP__'.startsWith('https://') ? '__WEB_APP__' : '';
@@ -22,6 +23,9 @@ let listMode = store.get('fivelink-duty-view') === 'list', editing = null, bulk 
 let session = JSON.parse(store.get('fivelink-session') || 'null');      // {who, token}
 let names = JSON.parse(store.get('fivelink-names') || '[]');
 let jobs = JSON.parse(store.get('fivelink-jobs') || 'null');
+let coming = JSON.parse(store.get('fivelink-events') || 'null');
+let saved = JSON.parse(store.get('fivelink-info') || 'null');     // contacts and codes as last edited
+let infoPage = store.get('fivelink-info-page') || 'events', infoEdit = null, later = false;
 
 function iso(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function today(){ return iso(new Date()); }
@@ -644,6 +648,84 @@ function jobsView(){
     ${stale?'<div class="dwarn" style="margin:0 0 10px">The job site has not been read for a few days – check it directly.</div>':''}
     ${cards || '<div class="dsum">No vacancies open.</div>'}${freshness()}`;
 }
+/* ------------------------------------------------------------------- info */
+const EVENT_ICON = {football:'⚽', show:'🎤', run:'🏃'};
+async function loadEvents(){
+  try{
+    const r = await fetch(EVENTS_URL + '?t=' + Date.now(), {cache:'no-store'});
+    if (!r.ok) return;
+    coming = await r.json(); store.set('fivelink-events', JSON.stringify(coming)); paint();
+  }catch(e){}
+}
+async function loadInfo(){
+  if (!API || !session) return;
+  try{
+    const out = await call({op:'info', who:session.who, token:session.token}, 15000);
+    if (out.info){ saved = out.info; store.set('fivelink-info', JSON.stringify(saved)); paint(); }
+  }catch(e){}
+}
+/* A list edited in the app wins over the starting one that came with the data. */
+const infoList = kind => (saved && saved[kind]) || (R && R.info && R.info[kind]) || [];
+function eventList(){
+  if (!coming) return '<div class="dsum">No event list yet.</div>';
+  const t = today(), end = shift(t, 30);
+  const list = coming.list.filter(e => e.date >= t), shownNow = later ? list : list.filter(e => e.date <= end);
+  let day = '';
+  const cards = shownNow.map(e => {
+    const head = e.date !== day ? `<h4 class="eday">${e.date===t?'Today · ':e.date===shift(t,1)?'Tomorrow · ':''}${esc(nice(day = e.date))}</h4>` : '';
+    return `${head}<div class="job event"><h3>${EVENT_ICON[e.kind]||''} ${esc(e.title)}</h3>
+      <div class="jmeta">${esc(e.venue)}${e.when?' · '+esc(e.when):''}</div>
+      ${e.stop?`<div class="estop">🚊 <b>${esc(e.stop)}</b>${e.busy?' · '+esc(e.busy):''}</div>`:''}</div>`;
+  }).join('');
+  const read = new Date(coming.read);
+  return `<div class="dsum">Big events · times can change, check with control</div>
+    ${coming.failed.length?`<div class="dwarn" style="margin:0 0 10px">Could not read: ${esc(coming.failed.join(', '))}. That part may be out of date.</div>`:''}
+    ${cards || '<div class="dsum">Nothing big in the next 30 days.</div>'}
+    ${!later && list.length > shownNow.length ? `<button type="button" class="infobtn iwide" data-act="later">Show later events (${list.length - shownNow.length})</button>` : ''}
+    <div class="dfoot">Updated ${esc(read.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} · Premier League home games, AO Arena, and others added by hand. Co-op Live and cup games are not included. Busy times are estimates.</div>`;
+}
+const INFO_FIELDS = {contacts:[['name','Name'],['number','Number']], codes:[['place','Place'],['code','Code'],['note','Note']]};
+function editList(kind){
+  const rows = infoEdit.rows.concat({});
+  return `<form class="iedit">${rows.map(row => `<div class="irow">${INFO_FIELDS[kind].map(([k,l]) =>
+      `<input name="${k}" value="${esc(row[k]||'')}" placeholder="${l}" aria-label="${l}" autocomplete="off" autocorrect="off" spellcheck="false" ${k==='number'?'inputmode="tel"':''}>`).join('')}</div>`).join('')}
+    <div class="bnote">The empty line adds a new one. Clear a line to remove it.</div>
+    <div class="mbtns"><button type="button" data-act="icancel">Cancel</button><button type="submit">Save</button></div></form>`;
+}
+function infoView(){
+  const tabs = [['events','Key Events'],['contacts','Contacts'],['codes','Access Codes']];
+  const bar = `<div class="dbar"><div class="dmode">${tabs.map(([k,l]) => `<button type="button" data-info="${k}" class="${infoPage===k?'on':''}">${l}</button>`).join('')}</div></div>`;
+  if (infoPage === 'events') return bar + eventList();
+  if (!R) return bar + lockView();
+  if (infoEdit) return bar + editList(infoPage);
+  const rows = infoList(infoPage).map(x => infoPage === 'contacts'
+    ? `<div class="job"><h3>${esc(x.name)}</h3><div class="jmeta">${esc(x.number)}</div>
+        <a class="call" href="tel:${esc(x.number.replace(/[^\d+]/g,''))}">📞 Call ${esc(x.name)}</a></div>`
+    : `<div class="job"><h3>${esc(x.place)}</h3><button type="button" class="code" data-copy="${esc(x.code)}">${esc(x.code)}</button>${
+        x.note?`<div class="jmeta">${esc(x.note)}</div>`:''}</div>`).join('');
+  return `${bar}<div class="dsum">${infoPage==='contacts'?'Tap Call to dial':'Tap a code to copy it'}</div>
+    ${rows || '<div class="dsum">Nothing here yet.</div>'}
+    <div class="dsum">${infoPage==='contacts'?'Numbers':'Codes'} can change – update them here if they do.</div>
+    ${API && session ? `<button type="button" class="infobtn" data-act="iedit">✎ Edit ${infoPage}</button>` : ''}`;
+}
+async function saveInfoList(form){
+  const kind = infoPage, save = form.querySelector('[type=submit]');
+  const rows = [...form.querySelectorAll('.irow')].map(r => Object.fromEntries([...r.querySelectorAll('input')].map(i => [i.name, i.value.trim()])))
+    .filter(r => Object.values(r).some(v => v));
+  const [a,b] = INFO_FIELDS[kind];
+  if (rows.some(r => !r[a[0]] || !r[b[0]])) return formError(form, `Each line needs a ${a[1].toLowerCase()} and a ${b[1].toLowerCase()}.`);
+  save.disabled = true; save.textContent = 'Saving…';
+  let out;
+  try{ out = await call({op:'saveInfo', who:session.who, token:session.token, [kind]:rows}); }
+  catch(e){ out = {error:'No signal – nothing was saved.'}; }
+  if (!out.info){
+    save.disabled = false; save.textContent = 'Save';
+    return formError(form, out.error === 'Unknown request.' ? 'Editing is not switched on yet.' : out.error || 'Not saved.');
+  }
+  saved = out.info; store.set('fivelink-info', JSON.stringify(saved));
+  if (document.activeElement) document.activeElement.blur();
+  infoEdit = null; paint();
+}
 /* ---------------------------------------------------------------- profile */
 let asking = null;          // {who} while the profile sheet is open
 function paintProfile(error){
@@ -727,7 +809,7 @@ $('profile').addEventListener('click', e => {
   else if (b.dataset.p === 'logout'){
     if (Object.values(queue).some(q => Object.keys(q).length) && !confirm('Changes not yet sent will be lost. Log out?')) return;
     /* forget everything private on this phone, then start again from the lock screen */
-    ['pass','roster','me','session','pending','queue','range','mine-conf','mine','mine-at'].forEach(k => store.del('fivelink-' + k));
+    ['pass','roster','me','session','pending','queue','range','info','mine-conf','mine','mine-at'].forEach(k => store.del('fivelink-' + k));
     location.reload();
   }
   else if (b.dataset.p === 'back'){ asking = {who:null}; paintProfile(); }
@@ -765,25 +847,28 @@ function paint(){
     if (a.id === 'dutyNo' && R) $('lookOut').innerHTML = lookResult();
     return;
   }
+  if (tab === 'info' && infoEdit && el.querySelector('.iedit')) return;     // don't wipe an edit
   if (a && a.id === 'editDuty' && editing && !editing.saving) return;
   if (a && a.classList.contains('bduty') && bulk && !bulk.saving) return;
-  el.innerHTML = tab === 'jobs' ? jobsView() : !R ? lockView() : tab === 'team' ? teamView() : dutyView();
+  el.innerHTML = tab === 'jobs' ? jobsView() : tab === 'info' ? infoView() : !R ? lockView() : tab === 'team' ? teamView() : dutyView();
 }
 function show(name){
-  tab = ['duty','team','jobs','code'].includes(name) ? name : 'duty';
+  tab = ['duty','team','jobs','code','info'].includes(name) ? name : 'duty';
+  infoEdit = null; later = false;
   store.set('fivelink-tab', tab);
-  ['duty','team','jobs','code'].forEach(n => $('view-'+n).hidden = n !== tab);
+  ['duty','team','jobs','code','info'].forEach(n => $('view-'+n).hidden = n !== tab);
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   window.scrollTo(0,0);
   paint();
   if (tab === 'duty' && listMode && R) toToday();
   if (tab === 'jobs') loadJobs();
+  if (tab === 'info'){ loadEvents(); loadInfo(); }
 }
 
 document.querySelector('.tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (b) show(b.dataset.tab);
 });
-['duty','team','jobs'].forEach(n => {
+['duty','team','jobs','info'].forEach(n => {
   const el = $('view-'+n);
   el.addEventListener('click', e => {
     const go = e.target.closest('tr[data-go]');
@@ -802,6 +887,14 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.act === 'bsave') saveBulk();
     else if (b.dataset.act === 'bcancel'){ bulk = null; msg = ''; paint(); toToday(); }
     else if (b.dataset.view){ listMode = b.dataset.view === 'list'; editing = bulk = null; store.set('fivelink-duty-view', b.dataset.view); window.scrollTo(0,0); paint(); if (listMode) toToday(); }
+    else if (b.dataset.info){ infoPage = b.dataset.info; infoEdit = null; store.set('fivelink-info-page', infoPage); paint(); window.scrollTo(0,0); }
+    else if (b.dataset.act === 'later'){ later = true; paint(); }
+    else if (b.dataset.act === 'iedit'){ infoEdit = {rows: infoList(infoPage)}; paint(); }
+    else if (b.dataset.act === 'icancel'){ infoEdit = null; paint(); }
+    else if (b.dataset.copy){
+      const code = b.dataset.copy, done = ok => { b.textContent = ok ? 'Copied ✓' : code; setTimeout(() => { b.textContent = code; }, 1200); };
+      if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => done(true), () => done(false));
+    }
     else if (b.dataset.pick){ person = b.dataset.pick; openDays = {}; paint(); }
     else if (b.dataset.more){ openDays[b.dataset.more] = !openDays[b.dataset.more]; paint(); }
     else if (b.dataset.mode){ mode = b.dataset.mode; store.set('fivelink-team', mode); paint(); }
@@ -836,6 +929,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
   el.addEventListener('keydown', e => { if (e.key==='Enter' && e.target.id==='dutyNo') e.target.blur(); });
   el.addEventListener('submit', e => {
     e.preventDefault();
+    if (e.target.classList.contains('iedit')) return saveInfoList(e.target);
     if (e.target.classList.contains('dedit')){ if (document.activeElement) document.activeElement.blur(); return saveEdit(); }
     const v = e.target.querySelector('input').value.trim().toLowerCase();
     e.target.querySelector('input').blur();

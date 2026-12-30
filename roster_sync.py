@@ -16,12 +16,16 @@ from zoneinfo import ZoneInfo
 import openpyxl
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from events import events
+
 ROOT = pathlib.Path(__file__).resolve().parent
 CONF = json.loads((ROOT / ".roster.conf").read_text())
 CACHE = ROOT / ".roster_cache.json"
 STATE = ROOT / ".roster_state.json"
 OUT = ROOT / "roster.enc"
 JOBS_OUT = ROOT / "jobs.json"            # public vacancies, not encrypted
+EVENTS_OUT = ROOT / "events.json"        # public events, not encrypted
+INFO = ROOT / ".info.json"              # private: contacts and access codes, goes in encrypted
 JOB_RESULTS = ROOT.parent / "LYJobScraper" / "state" / "results"
 ITERATIONS = 600_000
 REPUBLISH_HOURS = 12          # publish even if unchanged, so the app can show freshness
@@ -186,7 +190,7 @@ def git(*args, stdin=None):
 
 def push():
     """A single parentless commit, force-pushed: the data branch never grows history."""
-    files = [(git("hash-object", "-w", str(f)), f.name) for f in (JOBS_OUT, OUT)]
+    files = [(git("hash-object", "-w", str(f)), f.name) for f in (EVENTS_OUT, JOBS_OUT, OUT)]
     tree = git("mktree", stdin="".join(f"100644 blob {blob}\t{name}\n" for blob, name in files))
     commit = git("commit-tree", tree, "-m", "roster data")
     git("push", "-q", "-f", "origin", f"{commit}:refs/heads/data")
@@ -206,8 +210,11 @@ def main():
             "profiles": {} if CONF.get("web_app") else profiles(people)}
     # with the web app, logins are checked there; no password material goes in the data
     vacancies = jobs()
+    if INFO.exists():
+        body["info"] = json.loads(INFO.read_text())
+    coming = events()
 
-    digest = hashlib.sha256((password + json.dumps([body, vacancies], sort_keys=True)).encode()).hexdigest()
+    digest = hashlib.sha256((password + json.dumps([body, vacancies, coming["list"], coming["failed"]], sort_keys=True)).encode()).hexdigest()
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
     now = dt.datetime.now(dt.timezone.utc)
     changed = digest != state.get("digest")
@@ -220,6 +227,7 @@ def main():
 
     salt = base64.b64decode(state["salt"]) if "salt" in state else os.urandom(16)
     JOBS_OUT.write_text(json.dumps(vacancies, separators=(",", ":")))
+    EVENTS_OUT.write_text(json.dumps(coming, separators=(",", ":")))
     body["checked"] = now.isoformat(timespec="seconds")
     OUT.write_text(encrypt(body, password, salt))
     info = (f"{len(people)} drivers, {len(days)} days, "
