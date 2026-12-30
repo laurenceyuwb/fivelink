@@ -2,8 +2,8 @@
 """Fill apps_script/FiveLink.gs with this install's secrets -> .fivelink_script.gs (private).
 
 Reads .roster.conf (sheet IDs, "writer" and "notify" addresses). Creates, once, the login
-passwords (.logins.json: 6 digits, the owner keeps the current passcode), the key the app's
-data will use once the script is live (.data_key) and the token secret (.token_secret).
+passwords (.logins.json, not put in the script: tools/set_logins.py sends them), the data key
+(.data_key), the token secret (.token_secret) and the key for setting passwords (.admin_key).
 """
 import json, os, pathlib, secrets
 
@@ -21,14 +21,13 @@ def private(name, make):
 
 owner = conf.get("me", "LY")
 drivers = ["VC", "BM", "JC", "SL", owner, "WC", "JL"]
-logins = private(".logins.json", lambda: json.dumps(
-    {d: (ROOT / ".roster_pass").read_text().strip() if d == owner else f"{secrets.randbelow(10**6):06d}"
-     for d in drivers}, indent=1))
+private(".logins.json", lambda: json.dumps({d: f"{secrets.randbelow(10**6):06d}" for d in drivers}, indent=1))
 s = (ROOT / "apps_script" / "FiveLink.gs").read_text()
 for key, value in (("__WRITER__", conf["writer"].lower()), ("__NOTIFY__", conf["notify"]),
                    ("__SECRET__", private(".token_secret", lambda: secrets.token_hex(32))),
                    ("__DATA_KEY__", private(".data_key", lambda: secrets.token_urlsafe(24))),
-                   ("__LOGINS__", json.dumps(json.loads(logins))),
+                   ("__DRIVERS__", json.dumps(drivers)),
+                   ("__ADMIN__", private(".admin_key", lambda: secrets.token_hex(32))),
                    ("__MY_SHEET__", conf["card_sheet"]), ("__TEAM_SHEET__", conf["team_sheet"])):
     s = s.replace(key, value)
 out = ROOT / ".fivelink_script.gs"

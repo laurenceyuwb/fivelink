@@ -219,3 +219,7 @@ sheet are only taken up to 14 days ahead, at most 7 at once; anything odd is ema
 A "Manual" tab, laid out like "Roster Duty", says who set each duty: `muse` (the automatic update
 may change it) or a driver's initials (a person set it); a 30-minute trigger puts a person's duty back
 if it is overwritten. Vacancies are published unencrypted as `jobs.json`.
+
+Passwords are not in the script. They are in the gitignored `.logins.json`; after editing it run
+`python3 tools/set_logins.py`, which sends the script a keyed fingerprint of each (no pasting or
+redeploying). After the first deployment of this script, run it once or nobody can log in.

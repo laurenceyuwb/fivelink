@@ -5,7 +5,8 @@ const WRITER = '__WRITER__';          // the only account that may write
 const NOTIFY = '__NOTIFY__';          // told when the guard puts a manual duty back
 const SECRET = '__SECRET__';          // signs login tokens
 const DATA_KEY = '__DATA_KEY__';      // opens the app's encrypted data
-const LOGINS = __LOGINS__;            // driver initials -> password
+const ADMIN_KEY = '__ADMIN__';        // lets the server set the passwords (tools/set_logins.py)
+const DRIVERS = __DRIVERS__;
 const MY_SHEET = '__MY_SHEET__';      // tab "My Roster"
 const TEAM_SHEET = '__TEAM_SHEET__';  // tabs "Roster Duty" and "Manual"
 const OWNER = 'LY';                   // also has My Roster, and the OT tick
@@ -21,9 +22,10 @@ function doPost(e) {
   let out;
   try {
     const q = JSON.parse(e.postData.contents);
-    if (q.op === 'names') out = {names: Object.keys(LOGINS)};
+    if (q.op === 'names') out = {names: DRIVERS};
     else if (q.op === 'login') out = locked_(() => login_(q));
-    else if (!LOGINS[q.who] || q.token !== token_(q.who)) out = {error: 'Please log in again.', login: true};
+    else if (q.op === 'setLogins') out = locked_(() => setLogins_(q));
+    else if (!logins_()[q.who] || q.token !== token_(q.who)) out = {error: 'Please log in again.', login: true};
     else if (q.op === 'day') out = day_(q);
     else if (q.op === 'save') out = locked_(() => save_(q));
     else if (q.op === 'range') out = range_(q);
@@ -44,15 +46,27 @@ function assertWriter_() {
 }
 
 /* ---------- login ---------- */
-function token_(who) {
-  return Utilities.base64Encode(Utilities.computeHmacSha256Signature(who + '|' + LOGINS[who], SECRET));
+/* Passwords are not in this code. The script's properties hold only a keyed fingerprint of
+   each one, sent from the server, so changing a password needs no new deployment. */
+function hmac_(text) { return Utilities.base64Encode(Utilities.computeHmacSha256Signature(text, SECRET)); }
+function logins_() { return JSON.parse(PropertiesService.getScriptProperties().getProperty('logins') || '{}'); }
+function token_(who) { return hmac_('token|' + who + '|' + logins_()[who]); }
+function setLogins_(q) {
+  if (q.key !== ADMIN_KEY) return {error: 'Not allowed.'};
+  const props = PropertiesService.getScriptProperties(), map = {};
+  DRIVERS.forEach(who => { if ((q.logins || {})[who]) map[who] = String(q.logins[who]); });
+  props.setProperty('logins', JSON.stringify(map));
+  DRIVERS.forEach(who => props.deleteProperty('try_' + who));
+  return {set: Object.keys(map)};
 }
 function login_(q) {
   const who = String(q.who), props = PropertiesService.getScriptProperties();
-  if (!LOGINS[who]) return {error: 'Unknown driver.'};
+  if (DRIVERS.indexOf(who) < 0) return {error: 'Unknown driver.'};
+  const held = logins_()[who];
+  if (!held) return {error: 'No password has been set for this driver yet.'};
   const s = JSON.parse(props.getProperty('try_' + who) || '{"n":0,"until":0}'), now = Date.now();
   if (s.until > now) return {error: 'Too many wrong tries. Wait ' + Math.ceil((s.until - now) / 60000) + ' minutes.'};
-  if (String(q.password || '').trim().toLowerCase() !== LOGINS[who].toLowerCase()) {
+  if (hmac_(who + '|' + String(q.password || '').trim().toLowerCase()) !== held) {
     s.n += 1;
     if (s.n >= MAX_WRONG) { s.n = 0; s.until = now + LOCK_MINUTES * 60000; }
     props.setProperty('try_' + who, JSON.stringify(s));
@@ -123,7 +137,7 @@ function marks_(t) {
     if (!d) return;
     Object.keys(g.cols).forEach(id => {
       const v = g.shown[i][g.cols[id]].trim().toUpperCase();
-      if (v && v !== AUTO.toUpperCase()) map[d + '|' + id] = LOGINS[v] ? v : id;   // anything else: that driver
+      if (v && v !== AUTO.toUpperCase()) map[d + '|' + id] = DRIVERS.indexOf(v) >= 0 ? v : id;   // anything else: that driver
     });
   });
   return map;

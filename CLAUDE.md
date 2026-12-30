@@ -6,7 +6,8 @@ This repo is **public**: never commit sheet IDs, passcodes, keys, roster data or
 - Tabs: My Duty, Team (Day, Week, Driver), Jobs, Codes (no My Roster tab). Build with `python3 build.py`, then run the checks in `tools/` (see README.md).
 - `gh-pages` holds the contents of `docs/`, not a mirror of master. No `zip` on this server: use `python3 -m zipfile`.
 - `roster_sync.py` (cron :12/:42, `.venv/bin/python`) reads the two Google Sheets and publishes encrypted roster data plus plain `jobs.json` (public vacancies). muse.ai keeps filling the team sheet.
-- Sheet writes go only through `apps_script/FiveLink.gs`, run as the prodigyyu account. After changing it, run `tools/make_script.py`; the user pastes and redeploys (New version, same URL). The generated script holds every password and key.
+- Sheet writes go only through `apps_script/FiveLink.gs`, run as the prodigyyu account. After changing it, run `tools/make_script.py`; the user pastes and redeploys (New version, same URL). The generated script holds the keys (not the passwords).
+- Passwords: edit `.logins.json`, run `python3 tools/set_logins.py` (no redeploy). Run it once after the script that introduced it is first deployed.
 - The script writes "My Roster" Duty and OT, the team sheet's driver cells and its `Manual` tab (`muse` or the initials of whoever set the duty).
 - `AL`/`SL`/`ARD` show as `RD` in the app and are written as `RD` to the team sheet; My Roster keeps the real code.
 - A duty closes at 03:00 the next morning (app and script). Views start at the current week; older records are kept 400 days in `.roster_cache.json` (don't delete it).
