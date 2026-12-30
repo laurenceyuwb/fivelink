@@ -159,3 +159,12 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .qnote .qsub{color:var(--mute);margin:3px 0 8px}
 .qnote button{min-height:40px;margin-right:8px;padding:0 14px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:800}
 .mine thead th,.week thead th{position:sticky;top:var(--hdr,64px);z-index:15;background:var(--card);box-shadow:0 2px 0 var(--line)}
+.dbar>.plist{margin-bottom:12px}
+.ddate{flex:1;min-width:0}
+.ddate small{display:block;font-size:12.5px;font-weight:700;color:var(--mute)}
+.ddate .dcode{display:block}
+.drow.hol .ddate small{color:var(--red)}
+.drow.today{border-color:var(--ibis)}
+.dbar>.plist{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.dbar>.plist button{min-height:44px;padding:0;font-size:14px}
+.dbar>.plist button.on{background:var(--bg);color:var(--ink);border-color:#d9a406;box-shadow:0 0 0 1px #d9a406}

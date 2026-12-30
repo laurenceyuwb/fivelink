@@ -17,6 +17,7 @@ let R = null, blob = store.get('fivelink-roster'), pass = store.get('fivelink-pa
 let msg = '', tab = store.get('fivelink-tab') || 'duty';
 let teamDate = today(), lookDate = today(), lookDuty = store.get('fivelink-duty') || '';
 let seenToday = today(), open = {}, mode = store.get('fivelink-team') || 'day';
+let person = null, openDays = {};          // Team > Driver: whose week, and which days are unfolded
 let listMode = store.get('fivelink-duty-view') === 'list', editing = null, bulk = null;
 let session = JSON.parse(store.get('fivelink-session') || 'null');      // {who, token}
 let names = JSON.parse(store.get('fivelink-names') || '[]');
@@ -202,12 +203,51 @@ function lockView(){
 }
 function modeBar(){
   const b = (m,l) => `<button data-mode="${m}" class="${mode===m?'on':''}">${l}</button>`;
-  return `<div class="dmode">${b('day','Day')}${b('week','Week')}</div>`;
+  return `<div class="dmode">${b('day','Day')}${b('week','Week')}${b('driver','Driver')}</div>`;
+}
+const monday = d => shift(d, -((new Date(d+'T12:00:00').getDay()+6)%7));
+const short = (d,o) => new Date(d+'T12:00:00').toLocaleDateString('en-GB',o);
+/* The seven days around teamDate, and the controls to move between weeks (Week and Driver). */
+function weekDates(){ return [0,1,2,3,4,5,6].map(n => shift(monday(teamDate),n)); }
+function weekBar(){
+  const dates = weekDates(), start = dates[0], t = today();
+  const nav = (to,l,on,off) => `<button data-date="${to}" class="${on?'on':''}" ${off?'disabled':''}>${l}</button>`;
+  return `<div class="dtitle">${short(start,{day:'numeric',month:'short'})} – ${short(dates[6],{day:'numeric',month:'short',year:'numeric'})}</div>
+    <div class="dnav three">${nav(shift(start,-7),'‹ Prev week',false, start <= firstDay())}${nav(t,'This week',start===monday(t))}${nav(shift(start,7),'Next week ›')}</div>
+    <input type="date" value="${teamDate}" min="${firstDay()}" aria-label="Date">`;
+}
+/* One driver's week, a card a day, with the week's paid time. */
+function driverView(){
+  const who = R.people.some(p => p.id === person) ? person : (R.people.find(p => p.id === R.me) || R.people[0]).id;
+  const k = R.people.findIndex(p => p.id === who), t = today(), dates = weekDates();
+  const rows = dates.map(d => ({d, i:info(d, R.days[d] ? R.days[d][k] : '')}));
+  let total = 0, unknown = 0;
+  rows.forEach(({i}) => {
+    if (i.kind !== 'work') return;
+    const paid = mins(i.d && i.d.paid);
+    if (paid === null) unknown++; else total += paid;
+  });
+  const cards = rows.map(({d,i}) => {
+    const x = i.d;
+    const when = i.kind==='off' ? '<div class="dtimes" style="color:var(--red)">Off</div>' : !x ? '' : `<div class="dtimes">${
+      x.h1f && x.h2s ? `<div><small>1st</small>${span(x.on,x.h1f)}</div><div><small>2nd</small>${span(x.h2s,x.off)}</div>` : `<div>${span(x.on,x.off)}</div>`}${
+      x.paid?`<div><small>Paid ${esc(x.paid)}</small></div>`:''}</div>`;
+    return `<div class="drow${d===t?' today':''}${redDay(d)?' hol':''}">
+      <button class="dhead" data-more="${d}" aria-expanded="${!!openDays[d]}">
+        <span class="ddate"><small>${short(d,{weekday:'short',day:'numeric',month:'short'})}</small>
+        <span class="dcode${i.kind==='off'?' off':''}">${esc(i.code)}</span></span>${when}</button>
+      ${openDays[d] && i.kind==='work' ? grid(i) : ''}</div>`;
+  }).join('');
+  const later = R.board_until && dates[6] > R.board_until;
+  return `<div class="dbar">${modeBar()}
+    <div class="plist">${R.people.map(p => `<button type="button" data-pick="${esc(p.id)}" class="${p.id===who?'on':''}">${esc(p.id)}</button>`).join('')}</div>
+    ${weekBar()}</div>
+    ${later?'<div class="dwarn">Days beyond the notice board come from the base roster and may change.</div>':''}
+    <div class="dsum">${esc(who)} · Paid total <b class="w">${hm(total)}</b>${unknown?` · ${unknown} ${unknown>1?'duties':'duty'} without paid time`:''}</div>
+    ${cards}${freshness()}`;
 }
 function weekView(){
-  const t = today(), monday = d => shift(d, -((new Date(d+'T12:00:00').getDay()+6)%7));
-  const start = monday(teamDate), dates = [0,1,2,3,4,5,6].map(n => shift(start,n));
-  const short = (d,o) => new Date(d+'T12:00:00').toLocaleDateString('en-GB',o);
+  const t = today(), dates = weekDates();
   const week = dates.map(d => R.days[d]);
   const cell = (date, code) => {
     const i = info(date, code);
@@ -221,16 +261,14 @@ function weekView(){
     R.people.map((p,k) => `<td class="${p.id===R.me?'me':''}"><button data-day="${d}" data-who="${esc(p.id)}">${
       week[n] ? cell(d, week[n][k]) : '<span>—</span>'}</button></td>`).join('')}</tr>`).join('');
   const later = R.board_until && dates[6] > R.board_until;
-  const nav = (to,l,on,off) => `<button data-date="${to}" class="${on?'on':''}" ${off?'disabled':''}>${l}</button>`;
-  return `<div class="dbar">${modeBar()}<div class="dtitle">${short(start,{day:'numeric',month:'short'})} – ${short(dates[6],{day:'numeric',month:'short',year:'numeric'})}</div>
-    <div class="dnav three">${nav(shift(start,-7),'‹ Prev week',false, start <= firstDay())}${nav(t,'This week',start===monday(t))}${nav(shift(start,7),'Next week ›')}</div>
-    <input type="date" value="${teamDate}" min="${firstDay()}" aria-label="Date"></div>
+  return `<div class="dbar">${modeBar()}${weekBar()}</div>
     ${later?'<div class="dwarn">Faded days are beyond the notice board (base roster) and may change.</div>':''}
     <table class="week"><thead><tr><th></th>${R.people.map(p => `<th class="${p.id===R.me?'me':''}">${esc(p.id)}</th>`).join('')}</tr></thead>
     <tbody>${rows}</tbody></table>${freshness()}`;
 }
 function teamView(){
   if (mode === 'week') return weekView();
+  if (mode === 'driver') return driverView();
   const day = R.days[teamDate];
   const later = day && R.board_until && teamDate > R.board_until;
   let body = '<div class="dsum">No roster for this date in the sheet.</div>';
@@ -730,6 +768,8 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.act === 'bsave') saveBulk();
     else if (b.dataset.act === 'bcancel'){ bulk = null; msg = ''; paint(); toToday(); }
     else if (b.dataset.view){ listMode = b.dataset.view === 'list'; editing = bulk = null; store.set('fivelink-duty-view', b.dataset.view); window.scrollTo(0,0); paint(); if (listMode) toToday(); }
+    else if (b.dataset.pick){ person = b.dataset.pick; openDays = {}; paint(); }
+    else if (b.dataset.more){ openDays[b.dataset.more] = !openDays[b.dataset.more]; paint(); }
     else if (b.dataset.mode){ mode = b.dataset.mode; store.set('fivelink-team', mode); paint(); }
     else if (b.dataset.day){
       teamDate = b.dataset.day; mode = 'day'; store.set('fivelink-team', mode);
