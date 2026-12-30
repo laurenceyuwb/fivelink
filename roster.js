@@ -726,42 +726,22 @@ function paintMaps(){
 }
 const DEPOTS = {Q:'Queens Road', TF:'Trafford'};
 function depotSvg(){
-  const bay = (id, points, road, colour) => `<g class="bay" data-bay="${esc(id)}" data-road="${esc(road)}" data-c="${esc(colour)}"><polygon points="${points.map(p => p.map(Number).join(',')).join(' ')}"/></g>`;
-  if (depot === 'TF') return {w:2800, h:1450, box:'250 600 2800 1450',
-    body:maps.TF.svg + maps.TF.bays.map(b => bay(b[0], b[1], b[2], '')).join('')};
+  if (depot === 'TF') return {w:2800, h:1450, box:'250 600 2800 1450', body:maps.TF.svg};
   return {w:maps.qw, h:maps.qh, box:`0 0 ${maps.qw} ${maps.qh}`,
-    body:`<image x="0" y="0" width="${Number(maps.qw)}" height="${Number(maps.qh)}" href="data:image/jpeg;base64,${maps.qi}"/>` + maps.Q.map(b => bay(b[0], b[1], b[3], b[2])).join('')};
+    body:`<image x="0" y="0" width="${Number(maps.qw)}" height="${Number(maps.qh)}" href="data:image/jpeg;base64,${maps.qi}"/>`};
 }
 function mapsView(){
   if (!maps) return `<div class="dsum">${esc(mapsNote || 'Loading the maps…')}</div>`;
   const m = depotSvg();
   return `<div class="mapbox" data-d="${depot}">
     <div class="dmode">${Object.entries(DEPOTS).map(([k,l]) => `<button type="button" data-depot="${k}" class="${depot===k?'on':''}">${l}</button>`).join('')}</div>
-    <input class="msearch" type="search" placeholder="Find a bay or road, e.g. ${depot === 'Q' ? '7A, 10 road' : '9C, 12 road'}" aria-label="Find a bay or road" autocapitalize="characters" autocomplete="off">
-    <div class="mzoom"><button type="button" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" data-zoom="1" aria-label="Zoom in">+</button><span class="minfo">Tap a bay, or search for one.</span></div>
-    <div class="mwrap"><svg class="msvg" viewBox="${m.box}" data-w="${m.w}" data-h="${m.h}" xmlns="http://www.w3.org/2000/svg">${m.body}</svg></div>
-    ${depot === 'Q' ? `<div class="mkey">${(maps.legend || []).map(l => `<div><b style="color:${esc(l[1])}">${esc(l[2])}</b> ${esc(l[3])}</div>`).join('')}</div>` : ''}</div>`;
+    <div class="mzoom"><button type="button" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" data-zoom="1" aria-label="Zoom in">+</button></div>
+    <div class="mwrap"><svg class="msvg" viewBox="${m.box}" data-w="${m.w}" data-h="${m.h}" xmlns="http://www.w3.org/2000/svg">${m.body}</svg></div></div>`;
 }
 function fitMap(){
   const wrap = document.querySelector('#view-info .mwrap'); if (!wrap || !wrap.clientWidth) return;
   const svg = wrap.firstElementChild, k = wrap.clientWidth / Number(svg.dataset.w) * zoom;
   svg.style.width = Number(svg.dataset.w) * k + 'px'; svg.style.height = Number(svg.dataset.h) * k + 'px';
-}
-function showBays(box, bays){
-  box.querySelectorAll('.bay.hl').forEach(x => x.classList.remove('hl'));
-  bays.forEach(x => x.classList.add('hl'));
-  const out = box.querySelector('.minfo'), first = bays[0];
-  if (!first) return out.textContent = box.querySelector('.msearch').value ? 'No match in this depot.' : 'Tap a bay, or search for one.';
-  const colour = (maps.legend || []).find(l => l[0] === first.dataset.c);
-  out.textContent = bays.length > 1 ? `${bays.length} bays on this road`
-    : [first.dataset.bay, first.dataset.road, colour && colour[3]].filter(Boolean).join(' – ');
-}
-function findBays(box, text){
-  const q = text.toUpperCase().replace(/\s+/g,''), road = /^(\d+)(ROAD)?$/.exec(q);
-  const found = !q ? [] : [...box.querySelectorAll('.bay')].filter(b => b.dataset.bay.replace(/\s+/g,'').toUpperCase() === q ||
-    (road && b.dataset.road.replace(/\s+/g,'').toUpperCase() === road[1] + 'ROAD'));
-  showBays(box, found);
-  if (found[0]) found[0].scrollIntoView({block:'nearest', inline:'center'});
 }
 function infoView(){
   const tabs = [['events','Key Events'],['contacts','Contacts'],['codes','Access Codes'],['maps','Depot Map']];
@@ -973,7 +953,6 @@ document.querySelector('.tabs').addEventListener('click', e => {
     e.target.blur(); paint();
   });
   el.addEventListener('input', e => {
-    if (e.target.classList.contains('msearch')) return findBays(e.target.closest('.mapbox'), e.target.value);
     if (editing && e.target.id === 'editDuty') editing.duty = typed(e.target.value.toUpperCase(), editing.was);
     if (editing && e.target.id === 'editOt') editing.ot = e.target.checked;
     if (bulk && (e.target.dataset.d || e.target.dataset.o)){
