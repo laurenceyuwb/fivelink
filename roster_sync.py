@@ -207,6 +207,7 @@ def main():
     merge_history(days, special)
     body = {"me": CONF.get("me", ""), "people": people, "days": days,
             "base": base, "special": special, "board_until": board_until(),
+            "hk_team": CONF.get("hk_team", []),        # who is shown the HK Team tab
             "profiles": {} if CONF.get("web_app") else profiles(people)}
     # with the web app, logins are checked there; no password material goes in the data
     vacancies = jobs()

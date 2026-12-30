@@ -3,7 +3,7 @@
 This repo is **public**: never commit sheet IDs, passcodes, keys, roster data or conversation logs, and never write them in this file.
 
 - Reply to the user in Cantonese; app UI in English.
-- Tabs: My Duty, Team (Day, Week, Driver), Jobs, Codes, Info (Key Events, Contacts, Access Codes) (no My Roster tab).
+- Tabs: My Duty, HK Team (Day, Week, Driver; only for `hk_team` in `.roster.conf`), Jobs, Codes, Info (Key Events, Contacts, Access Codes) (no My Roster tab).
 - Contacts and access codes are private: only in `.info.json` (gitignored), the encrypted data. No editing in the app (the user removed it). Build with `python3 build.py`, then run the checks in `tools/` (see README.md).
 - `gh-pages` holds the contents of `docs/`, not a mirror of master. No `zip` on this server: use `python3 -m zipfile`.
 - `roster_sync.py` (cron :12/:42, `.venv/bin/python`) reads the two Google Sheets and publishes encrypted roster data plus plain `jobs.json` (public vacancies). muse.ai keeps filling the team sheet.

@@ -634,7 +634,7 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 
 <nav class="tabs">
   <button data-tab="duty">My Duty</button>
-  <button data-tab="team">Team</button>
+  <button data-tab="team">HK Team</button>
   <button data-tab="jobs">Jobs</button>
   <button data-tab="code">Codes</button>
   <button data-tab="info">Info</button>
@@ -2624,7 +2624,12 @@ function promptProfile(){
   else if (R && R.profiles && Object.keys(R.profiles).length && !R.me) openLogin();
 }
 
+/* HK Team is only offered to the drivers on the list published with the data. This hides the
+   tab; it does not lock the data. */
+const teamOk = () => !R || !R.me || !R.hk_team || R.hk_team.includes(R.me);
 function paint(){
+  document.querySelector('.tabs [data-tab="team"]').hidden = !teamOk();
+  if (tab === 'team' && !teamOk()) return show('duty');
   promptProfile();
   if (tab === 'code') return;
   const el = $('view-' + tab);

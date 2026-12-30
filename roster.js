@@ -799,7 +799,12 @@ function promptProfile(){
   else if (R && R.profiles && Object.keys(R.profiles).length && !R.me) openLogin();
 }
 
+/* HK Team is only offered to the drivers on the list published with the data. This hides the
+   tab; it does not lock the data. */
+const teamOk = () => !R || !R.me || !R.hk_team || R.hk_team.includes(R.me);
 function paint(){
+  document.querySelector('.tabs [data-tab="team"]').hidden = !teamOk();
+  if (tab === 'team' && !teamOk()) return show('duty');
   promptProfile();
   if (tab === 'code') return;
   const el = $('view-' + tab);

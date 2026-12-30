@@ -230,3 +230,6 @@ Key Events comes from `events.py` (Premier League home games, AO Arena's list, a
 `events_manual.json` for running races, stadium and park shows; add dates there). It is published
 unencrypted as `events.json`. Contacts and access codes start from the gitignored `.info.json`,
 published only inside the encrypted data. Edit that file to change them. Never commit them.
+
+The HK Team tab is shown only to the initials in `hk_team` in `.roster.conf` (interface only; the data
+is still on the phone).
