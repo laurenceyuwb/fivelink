@@ -917,7 +917,7 @@ function paint(){
   if (a && a.id === 'editDuty' && editing && !editing.saving) return;
   if (a && a.classList.contains('bduty') && bulk && !bulk.saving) return;
   const map = el.querySelector('.mapbox');                    // keep the map's zoom and place
-  if (tab === 'info' && infoPage === 'maps' && R && map && map.dataset.d === depot) return;
+  if (tab === 'info' && infoPage === 'maps' && R && map && map.dataset.d === depot) return void loadMaps();
   el.innerHTML = tab === 'jobs' ? jobsView() : tab === 'info' ? infoView() : !R ? lockView() : tab === 'team' ? teamView() : dutyView();
   if (tab === 'info') fitMap();
 }
