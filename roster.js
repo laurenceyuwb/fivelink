@@ -761,6 +761,11 @@ document.querySelector('.tabs').addEventListener('click', e => {
     if (v) unlock(v, true);
   });
 });
+/* Table headings stick just under the page header, whose height depends on the phone. */
+const header = document.querySelector('header');
+const setHeader = () => document.documentElement.style.setProperty('--hdr', header.offsetHeight + 'px');
+setHeader();
+if (window.ResizeObserver) new ResizeObserver(setHeader).observe(header);
 window.addEventListener('online', () => { flush(); if (pass) refresh(); });
 setInterval(() => { if (!document.hidden) flush(); }, 30000);
 /* A home-screen app stays alive for days: move "today" on and re-check the data. */
