@@ -174,3 +174,9 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mine td.mtime{font-weight:800}
 .mine th,.mine td{padding-left:3px;padding-right:3px}
 .mine thead th{white-space:nowrap}
+/* gold frames: thick on the left, thin elsewhere */
+.drow.me,.drow.today{border-color:#b98d2c;border-left-width:8px;border-radius:16px}
+.mine tr.now>*::after{border-color:#b98d2c}
+.mine tr.now>:first-child::after{left:0;border-left-width:7px;border-radius:14px 0 0 14px}
+.mine tr.now>:last-child::after{right:0;border-radius:0 14px 14px 0}
+.mine th:first-child{padding-left:9px}
