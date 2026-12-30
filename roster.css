@@ -115,6 +115,7 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .dedit input:not([type=checkbox]){display:block;width:100%;box-sizing:border-box;min-height:48px;margin-top:3px;border-radius:10px;
   border:2px solid var(--line);background:var(--bg);color:var(--ink);font:700 18px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;padding:8px 12px}
 .dedit input:disabled{opacity:.5}
+#editDuty::placeholder,input.bduty::placeholder{color:var(--mute);opacity:.6}
 .dedit .ot{display:flex;align-items:center;gap:10px;min-height:44px;font-size:17px;color:var(--ink)}
 .dedit .ot input{width:26px;height:26px}
 .dedit .dwarn{margin:0 0 10px}

@@ -162,10 +162,11 @@ function card(date, duty){
   const v = ver && ver.cards[duty];
   return v ? pack(v, `Baseline card from ${nice(ver.from)}`, '', '') : null;
 }
-/* Leave (AL, SL, ARD) is shown as RD to everyone. A box that still reads RD leaves the sheet as it was. */
+/* Leave (AL, SL, ARD) is shown as RD to everyone. A box left empty, or one that reads RD, leaves the
+   sheet as it was: an edit box starts empty, with the duty now held as its grey hint. */
 const LEAVE = /^(AL|SL|ARD)$/i;
 const shown = c => LEAVE.test((c||'').trim()) ? 'RD' : c;
-const typed = (v, was) => v === 'RD' && LEAVE.test(was) ? was : v;
+const typed = (v, was) => !v || (v === 'RD' && LEAVE.test(was)) ? was : v;
 function info(date, code){
   const c = (shown(code)||'').trim();
   if (!c) return {code:'—', kind:'none'};
@@ -380,7 +381,7 @@ function editBox(date){
   const e = editing;
   if (!e || e.date !== date) return '';
   if (e.loading) return '<div class="dsum">Reading the sheet…</div>';
-  return `<form class="dedit">${e.ready ? `<label>Duty number<input id="editDuty" value="${esc(shown(e.duty))}" ${can.duty?'':'disabled'}
+  return `<form class="dedit">${e.ready ? `<label>Duty number<input id="editDuty" value="${esc(can.duty && e.duty === e.was ? '' : shown(e.duty))}" placeholder="${esc(shown(e.was))}" ${can.duty?'':'disabled'}
       autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20"></label>
     ${can.ot?`<label class="ot"><input type="checkbox" id="editOt" ${e.ot?'checked':''}> OT</label>`:''}` : ''}
     ${e.offline?'<div class="bnote">No signal – Save keeps it on this phone and sends it later.</div>':''}
@@ -610,7 +611,7 @@ function listView(){
     if (!e) return `${head}<tr class="${cls}" data-go="${d}">${th}${plain}
       ${['on','off','paid'].map(x => `<td class="mtime">${esc(i.d ? i.d[x] : i.tbc && x==='on' ? 'TBC' : '')}</td>`).join('')}</tr>`;
     const r = e.rows[d], otOk = otCol && r && d >= shift(t,-7);
-    const duty = r && d >= openDay() ? `<td><input class="bduty" data-d="${d}" value="${esc(shown(r.duty))}" ${e.saving?'disabled':''}
+    const duty = r && d >= openDay() ? `<td><input class="bduty" data-d="${d}" value="${esc(r.duty === r.was ? '' : shown(r.duty))}" placeholder="${esc(shown(r.was))}" ${e.saving?'disabled':''}
         aria-label="Duty ${esc(nice(d))}" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20"></td>` : plain;
     const ot = otCol ? `<td class="bot">${otOk?`<input type="checkbox" data-o="${d}" aria-label="OT ${esc(nice(d))}" ${r.ot?'checked':''} ${e.saving?'disabled':''}>`:''}</td>` : '';
     const bad = e.errors[d];
