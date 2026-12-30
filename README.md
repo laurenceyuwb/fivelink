@@ -229,5 +229,4 @@ script to be pasted or redeployed.
 Key Events comes from `events.py` (Premier League home games, AO Arena's list, and
 `events_manual.json` for running races, stadium and park shows; add dates there). It is published
 unencrypted as `events.json`. Contacts and access codes start from the gitignored `.info.json`,
-published only inside the encrypted data; edits made in the app are kept in the script's
-properties and win over it. Never commit them.
+published only inside the encrypted data. Edit that file to change them. Never commit them.

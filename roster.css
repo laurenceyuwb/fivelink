@@ -189,8 +189,4 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .job .code{min-height:46px;padding:0 16px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:800 21px/1 ui-monospace,Menlo,monospace;letter-spacing:1px;cursor:pointer}
 .infobtn{min-height:46px;padding:0 16px;margin:0 0 16px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;cursor:pointer}
 .infobtn.iwide{width:100%}
-.iedit{margin-top:14px}
-.irow{display:flex;flex-wrap:wrap;gap:6px;background:var(--card);border-radius:12px;padding:8px;margin-bottom:8px}
-.irow input{flex:1 1 40%;min-width:0;min-height:44px;border-radius:9px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:700;font-size:16px;padding:0 10px}
-.irow input[name=note]{flex-basis:100%}
 .dbar>.dmode:only-child{margin:0}
