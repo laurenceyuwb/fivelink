@@ -26,6 +26,8 @@ OUT = ROOT / "roster.enc"
 JOBS_OUT = ROOT / "jobs.json"            # public vacancies, not encrypted
 EVENTS_OUT = ROOT / "events.json"        # public events, not encrypted
 INFO = ROOT / ".info.json"              # private: contacts and access codes, goes in encrypted
+MAPS = ROOT / ".maps.json"              # private: depot maps
+MAPS_OUT = ROOT / "maps.enc"            # ... encrypted apart, as they are big and rarely change
 JOB_RESULTS = ROOT.parent / "LYJobScraper" / "state" / "results"
 ITERATIONS = 600_000
 REPUBLISH_HOURS = 12          # publish even if unchanged, so the app can show freshness
@@ -190,7 +192,8 @@ def git(*args, stdin=None):
 
 def push():
     """A single parentless commit, force-pushed: the data branch never grows history."""
-    files = [(git("hash-object", "-w", str(f)), f.name) for f in (EVENTS_OUT, JOBS_OUT, OUT)]
+    files = [(git("hash-object", "-w", str(f)), f.name)
+             for f in (EVENTS_OUT, JOBS_OUT, OUT, MAPS_OUT) if f.exists()]
     tree = git("mktree", stdin="".join(f"100644 blob {blob}\t{name}\n" for blob, name in files))
     commit = git("commit-tree", tree, "-m", "roster data")
     git("push", "-q", "-f", "origin", f"{commit}:refs/heads/data")
@@ -215,7 +218,9 @@ def main():
         body["info"] = json.loads(INFO.read_text())
     coming = events()
 
-    digest = hashlib.sha256((password + json.dumps([body, vacancies, coming["list"], coming["failed"]], sort_keys=True)).encode()).hexdigest()
+    plan = MAPS.read_text() if MAPS.exists() else ""
+    maps = hashlib.sha256((password + plan).encode()).hexdigest()
+    digest = hashlib.sha256((password + json.dumps([body, vacancies, coming["list"], coming["failed"], maps], sort_keys=True)).encode()).hexdigest()
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
     now = dt.datetime.now(dt.timezone.utc)
     changed = digest != state.get("digest")
@@ -231,6 +236,8 @@ def main():
     EVENTS_OUT.write_text(json.dumps(coming, separators=(",", ":")))
     body["checked"] = now.isoformat(timespec="seconds")
     OUT.write_text(encrypt(body, password, salt))
+    if plan and (maps != state.get("maps") or not MAPS_OUT.exists()):
+        MAPS_OUT.write_text(encrypt(json.loads(plan), password, salt))
     info = (f"{len(people)} drivers, {len(days)} days, "
             f"{sum(len(b['cards']) for b in base)} base cards, {len(special)} special cards, "
             f"{OUT.stat().st_size // 1024} KB")
@@ -239,7 +246,7 @@ def main():
         return
     push()
     STATE.write_text(json.dumps({"digest": digest, "published": now.isoformat(),
-                                 "salt": base64.b64encode(salt).decode()}))
+                                 "salt": base64.b64encode(salt).decode(), "maps": maps}))
     print(f"{stamp} published ({'changed' if changed else 'refresh'}): {info}")
 
 

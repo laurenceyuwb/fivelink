@@ -23,6 +23,8 @@ conversation_logs/
 .token_secret
 jobs.json
 .info.json
+.maps.json
+maps.enc
 .events_cache.json
 events.json
 .admin_key

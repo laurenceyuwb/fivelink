@@ -195,6 +195,20 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .cplace small{display:block;color:var(--mute);font-size:13px}
 .csub{color:var(--mute);font-weight:700;font-size:14px;text-align:right}
 .job .crow .code{min-width:128px;padding:0 10px;font-size:19px}
+.msearch{width:100%;min-height:42px;padding:0 12px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:16px}
+.mzoom{display:flex;align-items:center;gap:8px;margin:8px 0}
+.mzoom button{width:42px;height:38px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;font-weight:800}
+.minfo{color:var(--mute);font-weight:700;font-size:14px}
+.mwrap{background:#fff;border-radius:12px;overflow:auto;height:56vh;-webkit-overflow-scrolling:touch}
+.msvg{display:block}
+.msvg text{font-family:Arial,sans-serif}
+.msvg .bay polygon{fill:transparent;stroke:none;cursor:pointer}
+.msvg .bay[data-c=g] polygon{fill:rgba(46,125,50,.2)}
+.msvg .bay[data-c=a] polygon{fill:rgba(210,105,30,.28)}
+.msvg .bay[data-c=b] polygon{fill:rgba(28,43,143,.2)}
+.msvg .bay[data-c=r] polygon{fill:rgba(179,32,42,.22)}
+.msvg .bay.hl polygon{fill:rgba(255,214,0,.6);stroke:#000;stroke-width:3}
+.mkey{margin-top:9px;color:var(--mute);font-size:13px;line-height:1.5}
 .infobtn{min-height:46px;padding:0 16px;margin:0 0 16px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;cursor:pointer}
 .infobtn.iwide{width:100%}
 .dbar>.dmode:only-child{margin:0}

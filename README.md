@@ -212,6 +212,9 @@ driver's own column in "Roster Duty" (from today on) and, for the owner, Duty an
 "My Roster". In List, the pen button edits many days and saves them together.
 With no signal a save waits on the phone and is sent when the app is next open online; a day that
 changed in the meantime is shown for the driver to decide.
+Info > Depot Map draws the two depots from the private `.maps.json`; `roster_sync.py` encrypts it
+to `maps.enc` (only when it changes) and the app keeps a copy for offline use.
+
 When a logged-in driver opens the app it sends `seen` (at most every 10 minutes); the script keeps
 one row per driver per day on the tab `Usage` of the owner's sheet (first, last, opens).
 
