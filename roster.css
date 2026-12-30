@@ -180,3 +180,4 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mine tr.now>:first-child::after{left:0;border-left-width:7px;border-radius:14px 0 0 14px}
 .mine tr.now>:last-child::after{right:0;border-radius:0 14px 14px 0}
 .mine th:first-child{padding-left:9px}
+#profile .chpw{width:100%;min-height:46px;margin-top:16px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:800;cursor:pointer}

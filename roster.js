@@ -653,10 +653,20 @@ function paintProfile(error){
   const who = asking.who;
   const list = R ? R.people.map(p => p.id) : names;
   const choosing = !API && R && R.profiles && !R.me;          // without a login, a first choice cannot be skipped
-  const foot = who ? '' : `<div class="mbtns pfoot">${choosing ? '' : '<button type="button" data-p="close">Cancel</button>'}${
+  const change = API && session && R && !who
+    ? '<button type="button" class="chpw" data-p="change">Change my password</button>' : '';
+  const foot = who || asking.change || asking.done ? '' : `${change}<div class="mbtns pfoot">${choosing ? '' : '<button type="button" data-p="close">Cancel</button>'}${
     R ? '<button type="button" data-p="logout">Logout</button>' : ''}</div>`;
   let body;
-  if (!API && (!R || !R.profiles)) body = '<p>Unlock with the passcode on the My Duty tab first.</p>';
+  const field = (name, label, auto) => `<input type="password" name="${name}" placeholder="${label}" aria-label="${label}"
+    autocapitalize="off" autocorrect="off" autocomplete="${auto}">`;
+  if (asking.done) body = `<p>Password changed for <b>${esc(session.who)}</b>.</p><div class="mbtns"><button type="button" data-p="close">Done</button></div>`;
+  else if (asking.change) body = `<form><p>New password for <b>${esc(session.who)}</b> (6 characters or more)</p>
+      ${field('current','Current password','current-password')}${field('next','New password','new-password')}${field('again','New password again','new-password')}
+      ${error?`<div class="dwarn">${esc(error)}</div>`:''}
+      <div class="mbtns"><button type="button" data-p="back">Back</button><button type="submit" ${asking.busy?'disabled':''}>${
+        asking.busy?'Saving…':'Save'}</button></div></form>`;
+  else if (!API && (!R || !R.profiles)) body = '<p>Unlock with the passcode on the My Duty tab first.</p>';
   else if (who) body = `<form><p>Password for <b>${esc(who)}</b></p>
       <input type="password" autocapitalize="off" autocorrect="off" autocomplete="current-password" placeholder="Password">
       ${error?`<div class="dwarn">${esc(error)}</div>`:''}
@@ -687,6 +697,28 @@ async function logIn(who, typed){
   blob = null; store.del('fivelink-roster'); R = null;
   await unlock(out.key);
 }
+/* Errors are written into the form as it stands, so nothing typed is lost. */
+function formError(form, text){
+  let box = form.querySelector('.dwarn');
+  if (!box){ box = document.createElement('div'); box.className = 'dwarn'; form.querySelector('.mbtns').before(box); }
+  box.textContent = text;
+}
+async function changePassword(form){
+  const value = n => form.elements[n].value.trim().toLowerCase(), save = form.querySelector('[type=submit]');
+  if (value('next').length < 6) return formError(form, 'Use at least 6 characters.');
+  if (value('next') !== value('again')) return formError(form, 'The two new passwords are not the same.');
+  save.disabled = true; save.textContent = 'Saving…';
+  let out;
+  try{ out = await call({op:'password', who:session.who, token:session.token, current:value('current'), password:value('next')}); }
+  catch(e){ out = {error:'No signal – the password was not changed.'}; }
+  if (!asking || !asking.change) return;
+  if (!out.token){
+    save.disabled = false; save.textContent = 'Save';
+    return formError(form, out.error === 'Unknown request.' ? 'Changing passwords is not switched on yet.' : out.error || 'Not changed.');
+  }
+  session.token = out.token; store.set('fivelink-session', JSON.stringify(session));
+  asking = {who:null, done:true}; paintProfile();
+}
 window.openProfile = openLogin;
 $('profile').addEventListener('click', e => {
   const b = e.target.closest('button');
@@ -699,6 +731,7 @@ $('profile').addEventListener('click', e => {
     location.reload();
   }
   else if (b.dataset.p === 'back'){ asking = {who:null}; paintProfile(); }
+  else if (b.dataset.p === 'change'){ asking = {who:null, change:true}; paintProfile(); }
   else if (b.dataset.who){
     if (R && b.dataset.who === R.me && (!API || session)){ asking = null; paintProfile(); }
     else { asking = {who:b.dataset.who}; paintProfile(); }
@@ -706,6 +739,7 @@ $('profile').addEventListener('click', e => {
 });
 $('profile').addEventListener('submit', async e => {
   e.preventDefault();
+  if (asking.change) return changePassword(e.target);
   const who = asking.who, typed = e.target.querySelector('input').value.trim().toLowerCase();
   if (API) return logIn(who, typed);
   if (await sha(typed) !== R.profiles[who]) return paintProfile('Wrong password.');
