@@ -1,7 +1,7 @@
 /* Publishing: reads the sheets, encrypts what the app needs and puts it on the repo's data branch,
    so that no server of our own is needed. tools/make_script.py appends this to FiveLink.gs.
    Private things that are not in the two roster sheets (contacts, access codes, hand-kept events,
-   past weeks, app usage) live in the spreadsheet "FiveLink Data", made by setupPublish(). */
+   past weeks) live in the spreadsheet "FiveLink Data", made by setupPublish(). */
 const PUB_KEY = '__PUB_KEY__';        // AES key made from the passcode (base64)
 const PUB_SALT = '__PUB_SALT__';      // the app remakes the key from the passcode and this salt
 const PUB_ITERATIONS = 600000;
@@ -16,7 +16,8 @@ const DATA_TABS = {
   Events: ['dates', 'kind', 'title', 'venue', 'when', 'stop', 'busy'],
   History: ['date', 'days', 'special'],
   Cache: ['key', 'value'],
-  Usage: ['Date', 'Driver', 'First', 'Last', 'Opens']
+  Lines: ['driver', 'from', 'roster', 'line', 'max'],
+  Base: ['version', 'roster', 'line', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 };
 const prop_ = () => PropertiesService.getScriptProperties();
 const dataSheet_ = () => SpreadsheetApp.openById(prop_().getProperty('data_sheet'));
@@ -40,9 +41,6 @@ function setupPublish() {
   const blank = ss.getSheetByName('Sheet1');
   if (blank) ss.deleteSheet(blank);
   if (NOTIFY.toLowerCase() !== WRITER) ss.addEditor(NOTIFY);
-  const old = SpreadsheetApp.openById(MY_SHEET).getSheetByName('Usage'), usage = ss.getSheetByName('Usage');
-  if (old && old.getLastRow() > 1 && usage.getLastRow() === 1)
-    write_(usage, old.getRange(2, 1, old.getLastRow() - 1, 5).getDisplayValues());
   ScriptApp.getProjectTriggers().filter(x => x.getHandlerFunction() === 'publish').forEach(x => ScriptApp.deleteTrigger(x));
   ScriptApp.newTrigger('publish').timeBased().everyMinutes(15).create();
   DriveApp.getFileById(MY_SHEET).getLastUpdated();               // asks for the Drive permission now
@@ -431,12 +429,22 @@ function publish_(force) {
     const info = {contacts: records_(ss, 'Contacts'), codes: records_(ss, 'Codes')};
     const state = JSON.parse(props.getProperty('pub_state') || '{}');
     const hash = v => Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(v), Utilities.Charset.UTF_8));
-    const own = hash([info, records_(ss, 'Events'), branch, PUB_SALT, PUB_KEY, HK_TEAM]);
+    /* The team sheet also holds "Usage", written at every app open: compare its duties, not its
+       date of change. */
+    const team_ss = SpreadsheetApp.openById(TEAM_SHEET);
+    const duties = ['Roster Duty', 'Manual', 'Log'].map(n => team_ss.getSheetByName(n))
+      .map(tab => tab ? tab.getDataRange().getDisplayValues() : null);
+    const own = hash([info, records_(ss, 'Events'), branch, PUB_SALT, PUB_KEY, HK_TEAM, source_(), duties,
+      ss.getSheetByName('Lines') ? plan_(ss) : null]);
     const age = (started - (state.published || 0)) / 3600000;
-    /* the roster sheets are slow to read: skip it all while nothing has been touched */
-    const touched = [MY_SHEET, TEAM_SHEET].some(id => DriveApp.getFileById(id).getLastUpdated().getTime() > (state.read || 0));
+    /* the card tabs are slow to read: skip it all while nothing has changed */
+    const touched = DriveApp.getFileById(MY_SHEET).getLastUpdated().getTime() > (state.read || 0);
     if (!force && !touched && own === state.own && state.day === today_() && age < 12) return 'nothing touched';
-    const team = readTeam_(), cards = readCards_();
+    const cards = readCards_();
+    let logError = null;                        // a fault in the Log must not stop the app's data
+    if (ss.getSheetByName('Lines'))
+      try { locked_(() => logRefresh_(cards)); } catch (err) { logError = err; }
+    const team = readTeam_();
     history_(ss, team.days, cards.special);
     const monday = (new Date(today_() + 'T12:00:00Z').getUTCDay() + 6) % 7;
     const body = {me: OWNER, people: team.people, days: team.days, base: cards.base, special: cards.special,
@@ -457,6 +465,7 @@ function publish_(force) {
       coming.list.length + ' events (failed: ' + (coming.failed.join(', ') || 'none') + '), ' +
       (vacancies ? vacancies.list.length : 'no') + ' jobs · ' + Math.round((Date.now() - started) / 1000) + ' s';
     console.log(result);
+    if (logError) throw new Error('App data ' + result + ', but the Log tab was not updated: ' + logError.message);
     return result;
   } finally { busy.remove('publishing'); }
 }
@@ -482,26 +491,17 @@ function admin_(q) {
     return {branch: q.branch};
   }
   if (q.what === 'publish') return {result: publish_(true)};
-  if (q.what === 'sample') return locked_(() => sample_(q.rows || []));
+  if (q.what === 'buildLog') return locked_(() => buildLog_(q));
+  if (q.what === 'checkLog') return checkLog_();
+  if (q.what === 'source') {
+    if (['tables', 'log'].indexOf(q.source) < 0) return {error: 'Unknown source.'};
+    prop_().setProperty('source', q.source);
+    if (q.source === 'log') {
+      const t = plainTeam_(), sample = t.ss.getSheetByName('Log sample');
+      if (sample) t.ss.deleteSheet(sample);
+    }
+    return {source: q.source};
+  }
   return {error: 'Unknown request.'};
 }
 
-/* A tab to look at before the one-table layout is agreed; nothing reads it. A cell a person has
-   set, by the "Manual" tab, shows their initials. */
-const LOG_COLS = ['Date', 'Driver', 'Roster', 'Line', 'Duty', 'Paid', 'Base Duty', 'Base Paid', 'Baseline version', 'Set By', 'Set At'];
-function sample_(rows) {
-  assertWriter_();
-  const t = team_(), marks = marks_(t);
-  const tab = t.ss.getSheetByName('Log sample') || t.ss.insertSheet('Log sample', t.ss.getNumSheets());
-  const out = [LOG_COLS].concat(rows.map(r => {
-    const line = LOG_COLS.map((_, i) => String(r[i] === undefined || r[i] === null ? '' : r[i]));
-    if (marks[line[0] + '|' + line[1]]) line[9] = marks[line[0] + '|' + line[1]];
-    return line;
-  }));
-  tab.clear();
-  if (tab.getMaxRows() < out.length) tab.insertRowsAfter(tab.getMaxRows(), out.length - tab.getMaxRows());
-  tab.getRange(1, 1, out.length, LOG_COLS.length).setNumberFormat('@').setValues(out);
-  tab.getRange(1, 1, 1, LOG_COLS.length).setFontWeight('bold');
-  tab.setFrozenRows(1);
-  return {rows: rows.length};
-}

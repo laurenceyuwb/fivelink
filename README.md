@@ -180,7 +180,7 @@ current instructions and signalling.
 **Publishing (since 2026-12-30): no server.** `apps_script/Publish.gs`, appended to the deployed
 script by `tools/make_script.py`, runs every 15 minutes as the writer account: it reads the two
 sheets, the public event and vacancy sites and the private sheet "FiveLink Data" (Contacts, Codes,
-Events, History, Usage, Cache), encrypts, and force-pushes the `data` branch with the GitHub token
+Events, History, Cache, Lines, Base), encrypts, and force-pushes the `data` branch with the GitHub token
 in the script property `github_token`. It emails on failure. `setupPublish()` sets it up once.
 From a machine with `.admin_key`: `tools/publish_admin.py` (`publish`, `compare`, `live`, `test`,
 `maps`); `tools/publish_test.js` tests it outside Google. Contacts, codes and hand-kept events are
@@ -202,6 +202,13 @@ in force on that date.
 
 Rows later than this week and the two after it are marked in the app as not yet on the notice
 board. Dates past the team sheet show no roster.
+
+**One table (from 2026-12-31, parallel run first).** `apps_script/Log.gs` keeps the team sheet's tab
+"Log": Date, Driver, Roster, Line, Duty, Paid, Base Duty, Base Paid, Baseline version, Set By, Set At.
+`publish_admin.py buildlog` makes it, `checklog` compares it with "Roster Duty", `source log`
+switches the app and sync over to it ("Roster Duty" then only shows it; "Manual" is no longer used),
+`source tables` switches back. `tools/log_test.js` tests it. A new roster year: add rows to the
+"Lines" tab (and "Base" for a new base roster) in FiveLink Data.
 
 ## Jobs (Info tab)
 

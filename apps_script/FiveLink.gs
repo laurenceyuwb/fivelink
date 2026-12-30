@@ -98,11 +98,10 @@ function check_(who, password) {
   return null;
 }
 
-/* ---------- who uses the app: one row per driver per day, on the tab "Usage" of FiveLink Data
-   (of My Roster until setupPublish() has made that) ---------- */
+/* ---------- who uses the app: one row per driver per day, on the tab "Usage" of the team sheet ---------- */
 function seen_(q) {
   assertWriter_();
-  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('data_sheet') || MY_SHEET), now = new Date();
+  const ss = SpreadsheetApp.openById(TEAM_SHEET), now = new Date();
   const day = Utilities.formatDate(now, 'Europe/London', 'yyyy-MM-dd');
   const time = Utilities.formatDate(now, 'Europe/London', 'HH:mm');
   let tab = ss.getSheetByName('Usage');
@@ -147,11 +146,17 @@ function grid_(tab, tz) {
   const dates = values.map((r, i) => i > head ? iso_(r[0], tz) : '');
   return {tab: tab, shown: shown, head: head, cols: cols, dates: dates};
 }
+/* The sheet functions see one grid of duties. After the switch it is filled from the "Log" tab. */
 function team_() {
+  const t = plainTeam_();
+  return source_() === 'log' ? fromLog_(t) : t;
+}
+function plainTeam_() {
   const ss = SpreadsheetApp.openById(TEAM_SHEET), tz = ss.getSpreadsheetTimeZone();
   const t = grid_(ss.getSheetByName('Roster Duty'), tz);
   if (!t || !Object.keys(t.cols).length) throw new Error('Team sheet layout not recognised.');
   t.ss = ss; t.tz = tz;
+  t.put = (i, who, duty) => t.tab.getRange(i + 1, t.cols[who] + 1).setValue(duty);
   return t;
 }
 function mine_() {
@@ -171,7 +176,8 @@ const cell_ = (m, row, name) => m.tab.getRange(row, m.col[name]).getDisplayValue
 /* ---------- the "Manual" tab: who set each duty, at the same cell as "Roster Duty" ----------
    "muse" = the automatic update may change it. A driver's initials = a person set it: leave it.
    The duty that person set is remembered in the script's properties, as "v_<date>|<driver>". */
-function marks_(t) {
+function marks_(t) { return t.log ? logMarks_(t) : tableMarks_(t); }
+function tableMarks_(t) {
   const tab = t.ss.getSheetByName('Manual'), map = {};
   if (!tab || tab.getLastRow() === 0) return map;
   const g = grid_(tab, t.tz);
@@ -188,6 +194,7 @@ function marks_(t) {
 /* Keep the tab lined up with "Roster Duty", even after rows were added or removed. It is
    written in one go and only when something differs, never cleared first. */
 function writeManual_(t, map) {
+  if (t.log) return writeLogMarks_(t, map);
   const tab = t.ss.getSheetByName('Manual') || t.ss.insertSheet('Manual', t.ss.getNumSheets());
   const out = t.shown.map((row, i) => {
     if (i <= t.head) return row.slice();
@@ -298,7 +305,13 @@ function apply_(who, items) {
   });
   if (cells.length) {
     writeManual_(t, map);                               // mark first, so the other updater sees it
-    cells.forEach(c => t.tab.getRange(c[0] + 1, t.cols[who] + 1).setValue(c[1]));
+    cells.forEach(c => t.put(c[0], who, c[1]));
+    if (!t.log && t.ss.getSheetByName(LOG)) {          // parallel run: the Log gets it at once
+      try {
+        SpreadsheetApp.flush();
+        mirror_(plainTeam_(), tableMarks_(t), cacheGet_(dataSheet_(), 'pay'));
+      } catch (err) { console.warn('Log not updated, the 15-minute run will: ' + err.message); }
+    }
   }
   /* the sync must not take what the app has just written for a change still to be copied */
   if (owner) duties.filter(p => !p.team).forEach(p => {
@@ -332,7 +345,7 @@ function guard() {
 function run_() {
   assertWriter_();
   const t = team_();
-  if (!t.ss.getSheetByName('Manual')) throw new Error('The "Manual" tab is missing.');
+  if (!t.log && !t.ss.getSheetByName('Manual')) throw new Error('The "Manual" tab is missing.');
   if (!(OWNER in t.cols)) throw new Error('No "' + OWNER + '" column in "Roster Duty".');
   const map = marks_(t), from = shift_(today_(), -GUARD_DAYS);
   const props = PropertiesService.getScriptProperties();
@@ -346,7 +359,7 @@ function run_() {
     const want = public_(held || was); // initials typed by hand: hold the duty as it is now
     if (want !== held) props.setProperty('v_' + k, want);
     if (was !== want) {
-      t.tab.getRange(i + 1, c + 1).setValue(want);
+      t.put(i, who, want);
       notes.back.push(date + '  ' + who + ':  ' + (was || '(empty)') + '  ->  ' + want);
     }
   });
@@ -378,7 +391,7 @@ function sync_(t, map, props, notes) {
     if (same_(day.mine, day.team)) return;
     const toTeam = list => {
       const value = public_(day.mine);
-      t.tab.getRange(i + 1, c + 1).setValue(value);
+      t.put(i, OWNER, value);
       list.push(date + ':  ' + (day.team || '(empty)') + '  ->  ' + value);
       day.team = value;
     };

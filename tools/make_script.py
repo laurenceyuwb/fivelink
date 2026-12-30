@@ -26,7 +26,7 @@ logins = json.loads(private(".logins.json", lambda: json.dumps(
 token_secret = private(".token_secret", lambda: secrets.token_hex(32))
 first = {who: base64.b64encode(hmac.new(token_secret.encode(), f"{who}|{pw.strip().lower()}".encode(),
                                         hashlib.sha256).digest()).decode() for who, pw in logins.items()}
-s = "\n".join((ROOT / "apps_script" / n).read_text() for n in ("FiveLink.gs", "Publish.gs"))
+s = "\n".join((ROOT / "apps_script" / n).read_text() for n in ("FiveLink.gs", "Publish.gs", "Log.gs"))
 # the publishing key: derived here once, as Apps Script is too slow for 600,000 rounds. The salt is
 # the one already published, so phones carry on as they are.
 salt = private(".data_salt", lambda: json.loads((ROOT / ".roster_state.json").read_text())["salt"])

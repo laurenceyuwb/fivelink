@@ -3,12 +3,13 @@
 
   seed      first filling of "FiveLink Data" from the private files here (only empty tabs are filled)
   publish   publish now, and say what was read
-  sample    write the "Log sample" tab on the team sheet (two weeks, to look at)
+  buildlog  make the "Log" tab (parallel run)      checklog  where it differs from "Roster Duty"
+  source log|tables   which of the two rules the app
   maps      after editing .maps.json: encrypt it and put it on `data` (add --dry to only build it)
   compare   what the script put on `data-test` against what this server put on `data`
   live      publish to `data` from now on      test: back to `data-test`
 """
-import base64, datetime as dt, gzip, hashlib, json, re, pathlib, subprocess, sys, urllib.request
+import base64, gzip, hashlib, json, pathlib, subprocess, sys, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CONF = json.loads((ROOT / ".roster.conf").read_text())
@@ -55,13 +56,7 @@ def branch_files(branch):
     return body, json.loads(show("jobs.json")), json.loads(show("events.json"))
 
 
-def sample_rows(first="2027-01-11", days=14, final="2027-01-17"):
-    data = branch_files("data")[0]
-    base = json.loads((pathlib.Path.home() / ".private_data" / "base_roster_20270104.json").read_text())
-    ids = [p["id"] for p in data["people"]]
-    starts = read(".lines.json")          # private: each driver's roster and line in a given week
-
-    def paid(date, duty, special=True):
+def paid(date, duty, special=True):
         t = re.fullmatch(r"(?:SP|SB)\d*_(\d\d)(\d\d)>(\d\d)(\d\d)", duty)
         if t:
             m = ((int(t[3]) * 60 + int(t[4])) - (int(t[1]) * 60 + int(t[2]))) % 1440 - 30
@@ -91,6 +86,20 @@ def sample_rows(first="2027-01-11", days=14, final="2027-01-17"):
                          "2027-01-04" if own else "", "muse" if announced else "base",
                          "2027-01-07 14:00" if announced else ""])       # sample times
     return rows
+
+
+def build_log():
+    """Line starts (.lines.json) and the base roster (~/.private_data) go to the private sheet; the
+    script then makes the "Log" tab and keeps it from there."""
+    starts = read(".lines.json")
+    base = json.loads((pathlib.Path.home() / ".private_data" / "base_roster_20270104.json").read_text())
+    lines = [[who, frm, roster, str(line), str(starts["lines"].get(roster, 12))]
+             for who, (roster, frm, line) in starts["start"].items()]
+    week = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+    used = {l[2] for l in lines}
+    rows = [["2027-01-04", roster, str(n)] + [days.get(d, "") for d in week]
+            for roster, block in base["blocks"].items() if roster in used for n, days in block.items()]
+    return call("buildLog", first="2027-01-04", final="2027-01-17", tabs={"Lines": lines, "Base": rows})
 
 
 def maps(dry):
@@ -146,8 +155,12 @@ if __name__ == "__main__":
         print(call("publish"))
     elif what == "maps":
         print(maps("--dry" in sys.argv))
-    elif what == "sample":
-        print(call("sample", rows=sample_rows()))
+    elif what == "buildlog":
+        print(build_log())
+    elif what == "checklog":
+        print(json.dumps(call("checkLog"), indent=1))
+    elif what == "source":
+        print(call("source", source=sys.argv[2]))
     elif what == "compare":
         compare()
     elif what in ("live", "test"):

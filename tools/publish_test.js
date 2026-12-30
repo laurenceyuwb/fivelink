@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), zlib = require('zlib');
 const cp = require('child_process'), os = require('os'), assert = require('assert');
 const root = path.join(__dirname, '..');
-const src = ['FiveLink.gs', 'Publish.gs'].map(n => fs.readFileSync(path.join(root, 'apps_script', n), 'utf8')).join('\n')
+const src = ['FiveLink.gs', 'Publish.gs', 'Log.gs'].map(n => fs.readFileSync(path.join(root, 'apps_script', n), 'utf8')).join('\n')
   .replace('__DRIVERS__', '["VC","LY"]').replace('__FIRST__', '{}').replace('__HK_TEAM__', '["LY"]');
 
 const KEY = crypto.randomBytes(32), props = {}, pushed = {};
@@ -78,7 +78,7 @@ const google = {
   },
 };
 const code = src.replace("'__PUB_KEY__'", JSON.stringify(KEY.toString('base64'))).replace("'__REPO__'", "'x/y'").replace("'__WRITER__'", "'__writer__'");
-const api = new Function(...Object.keys(google), code + '\nreturn {gcm_, publish_, admin_, events_, jobs_, sample_};')(...Object.values(google));
+const api = new Function(...Object.keys(google), code + '\nreturn {gcm_, publish_, admin_, events_, jobs_};')(...Object.values(google));
 
 for (const n of [0, 1, 15, 16, 17, 1000, 130000]) {
   const plain = crypto.randomBytes(n), iv = crypto.randomBytes(12), c = crypto.createCipheriv('aes-256-gcm', KEY, iv);
@@ -107,10 +107,4 @@ console.log('jobs:', JSON.stringify(jobs.list.map(j => [j.title, j.company, j.sa
 console.log('events:', events.list.length, 'first', JSON.stringify(events.list[0]));
 console.log(api.publish_(false));
 assert.strictEqual(api.admin_({key: 'no'}).error, 'Not allowed.');
-books.__TEAM_SHEET__.insertSheet = n => { const t = sheet([[]]); t.clear = () => t.grid.splice(0); t.setFrozenRows = () => {}; t.insertRowsAfter = () => {};
-  const get = t.getRange.bind(t); t.getRange = (...a) => { const r = get(...a); r.setFontWeight = () => r; return r; }; return books.__TEAM_SHEET__.made = t; };
-books.__TEAM_SHEET__.getSheets = () => [];
-books.__TEAM_SHEET__.getNumSheets = () => 1;
-assert.deepStrictEqual(api.sample_([[day(0), 'LY', 'TRD-V', 8, 'TD1001']]), {rows: 1});
-assert.strictEqual(books.__TEAM_SHEET__.made.grid[1][3], '8');
 console.log('publish tests passed');
