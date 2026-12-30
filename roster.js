@@ -157,7 +157,7 @@ function info(date, code){
   const c = (shown(code)||'').trim();
   if (!c) return {code:'—', kind:'none'};
   if (OFF.includes(c)) return {code:c, kind:'off'};
-  if (UNKNOWN.includes(c)) return {code:c, kind:'work', note:'Duty not known yet'};
+  if (UNKNOWN.includes(c)) return {code:c, kind:'work', tbc:true, note:'TBC – duty number not out yet'};   // as on My Roster: no times
   const t = /^(SP|SB)\d*_(\d\d)(\d\d)>(\d\d)(\d\d)$/.exec(c);
   if (t){
     const on = `${t[2]}:${t[3]}`, off = `${t[4]}:${t[5]}`;
@@ -171,6 +171,7 @@ function info(date, code){
 function times(i){
   if (i.kind==='off') return '<div class="dtimes" style="color:var(--red)">Off</div>';
   const d = i.d;
+  if (i.tbc) return '<div class="dtimes">TBC</div>';
   if (!d) return '';
   if (d.h1f && d.h2s) return `<div class="dtimes"><div><small>1st</small>${span(d.on,d.h1f)}</div><div><small>2nd</small>${span(d.h2s,d.off)}</div></div>`;
   return `<div class="dtimes"><div>${span(d.on,d.off)}</div>${d.paid?`<div><small>Paid ${esc(d.paid)}</small></div>`:''}</div>`;
@@ -232,7 +233,7 @@ function driverView(){
   });
   const cards = rows.map(({d,i}) => {
     const x = i.d;
-    const when = i.kind==='off' ? '<div class="dtimes" style="color:var(--red)">Off</div>' : !x ? '' : `<div class="dtimes">${
+    const when = i.kind==='off' ? '<div class="dtimes" style="color:var(--red)">Off</div>' : !x ? times(i) : `<div class="dtimes">${
       x.h1f && x.h2s ? `<div><small>1st</small>${span(x.on,x.h1f)}</div><div><small>2nd</small>${span(x.h2s,x.off)}</div>` : `<div>${span(x.on,x.off)}</div>`}${
       x.paid?`<div><small>Paid ${esc(x.paid)}</small></div>`:''}</div>`;
     return `<div class="drow${d===t?' today':''}${redDay(d)?' hol':''}">
@@ -257,7 +258,7 @@ function weekView(){
     if (i.kind==='none') return '<span>—</span>';
     if (i.kind==='off') return `<span class="x">${esc(i.code)}</span>`;
     const name = /^(SP|SB)\d*_/.test(code) ? code.slice(0,2) : code;
-    return `<span>${esc(name)}</span>${i.d?`<small>${esc(i.d.on)}</small><small>${esc(i.d.off)}</small>`:''}`;
+    return `<span>${esc(name)}</span>${i.d?`<small>${esc(i.d.on)}</small><small>${esc(i.d.off)}</small>`:i.tbc?'<small>TBC</small>':''}`;
   };
   const rows = dates.map((d,n) => `<tr class="${d===t?'now':''}${R.board_until && d > R.board_until?' guess':''}${redDay(d)?' hol':''}">
     <th><button data-day="${d}">${short(d,{weekday:'short'})}<small>${short(d,{day:'numeric',month:'short'})}</small></button></th>${
@@ -594,7 +595,7 @@ function listView(){
     const code = esc(/^(SP|SB)\d*_/.test(i.code) ? i.code.split('_')[0] : i.code);
     const plain = `<td class="mduty${i.kind==='off'?' x':''}">${code}</td>`;
     if (!e) return `${head}<tr class="${cls}" data-go="${d}">${th}${plain}
-      ${['on','off','paid'].map(x => `<td class="mtime">${esc(i.d ? i.d[x] : '')}</td>`).join('')}</tr>`;
+      ${['on','off','paid'].map(x => `<td class="mtime">${esc(i.d ? i.d[x] : i.tbc && x==='on' ? 'TBC' : '')}</td>`).join('')}</tr>`;
     const r = e.rows[d], otOk = otCol && r && d >= shift(t,-7);
     const duty = r && d >= openDay() ? `<td><input class="bduty" data-d="${d}" value="${esc(shown(r.duty))}" ${e.saving?'disabled':''}
         aria-label="Duty ${esc(nice(d))}" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20"></td>` : plain;
