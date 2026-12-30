@@ -422,6 +422,14 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .estop{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--bg);font-size:14px}
 .job a.call{background:#2f7d3f;border-color:#2f7d3f;color:#fff;font-size:17px;font-weight:800;min-height:52px}
 .job .code{min-height:46px;padding:0 16px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:800 21px/1 ui-monospace,Menlo,monospace;letter-spacing:1px;cursor:pointer}
+.carea{margin:18px 4px 7px;color:#b98d2c;font-size:13px;font-weight:900;letter-spacing:1px;text-transform:uppercase}
+.job.cgroup{padding:2px 12px}
+.crow{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px 12px;padding:10px 0}
+.crow+.crow{border-top:1px solid var(--line)}
+.cplace{font-weight:800;font-size:16px;line-height:1.3}
+.cplace small{display:block;color:var(--mute);font-size:13px}
+.csub{color:var(--mute);font-weight:700;font-size:14px;text-align:right}
+.job .crow .code{min-width:128px;padding:0 10px;font-size:19px}
 .infobtn{min-height:46px;padding:0 16px;margin:0 0 16px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;cursor:pointer}
 .infobtn.iwide{width:100%}
 .dbar>.dmode:only-child{margin:0}
@@ -2514,16 +2522,25 @@ function eventList(){
     ${!later && list.length > shownNow.length ? `<button type="button" class="infobtn iwide" data-act="later">Show later events (${list.length - shownNow.length})</button>` : ''}
     <div class="dfoot">Updated ${esc(read.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} · Premier League home games, AO Arena, and others added by hand. Co-op Live and cup games are not included. Busy times are estimates.</div>`;
 }
+/* Codes by area, one card each. A note written "label – code" is a second code with its own button. */
+function codeList(){
+  const items = infoList('codes');
+  const button = (place, code, label) => `<button type="button" class="code" data-copy="${esc(code)}" aria-label="Copy ${esc(place)} ${esc(label)} code">${esc(code)}</button>`;
+  const line = x => {
+    const extra = /^(.+?)\s+[–-]\s+(\S+)$/.exec(x.note || '');
+    return `<div class="crow"><span class="cplace">${esc(x.place)}${x.note && !extra ? `<small>${esc(x.note)}</small>` : ''}</span>${button(x.place, x.code, '')}${
+      extra ? `<span class="csub">${esc(extra[1])}</span>${button(x.place, extra[2], extra[1])}` : ''}</div>`;
+  };
+  return [...new Set(items.map(x => x.area || 'Other'))].map(area =>
+    `<h4 class="carea">${esc(area)}</h4><div class="job cgroup">${items.filter(x => (x.area || 'Other') === area).map(line).join('')}</div>`).join('');
+}
 function infoView(){
   const tabs = [['events','Key Events'],['contacts','Contacts'],['codes','Access Codes']];
   const bar = `<div class="dbar"><div class="dmode">${tabs.map(([k,l]) => `<button type="button" data-info="${k}" class="${infoPage===k?'on':''}">${l}</button>`).join('')}</div></div>`;
   if (infoPage === 'events') return bar + eventList();
   if (!R) return bar + lockView();
-  const rows = infoList(infoPage).map(x => infoPage === 'contacts'
-    ? `<div class="job"><h3>${esc(x.name)}</h3><div class="jmeta">${esc(x.number)}</div>
-        <a class="call" href="tel:${esc(x.number.replace(/[^\d+]/g,''))}">📞 Call ${esc(x.name)}</a></div>`
-    : `<div class="job"><h3>${esc(x.place)}</h3><button type="button" class="code" data-copy="${esc(x.code)}">${esc(x.code)}</button>${
-        x.note?`<div class="jmeta">${esc(x.note)}</div>`:''}</div>`).join('');
+  const rows = infoPage === 'codes' ? codeList() : infoList(infoPage).map(x => `<div class="job"><h3>${esc(x.name)}</h3><div class="jmeta">${esc(x.number)}</div>
+        <a class="call" href="tel:${esc(x.number.replace(/[^\d+]/g,''))}">📞 Call ${esc(x.name)}</a></div>`).join('');
   return `${bar}<div class="dsum">${infoPage==='contacts'?'Tap Call to dial':'Tap a code to copy it'}</div>
     ${rows || '<div class="dsum">Nothing here yet.</div>'}`;
 }
