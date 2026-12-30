@@ -60,12 +60,12 @@ body{
 
 /* ---------- header ---------- */
 header{
-  background:var(--red); color:#fff; padding:calc(12px + env(safe-area-inset-top)) 14px 12px;
+  background:var(--red); color:#fff; padding:calc(6px + env(safe-area-inset-top)) 14px 6px;
   display:flex; align-items:center; justify-content:center; gap:11px;
   position:sticky; top:0; z-index:20; box-shadow:0 2px 10px rgba(0,0,0,.2);
 }
-header svg{width:34px;height:34px;flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
-header .t{font-size:21px;font-weight:800;letter-spacing:.3px;line-height:1}
+header svg{width:24px;height:24px;flex:none;filter:drop-shadow(0 1px 2px rgba(0,0,0,.3))}
+header .t{font-size:18px;font-weight:800;letter-spacing:.3px;line-height:1}
 
 /* ---------- pickers ---------- */
 .pick{
@@ -212,13 +212,13 @@ footer .disc{background:var(--warn-bg);color:var(--warn);border-radius:10px;padd
   font-size:13px;line-height:1.5;font-weight:600;margin:0 0 16px;text-align:left}
 
 /* install button + sheet */
-.ibtn{position:absolute;right:12px;top:calc(12px + env(safe-area-inset-top));
+.ibtn{position:absolute;right:12px;top:calc(3px + env(safe-area-inset-top));height:30px;
   background:rgba(255,255,255,.18);border:0;color:#fff;font:800 13px/1 inherit;
-  padding:9px 13px;border-radius:9px;cursor:pointer}
+  padding:0 13px;border-radius:8px;cursor:pointer}
 .ibtn:active{background:rgba(255,255,255,.3)}
-.tbtn{position:absolute;left:12px;top:calc(12px + env(safe-area-inset-top));
+.tbtn{position:absolute;left:12px;top:calc(3px + env(safe-area-inset-top));height:30px;
   background:rgba(255,255,255,.18);border:0;color:#fff;font:800 15px/1 inherit;
-  min-width:42px;padding:9px 11px;border-radius:9px;cursor:pointer}
+  min-width:42px;padding:0 11px;border-radius:8px;cursor:pointer}
 .tbtn:active{background:rgba(255,255,255,.3)}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:70;display:none;
   align-items:flex-end}
