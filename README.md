@@ -212,6 +212,9 @@ driver's own column in "Roster Duty" (from today on) and, for the owner, Duty an
 "My Roster". In List, the pen button edits many days and saves them together.
 With no signal a save waits on the phone and is sent when the app is next open online; a day that
 changed in the meantime is shown for the driver to decide.
+When a logged-in driver opens the app it sends `seen` (at most every 10 minutes); the script keeps
+one row per driver per day on the tab `Usage` of the owner's sheet (first, last, opens).
+
 The same trigger keeps the owner's two sheets together from today on: whichever of My Roster and
 the LY column changed is copied to the other (AL/SL/ARD count as RD, and AL, SL or ARD
 is written to the team sheet as RD for everyone, and shown as RD in the app). Changes coming from the team

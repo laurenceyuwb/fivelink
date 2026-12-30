@@ -10,6 +10,7 @@ This repo is **public**: never commit sheet IDs, passcodes, keys, roster data or
 - Sheet writes go only through `apps_script/FiveLink.gs`, run as the prodigyyu account. After changing it, run `tools/make_script.py`; the user pastes and redeploys (New version, same URL). The generated script holds the keys (not the passwords).
 - Passwords: drivers change their own in the app; reset with `.logins.json` + `python3 tools/set_logins.py VC`. Never needs a redeploy. `.logins.json` holds only starting/reset values.
 - The script writes "My Roster" Duty and OT, the team sheet's driver cells and its `Manual` tab (`muse` or the initials of whoever set the duty).
+- App opens by logged-in drivers are recorded on the tab `Usage` of My Roster (`op: seen`, at most every 10 minutes).
 - `AL`/`SL`/`ARD` show as `RD` in the app and are written as `RD` to the team sheet; My Roster keeps the real code.
 - A duty closes at 03:00 the next morning (app and script). Views start at the current week; older records are kept 400 days in `.roster_cache.json` (don't delete it).
 - No base-roster forecast (removed 2026-12-28 at the user's request); show sheet data only.

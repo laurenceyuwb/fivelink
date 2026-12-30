@@ -73,6 +73,15 @@ async function call(body, ms){
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 }
+/* Tells the script a logged-in driver has the app open (tab "Usage"); at most once in 10 minutes. */
+async function ping(){
+  if (!API || !session || !navigator.onLine) return;
+  const [who, at] = (store.get('fivelink-seen') || '').split(' ');
+  if (who === session.who && Date.now() - Number(at) < 10*60e3) return;
+  const mine = session.who;
+  store.set('fivelink-seen', mine + ' ' + Date.now());
+  try{ await call({op:'seen', who:mine, token:session.token}, 20000); }catch(e){}
+}
 /* Vacancies are public, so they are published unencrypted and need no passcode. */
 async function loadJobs(){
   try{
@@ -738,6 +747,7 @@ async function logIn(who, typed){
   if (out.error){ asking.busy = false; return paintProfile(out.error); }
   session = {who, token:out.token}; store.set('fivelink-session', JSON.stringify(session));
   store.set('fivelink-me', who); asking = null; editing = bulk = null; open = {}; paintProfile();
+  ping();
   if (R && pass === out.key){ R.me = who; show(tab); flush(); return learn(true); }
   blob = null; store.del('fivelink-roster'); R = null;
   await unlock(out.key);
@@ -915,6 +925,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
   if (today() !== seenToday){ seenToday = teamDate = lookDate = today(); }
   paint(); if (pass) refresh();
+  ping();
 });
 
 /* A link ending #key=<passcode> unlocks the phone without typing. The part after # never
@@ -926,6 +937,7 @@ if (given){
 }
 show(tab);
 loadJobs();
+ping();
 if (pass){
   (async () => {
     if (blob){ try{ R = await decrypt(blob, pass); paint(); }catch(e){ blob = null; } }

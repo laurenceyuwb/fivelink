@@ -28,6 +28,7 @@ function doPost(e) {
     else if (q.op === 'login') out = locked_(() => login_(q));
     else if (q.op === 'setLogins') out = locked_(() => setLogins_(q));
     else if (!logins_()[q.who] || q.token !== token_(q.who)) out = {error: 'Please log in again.', login: true};
+    else if (q.op === 'seen') out = locked_(() => seen_(q));
     else if (q.op === 'password') out = locked_(() => password_(q));
     else if (q.op === 'day') out = day_(q);
     else if (q.op === 'save') out = locked_(() => save_(q));
@@ -94,6 +95,26 @@ function check_(who, password) {
   }
   props.deleteProperty('try_' + who);
   return null;
+}
+
+/* ---------- who uses the app: one row per driver per day, on the tab "Usage" of My Roster ---------- */
+function seen_(q) {
+  assertWriter_();
+  const ss = SpreadsheetApp.openById(MY_SHEET), now = new Date();
+  const day = Utilities.formatDate(now, 'Europe/London', 'yyyy-MM-dd');
+  const time = Utilities.formatDate(now, 'Europe/London', 'HH:mm');
+  let tab = ss.getSheetByName('Usage');
+  if (!tab) {
+    tab = ss.insertSheet('Usage', ss.getNumSheets());
+    tab.getRange(1, 1, 1, 5).setValues([['Date', 'Driver', 'First', 'Last', 'Opens']]);
+    tab.setFrozenRows(1);
+  }
+  const last = tab.getLastRow(), from = Math.max(2, last - 99);      // today's rows are at the bottom
+  const rows = last >= 2 ? tab.getRange(from, 1, last - from + 1, 5).getDisplayValues() : [];
+  const i = rows.findIndex(r => r[0] === day && r[1] === q.who);
+  if (i < 0) tab.getRange(last + 1, 1, 1, 5).setNumberFormat('@').setValues([[day, q.who, time, time, '1']]);
+  else tab.getRange(from + i, 4, 1, 2).setNumberFormat('@').setValues([[time, String(Number(rows[i][4]) + 1)]]);
+  return {ok: true};
 }
 
 /* ---------- sheets ---------- */
