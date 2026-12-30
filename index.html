@@ -1843,9 +1843,13 @@ async function decrypt(text, password){
   overlay(data);
   return data;
 }
-/* Duties saved from this phone stay shown until the published data is newer than the save. */
+/* Duties saved from this phone stay shown until something newer says what the sheet holds: newer
+   published data, a later direct read, or 45 minutes (the server looks every 30 and publishes only
+   what differs, so by then silence means the published copy is right). */
 function applyPending(data){
-  const list = JSON.parse(store.get('fivelink-pending') || '[]').filter(p => p.at > data.checked);
+  const list = JSON.parse(store.get('fivelink-pending') || '[]').filter(p => p.at > data.checked &&
+    Date.now() - Date.parse(p.at) < 45*60e3 &&
+    !(known && known.who === p.who && known.days[p.date] && known.at > Date.parse(p.at)));
   list.forEach(p => { const k = data.people.findIndex(x => x.id === p.who);
     if (data.days[p.date] && k >= 0) data.days[p.date][k] = p.duty; });
   store.set('fivelink-pending', JSON.stringify(list));
@@ -2157,6 +2161,9 @@ const waiting = () => (R && queue[R.me]) || {};
 const saveQueue = () => store.set('fivelink-queue', JSON.stringify(queue));
 function overlay(data){
   const k = data.people.findIndex(p => p.id === data.me);
+  /* my own days as last read straight from the sheet, when that is newer than the published copy */
+  if (k >= 0 && known && known.who === data.me && known.at > Date.parse(data.checked))
+    Object.entries(known.days).forEach(([d,v]) => { if (data.days[d]) data.days[d][k] = v.duty; });
   Object.entries(queue[data.me] || {}).forEach(([d,c]) => {
     if (k >= 0 && data.days[d] && !c.problem && c.duty !== c.was) data.days[d][k] = c.duty;
   });
@@ -2170,13 +2177,18 @@ function enqueue(date, duty, was, ot, wasOt){
   if (k >= 0 && R.days[date]) R.days[date][k] = duty;
 }
 function dequeue(date){ if (queue[session.who]){ delete queue[session.who][date]; saveQueue(); } }
-function remember(days){
-  known = {who:session.who, at:Date.now(), days}; store.set('fivelink-range', JSON.stringify(known));
+function remember(days, at){
+  known = {who:session.who, at, days}; store.set('fivelink-range', JSON.stringify(known));
+  if (R && R.me === known.who){ applyPending(R); overlay(R); }
 }
-/* Keep a copy of the editable days, so they can be edited with no signal. */
+/* Read my editable days straight from the sheet: shown at once, and kept for editing offline. */
 async function learn(force){
-  if (!canBulk() || (!force && known && known.who === session.who && Date.now() - known.at < 600e3)) return;
-  try{ const out = await call({op:'range', who:session.who, token:session.token}, 20000); if (out.days) remember(out.days); }catch(e){}
+  if (!canBulk() || (!force && known && known.who === session.who && Date.now() - known.at < 30e3)) return;
+  const at = Date.now();
+  try{
+    const out = await call({op:'range', who:session.who, token:session.token}, 20000);
+    if (out.days){ remember(out.days, at); paint(); }
+  }catch(e){}
 }
 /* One day as the editor should start: a waiting change first, else the copy kept on the phone. */
 function offlineDay(date){
@@ -2246,7 +2258,7 @@ async function startBulk(){
     if (bulk !== b) return;
     if (out.login) return expired();
     if (out.error) b.error = out.error === 'Unknown request.' ? 'Update the Google script first (deploy a new version).' : out.error;
-    else { remember(out.days); fill(out.days); }
+    else { remember(out.days, Date.now()); fill(out.days); }
   }catch(e){
     if (bulk !== b) return;
     if (known && known.who === session.who){ b.offline = true; fill(known.days); }
