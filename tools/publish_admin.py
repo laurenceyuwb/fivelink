@@ -56,38 +56,6 @@ def branch_files(branch):
     return body, json.loads(show("jobs.json")), json.loads(show("events.json"))
 
 
-def paid(date, duty, special=True):
-        t = re.fullmatch(r"(?:SP|SB)\d*_(\d\d)(\d\d)>(\d\d)(\d\d)", duty)
-        if t:
-            m = ((int(t[3]) * 60 + int(t[4])) - (int(t[1]) * 60 + int(t[2]))) % 1440 - 30
-            return f"{m // 60:02d}:{m % 60:02d}"
-        t = re.fullmatch(r"(TD|QR)(\d{4})", duty)
-        if not t:
-            return ""
-        late = int(t[2][0]) >= 5
-        card = data["special"].get(f"{date}|{t[1]}{t[2][1:]}") if special else None
-        if card and (late or card[0]):
-            return card[4]
-        cards = next((b["cards"] for b in reversed(data["base"]) if b["from"] <= date), None)
-        return "" if late or not cards or duty not in cards else cards[duty][2]
-
-    rows = []
-    for n in range(days):
-        day = dt.date.fromisoformat(first) + dt.timedelta(n)
-        date = day.isoformat()
-        for who in ids:
-            roster, start, line = starts["start"][who]
-            weeks = (day - dt.date.fromisoformat(start)).days // 7
-            line = (line - 1 + weeks) % starts["lines"].get(roster, 12) + 1
-            own = base["blocks"].get(roster, {}).get(str(line), {}).get(f"{day:%a}", "")
-            duty = data["days"].get(date, [""] * len(ids))[ids.index(who)]
-            announced = date <= final
-            rows.append([date, who, roster, line, duty, paid(date, duty), own, paid(date, own, False),
-                         "2027-01-04" if own else "", "muse" if announced else "base",
-                         "2027-01-07 14:00" if announced else ""])       # sample times
-    return rows
-
-
 def build_log():
     """Line starts (.lines.json) and the base roster (~/.private_data) go to the private sheet; the
     script then makes the "Log" tab and keeps it from there."""
