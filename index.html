@@ -405,6 +405,10 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .dbar>.plist{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .dbar>.plist button{min-height:44px;padding:0;font-size:14px}
 .dbar>.plist button.on{background:var(--bg);color:var(--ink);border-color:#d9a406;box-shadow:0 0 0 1px #d9a406}
+.mine tr.month td{text-align:center}
+.mine td.mtime{font-weight:800}
+.mine th,.mine td{padding-left:3px;padding-right:3px}
+.mine thead th{white-space:nowrap}
 
 </style>
 </head>
@@ -2388,13 +2392,13 @@ function listView(){
   const rows = Object.keys(R.days).filter(d => d >= from).sort().map(d => {
     const i = info(d, k >= 0 ? R.days[d][k] : ''), at = new Date(d+'T12:00:00');
     const m = at.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
-    const head = m !== month ? `<tr class="month"><td colspan="4">${esc(month = m)}</td></tr>` : '';
+    const head = m !== month ? `<tr class="month"><td colspan="${e ? (otCol ? 3 : 2) : 5}">${esc(month = m)}</td></tr>` : '';
     const cls = `day${d===t?' now':''}${d<t?' past':''}${redDay(d)?' hol':''}${at.getDay()===1?' mon':''}`;
     const th = `<th>${at.toLocaleDateString('en-GB',{weekday:'short'})} ${at.getDate()}</th>`;
     const code = esc(/^(SP|SB)\d*_/.test(i.code) ? i.code.split('_')[0] : i.code);
     const plain = `<td class="mduty${i.kind==='off'?' x':''}">${code}</td>`;
     if (!e) return `${head}<tr class="${cls}" data-go="${d}">${th}${plain}
-      <td>${esc(i.d ? i.d.on : '')}</td><td>${esc(i.d ? i.d.off : '')}</td></tr>`;
+      ${['on','off','paid'].map(x => `<td class="mtime">${esc(i.d ? i.d[x] : '')}</td>`).join('')}</tr>`;
     const r = e.rows[d], otOk = otCol && r && d >= shift(t,-7);
     const duty = r && d >= openDay() ? `<td><input class="bduty" data-d="${d}" value="${esc(shown(r.duty))}" ${e.saving?'disabled':''}
         aria-label="Duty ${esc(nice(d))}" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20"></td>` : plain;
@@ -2403,7 +2407,7 @@ function listView(){
     return `${head}<tr class="${cls}${bad?' bad':''}" data-row="${d}">${th}${duty}${ot}</tr>${
       bad?`<tr class="why"><td colspan="3">${esc(bad)}</td></tr>`:''}`;
   }).join('');
-  const cols = e ? `<th>Date</th><th>Duty</th>${otCol?'<th>OT</th>':''}` : '<th>Date</th><th>Duty</th><th>On</th><th>Off</th>';
+  const cols = e ? `<th>Date</th><th>Duty</th>${otCol?'<th>OT</th>':''}` : '<th>Date</th><th>Duty</th><th>Sign On</th><th>Sign Off</th><th>Paid</th>';
   const pen = canBulk() && !e ? `<button class="editpen" data-act="bulk" aria-label="Edit many duties">${PEN}</button>` : '';
   const foot = !e ? '<button class="totoday" data-act="today">Today</button>' : `<div class="bbar">
       ${e.loading?'<div class="bnote">Reading the sheet…</div>':''}${e.offline?'<div class="bnote">No signal – Save keeps changes on this phone and sends them later.</div>':''}${e.error?`<div class="dwarn">${esc(e.error)}</div>`:''}
