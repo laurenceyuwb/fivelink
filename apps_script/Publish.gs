@@ -1,0 +1,486 @@
+/* Publishing: reads the sheets, encrypts what the app needs and puts it on the repo's data branch,
+   so that no server of our own is needed. tools/make_script.py appends this to FiveLink.gs.
+   Private things that are not in the two roster sheets (contacts, access codes, hand-kept events,
+   past weeks, app usage) live in the spreadsheet "FiveLink Data", made by setupPublish(). */
+const PUB_KEY = '__PUB_KEY__';        // AES key made from the passcode (base64)
+const PUB_SALT = '__PUB_SALT__';      // the app remakes the key from the passcode and this salt
+const PUB_ITERATIONS = 600000;
+const REPO = '__REPO__';
+const HK_TEAM = __HK_TEAM__;
+const CARD_COLS = ['Sign On', 'Sign Off', 'Paid Time', '1st Set', 'MB Location', '2nd Set',
+  'First Half Start', 'First Half Finish', 'Second Half Start', 'Second Half Finish',
+  'Driving %', 'Type', 'FHNDT', 'SHNDT', 'FHDT', 'SHDT', 'TDT', 'TNDT'];
+const DATA_TABS = {
+  Contacts: ['name', 'number'],
+  Codes: ['area', 'place', 'code', 'note'],
+  Events: ['dates', 'kind', 'title', 'venue', 'when', 'stop', 'busy'],
+  History: ['date', 'days', 'special'],
+  Cache: ['key', 'value'],
+  Usage: ['Date', 'Driver', 'First', 'Last', 'Opens']
+};
+const prop_ = () => PropertiesService.getScriptProperties();
+const dataSheet_ = () => SpreadsheetApp.openById(prop_().getProperty('data_sheet'));
+
+/* Run once from the editor, signed in as WRITER. Safe to run again. */
+function setupPublish() {
+  assertWriter_();
+  const props = prop_();
+  let ss = props.getProperty('data_sheet') ? dataSheet_() : null;
+  if (!ss) {
+    ss = SpreadsheetApp.create('FiveLink Data');
+    props.setProperty('data_sheet', ss.getId());
+  }
+  Object.keys(DATA_TABS).forEach(name => {
+    if (ss.getSheetByName(name)) return;
+    const tab = ss.insertSheet(name, ss.getNumSheets());
+    tab.getRange(1, 1, tab.getMaxRows(), tab.getMaxColumns()).setNumberFormat('@');
+    tab.getRange(1, 1, 1, DATA_TABS[name].length).setValues([DATA_TABS[name]]).setFontWeight('bold');
+    tab.setFrozenRows(1);
+  });
+  const blank = ss.getSheetByName('Sheet1');
+  if (blank) ss.deleteSheet(blank);
+  if (NOTIFY.toLowerCase() !== WRITER) ss.addEditor(NOTIFY);
+  const old = SpreadsheetApp.openById(MY_SHEET).getSheetByName('Usage'), usage = ss.getSheetByName('Usage');
+  if (old && old.getLastRow() > 1 && usage.getLastRow() === 1)
+    write_(usage, old.getRange(2, 1, old.getLastRow() - 1, 5).getDisplayValues());
+  ScriptApp.getProjectTriggers().filter(x => x.getHandlerFunction() === 'publish').forEach(x => ScriptApp.deleteTrigger(x));
+  ScriptApp.newTrigger('publish').timeBased().everyMinutes(15).create();
+  DriveApp.getFileById(MY_SHEET).getLastUpdated();               // asks for the Drive permission now
+  const gh = github_('get', '/git/ref/heads/data');              // ... and checks the GitHub token
+  Logger.log(gh ? 'Ready. GitHub token works.' : 'GitHub token is missing or cannot see the repository.');
+}
+
+/* rows below the header, as text */
+function read_(tab) {
+  const last = tab.getLastRow();
+  return last < 2 ? [] : tab.getRange(2, 1, last - 1, tab.getLastColumn()).getDisplayValues();
+}
+function write_(tab, rows) {
+  const last = tab.getLastRow(), need = rows.length + 1;
+  if (tab.getMaxRows() < need) tab.insertRowsAfter(tab.getMaxRows(), need - tab.getMaxRows());
+  if (last > 1) tab.getRange(2, 1, last - 1, tab.getMaxColumns()).clearContent();
+  if (!rows.length) return;
+  if (tab.getMaxColumns() < rows[0].length) tab.insertColumnsAfter(tab.getMaxColumns(), rows[0].length - tab.getMaxColumns());
+  tab.getRange(2, 1, rows.length, rows[0].length).setNumberFormat('@').setValues(rows);
+}
+const records_ = (ss, name) => read_(ss.getSheetByName(name)).filter(r => r.join('').trim())
+  .map(r => DATA_TABS[name].reduce((o, k, i) => { o[k] = String(r[i] || '').trim(); return o; }, {}));
+
+/* The Cache tab holds what is too big for script properties, cut into cells. */
+function cacheGet_(ss, key) {
+  const row = read_(ss.getSheetByName('Cache')).find(r => r[0] === key);
+  return row ? JSON.parse(row.slice(1).join('')) : null;
+}
+function cachePut_(ss, key, value) {
+  const tab = ss.getSheetByName('Cache'), text = JSON.stringify(value), parts = [];
+  for (let i = 0; i < text.length; i += 45000) parts.push(text.slice(i, i + 45000));
+  const rows = read_(tab).filter(r => r[0] && r[0] !== key).concat([[key].concat(parts)]);
+  const width = Math.max.apply(null, rows.map(r => r.length));
+  write_(tab, rows.map(r => r.concat(new Array(width - r.length).fill(''))));
+}
+
+/* ---------- the two roster sheets ---------- */
+/* A cell as the server's reader saw it: times as HH:MM, whole numbers without ".0", errors empty. */
+function text_(value, shown) {
+  if (value === null || value === '') return '';
+  if (value instanceof Date || typeof value === 'number') {
+    const t = /^(\d{1,3}):(\d\d)(:\d\d)?(\s*[AP]M)?$/i.exec(shown.trim());
+    if (t) {
+      let h = Number(t[1]);
+      if (t[4]) h = h % 12 + (/p/i.test(t[4]) ? 12 : 0);
+      return String(h).padStart(2, '0') + ':' + t[2];
+    }
+    return value instanceof Date ? shown.trim() : String(value);
+  }
+  const s = String(value).trim();
+  return s.charAt(0) === '#' ? '' : s;
+}
+function table_(ss, name) {
+  const tab = ss.getSheetByName(name);
+  if (!tab) throw new Error('Tab "' + name + '" is missing.');
+  const range = tab.getDataRange(), values = range.getValues(), shown = range.getDisplayValues();
+  return values.map((row, i) => row.map((v, j) => text_(v, shown[i][j])));
+}
+function header_(row, need) {
+  const h = {};
+  row.forEach((c, i) => { h[String(c).trim()] = i; });
+  const missing = need.filter(c => !(c in h));
+  if (missing.length) throw new Error('Sheet layout changed, columns missing: ' + missing.join(', '));
+  return h;
+}
+const cardRow_ = (h, row) => CARD_COLS.map(c => row[h[c]] || '');
+function readTeam_() {
+  const t = team_(), ids = [], people = [], days = {};
+  t.shown[t.head].forEach((h, c) => {
+    const m = /^([A-Z]{2,3})\s*(?:\(([^)]*)\))?$/.exec(h.trim());
+    if (m) { ids.push(c); people.push({id: m[1], line: m[2] || ''}); }
+  });
+  t.dates.forEach((d, i) => {
+    if (!d) return;
+    const duties = ids.map(c => { const s = t.shown[i][c].trim(); return s.charAt(0) === '#' ? '' : s; });
+    if (duties.some(x => x)) days[d] = duties;
+  });
+  if (!people.length || !Object.keys(days).length) throw new Error('Team sheet: no drivers or no dated rows found.');
+  return {people: people, days: days};
+}
+function readCards_() {
+  const ss = SpreadsheetApp.openById(MY_SHEET), tz = ss.getSpreadsheetTimeZone(), base = [], special = {};
+  const starts = ss.getSheetByName('Base Tables').getDataRange().getValues().slice(1);
+  starts.forEach(row => {
+    const from = iso_(row[0], tz), name = String(row[1]).trim();
+    if (!from) return;
+    const rows = table_(ss, name), h = header_(rows[0], ['Duty'].concat(CARD_COLS)), cards = {};
+    rows.slice(1).forEach(r => { if (r[h.Duty]) cards[r[h.Duty]] = cardRow_(h, r); });
+    if (Object.keys(cards).length < 100) throw new Error('Base tab "' + name + '": only ' + Object.keys(cards).length + ' cards.');
+    base.push({from: from, cards: cards});
+  });
+  if (!base.length) throw new Error('Base Tables is empty.');
+  base.sort((a, b) => a.from < b.from ? -1 : 1);
+  const rows = table_(ss, 'Special Duties'), h = header_(rows[0], ['Key', 'Duty', 'Schedule'].concat(CARD_COLS));
+  rows.slice(1).forEach(r => {
+    const key = r[h.Key];
+    if (key && !(key in special)) special[key] = [r[h.Schedule] || '', r[h.Duty] || ''].concat(cardRow_(h, r));
+  });
+  return {base: base, special: special};
+}
+/* The sheets prune past weeks; keep the dates that have gone, so they stay viewable. */
+function history_(ss, days, special) {
+  const tab = ss.getSheetByName('History'), today = today_(), limit = shift_(today, -400), keep = {};
+  read_(tab).forEach(r => {
+    if (r[0] >= limit) keep[r[0]] = {days: r[1] ? JSON.parse(r[1]) : null, special: r[2] ? JSON.parse(r[2]) : {}};
+  });
+  const live = {};
+  Object.keys(special).forEach(k => { live[k.slice(0, 10)] = true; });
+  Object.keys(keep).forEach(d => {
+    if (d >= today) return;
+    if (!(d in days) && keep[d].days) days[d] = keep[d].days;
+    if (!live[d]) Object.assign(special, keep[d].special);
+  });
+  const next = {};
+  const at = d => next[d] || (next[d] = {days: null, special: {}});
+  Object.keys(days).forEach(d => { at(d).days = days[d]; });
+  Object.keys(special).forEach(k => { at(k.slice(0, 10)).special[k] = special[k]; });
+  const rows = Object.keys(next).filter(d => d >= limit && d <= shift_(today, 1)).sort()
+    .map(d => [d, next[d].days ? JSON.stringify(next[d].days) : '', JSON.stringify(next[d].special)]);
+  const later = Object.keys(keep).filter(d => d > shift_(today, 1)).length;     // seeded rows ahead of today
+  if (later || JSON.stringify(read_(tab).map(r => r.slice(0, 3))) !== JSON.stringify(rows)) write_(tab, rows);
+}
+
+/* ---------- Key Events (all public) ---------- */
+const FIXTURES = 'https://fixturedownload.com/feed/json/epl-';
+const ARENA = 'https://www.ao-arena.com/events';
+const CLUBS = {'Man Utd': ['Man United', 'Old Trafford', 'Old Trafford / Wharfside'],
+  'Man City': ['Man City', 'Etihad Stadium', 'Etihad Campus']};
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+function get_(url, headers) {
+  const r = UrlFetchApp.fetch(url, {headers: headers || {}, muteHttpExceptions: true});
+  if (r.getResponseCode() !== 200) throw new Error('HTTP ' + r.getResponseCode() + ' from ' + url.split('/')[2]);
+  return r.getContentText('UTF-8');
+}
+const london_ = (date, fmt) => Utilities.formatDate(date, 'Europe/London', fmt);
+const plain_ = s => s.replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
+  .replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&rsquo;/g, '’').replace(/&lsquo;/g, '‘').replace(/&ndash;/g, '–').replace(/&amp;/g, '&').trim();
+function football_() {
+  const now = new Date(), year = Number(london_(now, 'yyyy')), season = Number(london_(now, 'M')) >= 7 ? year : year - 1;
+  const out = [];
+  JSON.parse(get_(FIXTURES + season)).forEach(m => {
+    const club = CLUBS[m.HomeTeam];
+    if (!club) return;
+    const ko = new Date(m.DateUtc.replace(' ', 'T'));
+    const clock = minutes => london_(new Date(ko.getTime() + minutes * 60000), 'HH:mm');
+    out.push({date: london_(ko, 'yyyy-MM-dd'), kind: 'football',
+      title: club[0] + ' v ' + (m.AwayTeam === 'Spurs' ? 'Tottenham' : m.AwayTeam), venue: club[1],
+      when: 'KO ' + clock(0) + ' · ends about ' + clock(105), stop: club[2],
+      busy: 'very busy from ' + clock(-120) + ' · busiest ' + clock(105) + ' – ' + clock(165)});
+  });
+  if (!out.length) throw new Error('no fixtures');
+  return out;
+}
+function arena_() {
+  const first = get_(ARENA), times = {}, out = [];
+  const re = /"@type": "Event",\s*"name": "([^"]+)"[\s\S]*?"startDate": "([^"]+)"/g;
+  for (let m; (m = re.exec(first));) times[m[1] + '|' + m[2].slice(0, 10)] = m[2].slice(11, 16);
+  const hhmm = (at, minutes) => {
+    const v = (Number(at.slice(0, 2)) * 60 + Number(at.slice(3)) + minutes + 1440) % 1440;
+    return String(Math.floor(v / 60)).padStart(2, '0') + ':' + String(v % 60).padStart(2, '0');
+  };
+  for (let offset = 0; offset < 300; offset += 6) {
+    const part = JSON.parse(get_(ARENA + '/events_ajax/' + offset + '?category=0&venue=0&team=0&per_page=6&came_from_page=event-list-page',
+      {'X-Requested-With': 'XMLHttpRequest'}));
+    const items = part.split('class="eventItem').slice(1);
+    items.forEach(item => {
+      const title = /<h3 class="title[^>]*>\s*<a [^>]*>([\s\S]*?)<\/a>/.exec(item);
+      const block = /class="date">([\s\S]*?)<h3/.exec(item);
+      if (!title || !block) return;
+      const name = plain_(title[1]);
+      if (name.indexOf('Manchester Storm') === 0) return;       // ice hockey: a small crowd
+      /* a range names the month and year once, at its end: fill them in from the right */
+      const found = [], part_ = /m-date__(day|month|year)">([^<]*)</g;
+      for (let m; (m = part_.exec(block[1]));) found.unshift([m[1], m[2].replace(/^[\s,|]+|[\s,|]+$/g, '')]);
+      let month = 0, year = 0, dates = [];
+      found.forEach(f => {
+        if (f[0] === 'year') year = Number(f[1]);
+        else if (f[0] === 'month') month = MONTHS.indexOf(f[1].slice(0, 3).toLowerCase()) + 1;
+        else if (month && year) dates.unshift(year + '-' + String(month).padStart(2, '0') + '-' + String(Number(f[1])).padStart(2, '0'));
+      });
+      if (dates.length === 2) {
+        const span = (new Date(dates[1]) - new Date(dates[0])) / 86400000;
+        if (span > 0 && span <= 4) dates = Array.from({length: span + 1}, (_, n) => shift_(dates[0], n));
+      }
+      dates.forEach(d => {
+        const at = times[title[1].trim() + '|' + d];
+        out.push({date: d, kind: 'show', title: name, venue: 'AO Arena',
+          when: at ? 'Starts ' + at : 'Time not listed – usually evening', stop: 'Victoria',
+          busy: at ? 'busy from ' + hhmm(at, -90) + ' · crowds out about 3 hours after the start' : ''});
+      });
+    });
+    if (items.length < 6) break;
+  }
+  if (!out.length) throw new Error('no arena events');
+  return out;
+}
+/* Sources are read at most every 12 hours; one that fails keeps what it gave last time. */
+function events_(ss) {
+  const cache = cacheGet_(ss, 'events') || {}, today = today_();
+  if (!cache.read || Date.now() - Date.parse(cache.read) > 12 * 3600000) {
+    const failed = [];
+    [['football', football_], ['AO Arena', arena_]].forEach(src => {
+      try { cache[src[0]] = src[1](); }
+      catch (err) { failed.push(src[0]); console.warn('events: ' + src[0] + ' not read: ' + err.message); }
+    });
+    cache.read = new Date().toISOString();
+    cache.failed = failed;
+    cachePut_(ss, 'events', cache);
+  }
+  const manual = [];
+  records_(ss, 'Events').forEach(e => e.dates.split(/[,\s]+/).filter(String).forEach(d =>
+    manual.push({date: d, kind: e.kind, title: e.title, venue: e.venue, when: e.when, stop: e.stop, busy: e.busy})));
+  const list = (cache.football || []).concat(cache['AO Arena'] || [], manual).filter(e => e.date >= today);
+  const key = e => e.date + '|' + e.venue + '|' + e.title;
+  list.sort((a, b) => key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0);
+  return {read: cache.read, failed: cache.failed || [], list: list};
+}
+
+/* ---------- Metrolink vacancies (public) ---------- */
+const JOBS_HOST = 'https://metrolinkjobs.current-vacancies.com';
+function jobPage_(kind) {
+  const url = JOBS_HOST + '/Careers/KeolisAmey%20VSP%20' + kind + '-1911';
+  const page = UrlFetchApp.fetch(url), html = page.getContentText();
+  const form = html.slice(html.indexOf('id="formVacancySearch"'));
+  const token = /name="__RequestVerificationToken" type="hidden" value="([^"]+)"/.exec(form);
+  const pageId = /InitialiseVacancySearch\([^)]*?cid,\s*(-?\d+)|InitialiseVacancySearch\([^)]*,\s*(-?\d+)\)/.exec(html);
+  if (!token || !pageId) throw new Error('jobs page layout changed');
+  const cookie = [].concat(page.getAllHeaders()['Set-Cookie'] || []).map(c => c.split(';')[0]).join('; ');
+  const data = {ClientID: 1911, OnboardingPageID: Number(pageId[1] || pageId[2]), DynamicFields: [], SearchResultFields: [],
+    CurrentPage: 1, PageSearchResults: true, SearchResultPageSize: 100, keywords: '', Locations: ['0'], 'Salary_All Salaries': ['0']};
+  const out = JSON.parse(UrlFetchApp.fetch(JOBS_HOST + '/Careers/SearchVacancies', {method: 'post',
+    payload: {__RequestVerificationToken: token[1], data: JSON.stringify(data), hdnNewWorld: 'True'},
+    headers: {__RequestVerificationToken: token[1], Cookie: cookie, 'X-Requested-With': 'XMLHttpRequest', Referer: url}}).getContentText());
+  if (!out.OK) throw new Error('jobs search refused');
+  return out.Data || [];
+}
+function jobs_(ss) {
+  const cache = cacheGet_(ss, 'jobs') || {}, today = today_();
+  if (cache.read && Date.now() - Date.parse(cache.read) < 12 * 3600000) return cache.result || null;
+  const clean = s => String(s || '').replace(/\s+/g, ' ').trim();
+  try {
+    const merged = {}, seen = cache.seen || null, next = {};
+    [['Internal', 'Internal'], ['External', 'Public']].forEach(k => jobPage_(k[0]).forEach(j => {
+      const title = clean(j.VacancyTitle);
+      const d = /(\d\d)\/(\d\d)\/(\d{4})/.exec(j.ExpiryDate || '');
+      const deadline = d ? d[3] + '-' + d[2] + '-' + d[1] : '';
+      if (!deadline || deadline < today) return;
+      if (merged[title]) { merged[title].company = 'Metrolink (All)'; return; }
+      const salary = Object.keys(j).find(x => /(^|_)Salary$/.test(x));
+      merged[title] = {title: title, company: 'Metrolink (' + k[1] + ')', location: clean(j.Location),
+        salary: clean(salary ? j[salary] : ''), deadline: deadline, link: clean(j.ApplyLink)};
+    }));
+    const list = Object.keys(merged).map(t => {
+      next[t] = seen ? seen[t] || today : '';
+      return Object.assign(merged[t], {new: next[t] === today});
+    });
+    cache.result = {scanned: today, list: list};
+    cache.seen = Object.assign({}, seen, next);
+  } catch (err) { console.warn('jobs not read: ' + err.message); }      // keep the previous list
+  cache.read = new Date().toISOString();
+  cachePut_(ss, 'jobs', cache);
+  return cache.result || null;
+}
+
+/* ---------- AES-256-GCM, which Apps Script lacks. Checked against Node in tools/publish_test.js ---------- */
+function aes_(key) {
+  const S = new Array(256), xt = a => ((a << 1) ^ (a & 128 ? 27 : 0)) & 255;
+  let p = 1, q = 1;
+  do {
+    p ^= xt(p);
+    q ^= (q << 1) & 255; q ^= (q << 2) & 255; q ^= (q << 4) & 255; if (q & 128) q ^= 9;
+    S[p] = (q ^ (q << 1 | q >> 7) ^ (q << 2 | q >> 6) ^ (q << 3 | q >> 5) ^ (q << 4 | q >> 4) ^ 0x63) & 255;
+  } while (p !== 1);
+  S[0] = 0x63;
+  const w = Array.from(key);
+  for (let i = 32, rc = 1; i < 240; i += 4) {
+    let t = w.slice(i - 4, i);
+    if (i % 32 === 0) { t = [S[t[1]] ^ rc, S[t[2]], S[t[3]], S[t[0]]]; rc = xt(rc); }
+    else if (i % 32 === 16) t = t.map(b => S[b]);
+    for (let j = 0; j < 4; j++) w[i + j] = w[i + j - 32] ^ t[j];
+  }
+  const s = new Array(16), n = new Array(16);
+  return input => {
+    for (let i = 0; i < 16; i++) s[i] = input[i] ^ w[i];
+    for (let round = 1; round < 15; round++) {
+      for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) n[c * 4 + r] = S[s[((c + r) % 4) * 4 + r]];
+      for (let c = 0; c < 16; c += 4) {
+        const a = n[c], b = n[c + 1], d = n[c + 2], e = n[c + 3];
+        if (round < 14) {
+          s[c] = xt(a) ^ xt(b) ^ b ^ d ^ e;
+          s[c + 1] = a ^ xt(b) ^ xt(d) ^ d ^ e;
+          s[c + 2] = a ^ b ^ xt(d) ^ xt(e) ^ e;
+          s[c + 3] = xt(a) ^ a ^ b ^ d ^ xt(e);
+        } else { s[c] = a; s[c + 1] = b; s[c + 2] = d; s[c + 3] = e; }
+      }
+      for (let i = 0; i < 16; i++) s[i] ^= w[round * 16 + i];
+    }
+    return s.slice();
+  };
+}
+function gcm_(key, iv, plain) {                       // byte arrays 0..255 -> ciphertext followed by the tag
+  const enc = aes_(key), word = (b, i) => (b[i] << 24 | b[i + 1] << 16 | b[i + 2] << 8 | b[i + 3]) | 0;
+  const h = enc(new Array(16).fill(0)), H = [word(h, 0), word(h, 4), word(h, 8), word(h, 12)];
+  let y0 = 0, y1 = 0, y2 = 0, y3 = 0;
+  const ghash = block => {
+    const x = [y0 ^ word(block, 0), y1 ^ word(block, 4), y2 ^ word(block, 8), y3 ^ word(block, 12)];
+    let z0 = 0, z1 = 0, z2 = 0, z3 = 0, v0 = H[0], v1 = H[1], v2 = H[2], v3 = H[3];
+    for (let i = 0; i < 128; i++) {
+      if (x[i >> 5] & (0x80000000 >>> (i & 31))) { z0 ^= v0; z1 ^= v1; z2 ^= v2; z3 ^= v3; }
+      const low = v3 & 1;
+      v3 = (v3 >>> 1) | (v2 << 31); v2 = (v2 >>> 1) | (v1 << 31); v1 = (v1 >>> 1) | (v0 << 31); v0 >>>= 1;
+      if (low) v0 ^= 0xe1000000;
+    }
+    y0 = z0; y1 = z1; y2 = z2; y3 = z3;
+  };
+  const counter = n => iv.concat([n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]);
+  const out = new Array(plain.length);
+  for (let at = 0, n = 2; at < plain.length; at += 16, n++) {
+    const stream = enc(counter(n)), block = new Array(16).fill(0);
+    for (let i = 0; i < 16 && at + i < plain.length; i++) block[i] = out[at + i] = plain[at + i] ^ stream[i];
+    ghash(block);
+  }
+  const bits = plain.length * 8;
+  ghash([0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, bits >>> 24, (bits >>> 16) & 255, (bits >>> 8) & 255, bits & 255]);
+  const mask = enc(counter(1)), y = [y0, y1, y2, y3];
+  return out.concat(mask.map((m, i) => m ^ ((y[i >> 2] >>> (24 - 8 * (i % 4))) & 255)));
+}
+
+const signed_ = bytes => bytes.map(b => b > 127 ? b - 256 : b);
+const unsigned_ = bytes => bytes.map(b => b & 255);
+/* The same envelope roster_sync.py wrote, so the app reads it unchanged. */
+function seal_(payload) {
+  const text = JSON.stringify(payload);
+  const raw = unsigned_(Utilities.gzip(Utilities.newBlob(text, 'application/json', 'data.json')).getBytes());
+  const key = unsigned_(Utilities.base64Decode(PUB_KEY));
+  const iv = unsigned_(Utilities.computeHmacSha256Signature(Utilities.getUuid() + text.length, PUB_KEY)).slice(0, 12);
+  return JSON.stringify({v: 1, iter: PUB_ITERATIONS, salt: PUB_SALT, iv: Utilities.base64Encode(signed_(iv)),
+    data: Utilities.base64Encode(signed_(gcm_(key, iv, raw)))});
+}
+
+/* ---------- GitHub ---------- */
+function github_(method, path, body) {
+  const token = prop_().getProperty('github_token');
+  if (!token) return null;
+  const r = UrlFetchApp.fetch('https://api.github.com/repos/' + REPO + path, {method: method, muteHttpExceptions: true,
+    contentType: 'application/json', payload: body ? JSON.stringify(body) : undefined,
+    headers: {Authorization: 'Bearer ' + token.trim(), Accept: 'application/vnd.github+json'}});
+  const code = r.getResponseCode();
+  if (code === 404 && method === 'get') return null;
+  if (code >= 300) throw new Error('GitHub ' + code + ' on ' + method + ' ' + path + ': ' + r.getContentText().slice(0, 200));
+  return JSON.parse(r.getContentText());
+}
+/* A single parentless commit, forced: the data branch never grows history. maps.enc is carried over. */
+function push_(branch, files) {
+  const source = github_('get', '/git/ref/heads/' + branch) || github_('get', '/git/ref/heads/data');
+  if (!source) throw new Error('Cannot read the repository: check the script property "github_token".');
+  const tree = github_('get', '/git/trees/' + source.object.sha).tree;      // a commit sha gives its tree
+  const entries = tree.filter(e => e.path === 'maps.enc').map(e => ({path: e.path, mode: e.mode, type: 'blob', sha: e.sha}));
+  Object.keys(files).forEach(name => entries.push({path: name, mode: '100644', type: 'blob',
+    sha: github_('post', '/git/blobs', {content: files[name], encoding: 'utf-8'}).sha}));
+  const made = github_('post', '/git/trees', {tree: entries});
+  const commit = github_('post', '/git/commits', {message: 'roster data', tree: made.sha, parents: []});
+  if (github_('get', '/git/ref/heads/' + branch)) github_('patch', '/git/refs/heads/' + branch, {sha: commit.sha, force: true});
+  else github_('post', '/git/refs', {ref: 'refs/heads/' + branch, sha: commit.sha});
+}
+
+/* ---------- every 15 minutes ---------- */
+function publish() {
+  try { publish_(false); }
+  catch (err) {
+    const props = prop_();
+    if (Date.now() - Number(props.getProperty('pub_err_at') || 0) > 6 * 3600000) {
+      props.setProperty('pub_err_at', String(Date.now()));
+      MailApp.sendEmail(NOTIFY, '[FiveLink] App data is not being updated', String(err.message || err));
+    }
+    throw err;
+  }
+}
+function publish_(force) {
+  assertWriter_();
+  const props = prop_(), busy = CacheService.getScriptCache(), started = Date.now();
+  if (busy.get('publishing')) return 'already running';
+  busy.put('publishing', '1', 360);
+  try {
+    const ss = dataSheet_(), branch = props.getProperty('publish_branch') || 'data-test';
+    const info = {contacts: records_(ss, 'Contacts'), codes: records_(ss, 'Codes')};
+    const state = JSON.parse(props.getProperty('pub_state') || '{}');
+    const hash = v => Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(v), Utilities.Charset.UTF_8));
+    const own = hash([info, records_(ss, 'Events'), branch, PUB_SALT, PUB_KEY, HK_TEAM]);
+    const age = (started - (state.published || 0)) / 3600000;
+    /* the roster sheets are slow to read: skip it all while nothing has been touched */
+    const touched = [MY_SHEET, TEAM_SHEET].some(id => DriveApp.getFileById(id).getLastUpdated().getTime() > (state.read || 0));
+    if (!force && !touched && own === state.own && state.day === today_() && age < 12) return 'nothing touched';
+    const team = readTeam_(), cards = readCards_();
+    history_(ss, team.days, cards.special);
+    const monday = (new Date(today_() + 'T12:00:00Z').getUTCDay() + 6) % 7;
+    const body = {me: OWNER, people: team.people, days: team.days, base: cards.base, special: cards.special,
+      board_until: shift_(today_(), 20 - monday), hk_team: HK_TEAM, profiles: {}, info: info};
+    const vacancies = jobs_(ss), coming = events_(ss);
+    const digest = hash([body, vacancies, coming.list, coming.failed, PUB_KEY, branch]);
+    const changed = digest !== state.digest;
+    if (force || changed || age >= 12) {
+      body.checked = new Date().toISOString().slice(0, 19) + '+00:00';
+      push_(branch, {'roster.enc': seal_(body), 'jobs.json': JSON.stringify(vacancies), 'events.json': JSON.stringify(coming)});
+      state.published = started;
+      state.digest = digest;
+    }
+    Object.assign(state, {read: started, own: own, day: today_()});
+    props.setProperty('pub_state', JSON.stringify(state));
+    const result = (state.published === started ? 'published to ' + branch : 'unchanged') + ' · ' + team.people.length + ' drivers, ' +
+      Object.keys(team.days).length + ' days, ' + Object.keys(cards.special).length + ' special cards, ' +
+      coming.list.length + ' events (failed: ' + (coming.failed.join(', ') || 'none') + '), ' +
+      (vacancies ? vacancies.list.length : 'no') + ' jobs · ' + Math.round((Date.now() - started) / 1000) + ' s';
+    console.log(result);
+    return result;
+  } finally { busy.remove('publishing'); }
+}
+
+/* ---------- from the server, with the admin key: first filling, test runs, the switch over ---------- */
+function admin_(q) {
+  if (q.key !== ADMIN_KEY) return {error: 'Not allowed.'};
+  if (!prop_().getProperty('data_sheet')) return {error: 'Run setupPublish in the editor first.'};
+  if (q.what === 'seed') {
+    const ss = dataSheet_(), done = [];
+    Object.keys(q.tabs || {}).forEach(name => {       // fills empty tabs only: nothing typed is overwritten
+      const tab = ss.getSheetByName(name);
+      if (!DATA_TABS[name] || tab.getLastRow() > 1) return;
+      write_(tab, q.tabs[name]);
+      done.push(name);
+    });
+    Object.keys(q.cache || {}).forEach(k => { if (!cacheGet_(ss, k)) { cachePut_(ss, k, q.cache[k]); done.push(k); } });
+    return {seeded: done};
+  }
+  if (q.what === 'branch') {
+    if (['data', 'data-test'].indexOf(q.branch) < 0) return {error: 'Unknown branch.'};
+    prop_().setProperty('publish_branch', q.branch);
+    return {branch: q.branch};
+  }
+  if (q.what === 'publish') return {result: publish_(true)};
+  return {error: 'Unknown request.'};
+}

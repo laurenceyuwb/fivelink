@@ -5,7 +5,7 @@ Reads .roster.conf (sheet IDs, "writer" and "notify" addresses). Creates, once, 
 passwords (.logins.json; only their fingerprints go into the script), the data key (.data_key),
 the token secret (.token_secret) and the key for resetting passwords (.admin_key).
 """
-import base64, hashlib, hmac, json, os, pathlib, secrets
+import base64, hashlib, hmac, json, os, pathlib, re, secrets, subprocess
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 conf = json.loads((ROOT / ".roster.conf").read_text())
@@ -26,8 +26,17 @@ logins = json.loads(private(".logins.json", lambda: json.dumps(
 token_secret = private(".token_secret", lambda: secrets.token_hex(32))
 first = {who: base64.b64encode(hmac.new(token_secret.encode(), f"{who}|{pw.strip().lower()}".encode(),
                                         hashlib.sha256).digest()).decode() for who, pw in logins.items()}
-s = (ROOT / "apps_script" / "FiveLink.gs").read_text()
-for key, value in (("__WRITER__", conf["writer"].lower()), ("__NOTIFY__", conf["notify"]),
+s = "\n".join((ROOT / "apps_script" / n).read_text() for n in ("FiveLink.gs", "Publish.gs"))
+# the publishing key: derived here once, as Apps Script is too slow for 600,000 rounds. The salt is
+# the one already published, so phones carry on as they are.
+salt = private(".data_salt", lambda: json.loads((ROOT / ".roster_state.json").read_text())["salt"])
+pub_key = base64.b64encode(hashlib.pbkdf2_hmac("sha256", (ROOT / ".roster_pass").read_text().strip().encode(),
+                                                base64.b64decode(salt), 600_000, 32)).decode()
+repo = re.search(r"github\.com[:/](.+?)(?:\.git)?$", subprocess.check_output(
+    ["git", "-C", str(ROOT), "remote", "get-url", "origin"], text=True).strip())[1]
+for key, value in (("__PUB_KEY__", pub_key), ("__PUB_SALT__", salt), ("__REPO__", repo),
+                   ("__HK_TEAM__", json.dumps(conf.get("hk_team", []))),
+                   ("__WRITER__", conf["writer"].lower()), ("__NOTIFY__", conf["notify"]),
                    ("__SECRET__", token_secret), ("__FIRST__", json.dumps(first)),
                    ("__DATA_KEY__", private(".data_key", lambda: secrets.token_urlsafe(24))),
                    ("__DRIVERS__", json.dumps(drivers)),

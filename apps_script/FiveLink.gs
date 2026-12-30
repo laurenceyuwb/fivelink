@@ -27,6 +27,7 @@ function doPost(e) {
     if (q.op === 'names') out = {names: DRIVERS};
     else if (q.op === 'login') out = locked_(() => login_(q));
     else if (q.op === 'setLogins') out = locked_(() => setLogins_(q));
+    else if (q.op === 'admin') out = admin_(q);
     else if (!logins_()[q.who] || q.token !== token_(q.who)) out = {error: 'Please log in again.', login: true};
     else if (q.op === 'seen') out = locked_(() => seen_(q));
     else if (q.op === 'password') out = locked_(() => password_(q));
@@ -97,10 +98,11 @@ function check_(who, password) {
   return null;
 }
 
-/* ---------- who uses the app: one row per driver per day, on the tab "Usage" of My Roster ---------- */
+/* ---------- who uses the app: one row per driver per day, on the tab "Usage" of FiveLink Data
+   (of My Roster until setupPublish() has made that) ---------- */
 function seen_(q) {
   assertWriter_();
-  const ss = SpreadsheetApp.openById(MY_SHEET), now = new Date();
+  const ss = SpreadsheetApp.openById(PropertiesService.getScriptProperties().getProperty('data_sheet') || MY_SHEET), now = new Date();
   const day = Utilities.formatDate(now, 'Europe/London', 'yyyy-MM-dd');
   const time = Utilities.formatDate(now, 'Europe/London', 'HH:mm');
   let tab = ss.getSheetByName('Usage');

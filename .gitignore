@@ -29,3 +29,4 @@ maps.enc
 .events_cache.json
 events.json
 .admin_key
+.data_salt
