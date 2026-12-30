@@ -801,7 +801,10 @@ function promptProfile(){
 
 /* HK Team is only offered to the drivers on the list published with the data. This hides the
    tab; it does not lock the data. */
-const teamOk = () => !R || !R.me || !R.hk_team || R.hk_team.includes(R.me);
+const teamOk = () => {
+  const who = session ? session.who : R && R.me;           // the login decides, when there is one
+  return !R || !R.hk_team || !who || R.hk_team.includes(who);
+};
 function paint(){
   document.querySelector('.tabs [data-tab="team"]').hidden = !teamOk();
   if (tab === 'team' && !teamOk()) return show('duty');
