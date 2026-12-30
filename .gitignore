@@ -30,3 +30,4 @@ maps.enc
 events.json
 .admin_key
 .data_salt
+.lines.json

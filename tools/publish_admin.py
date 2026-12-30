@@ -3,10 +3,11 @@
 
   seed      first filling of "FiveLink Data" from the private files here (only empty tabs are filled)
   publish   publish now, and say what was read
+  sample    write the "Log sample" tab on the team sheet (two weeks, to look at)
   compare   what the script put on `data-test` against what this server put on `data`
   live      publish to `data` from now on      test: back to `data-test`
 """
-import base64, gzip, hashlib, json, pathlib, subprocess, sys, urllib.request
+import base64, datetime as dt, gzip, hashlib, json, re, pathlib, subprocess, sys, urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 CONF = json.loads((ROOT / ".roster.conf").read_text())
@@ -53,6 +54,44 @@ def branch_files(branch):
     return body, json.loads(show("jobs.json")), json.loads(show("events.json"))
 
 
+def sample_rows(first="2027-01-11", days=14, final="2027-01-17"):
+    data = branch_files("data")[0]
+    base = json.loads((pathlib.Path.home() / ".private_data" / "base_roster_20270104.json").read_text())
+    ids = [p["id"] for p in data["people"]]
+    starts = read(".lines.json")          # private: each driver's roster and line in a given week
+
+    def paid(date, duty, special=True):
+        t = re.fullmatch(r"(?:SP|SB)\d*_(\d\d)(\d\d)>(\d\d)(\d\d)", duty)
+        if t:
+            m = ((int(t[3]) * 60 + int(t[4])) - (int(t[1]) * 60 + int(t[2]))) % 1440 - 30
+            return f"{m // 60:02d}:{m % 60:02d}"
+        t = re.fullmatch(r"(TD|QR)(\d{4})", duty)
+        if not t:
+            return ""
+        late = int(t[2][0]) >= 5
+        card = data["special"].get(f"{date}|{t[1]}{t[2][1:]}") if special else None
+        if card and (late or card[0]):
+            return card[4]
+        cards = next((b["cards"] for b in reversed(data["base"]) if b["from"] <= date), None)
+        return "" if late or not cards or duty not in cards else cards[duty][2]
+
+    rows = []
+    for n in range(days):
+        day = dt.date.fromisoformat(first) + dt.timedelta(n)
+        date = day.isoformat()
+        for who in ids:
+            roster, start, line = starts["start"][who]
+            weeks = (day - dt.date.fromisoformat(start)).days // 7
+            line = (line - 1 + weeks) % starts["lines"].get(roster, 12) + 1
+            own = base["blocks"].get(roster, {}).get(str(line), {}).get(f"{day:%a}", "")
+            duty = data["days"].get(date, [""] * len(ids))[ids.index(who)]
+            announced = date <= final
+            rows.append([date, who, roster, line, duty, paid(date, duty), own, paid(date, own, False),
+                         "2027-01-04" if own else "", "muse" if announced else "base",
+                         "2027-01-07 14:00" if announced else ""])       # sample times
+    return rows
+
+
 def differences(a, b, where, out):
     if isinstance(a, dict) and isinstance(b, dict):
         for k in sorted(set(a) | set(b)):
@@ -82,6 +121,8 @@ if __name__ == "__main__":
         print(seed())
     elif what == "publish":
         print(call("publish"))
+    elif what == "sample":
+        print(call("sample", rows=sample_rows()))
     elif what == "compare":
         compare()
     elif what in ("live", "test"):

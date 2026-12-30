@@ -482,5 +482,26 @@ function admin_(q) {
     return {branch: q.branch};
   }
   if (q.what === 'publish') return {result: publish_(true)};
+  if (q.what === 'sample') return locked_(() => sample_(q.rows || []));
   return {error: 'Unknown request.'};
+}
+
+/* A tab to look at before the one-table layout is agreed; nothing reads it. A cell a person has
+   set, by the "Manual" tab, shows their initials. */
+const LOG_COLS = ['Date', 'Driver', 'Roster', 'Line', 'Duty', 'Paid', 'Base Duty', 'Base Paid', 'Baseline version', 'Set By', 'Set At'];
+function sample_(rows) {
+  assertWriter_();
+  const t = team_(), marks = marks_(t);
+  const tab = t.ss.getSheetByName('Log sample') || t.ss.insertSheet('Log sample', t.ss.getNumSheets());
+  const out = [LOG_COLS].concat(rows.map(r => {
+    const line = LOG_COLS.map((_, i) => String(r[i] === undefined || r[i] === null ? '' : r[i]));
+    if (marks[line[0] + '|' + line[1]]) line[9] = marks[line[0] + '|' + line[1]];
+    return line;
+  }));
+  tab.clear();
+  if (tab.getMaxRows() < out.length) tab.insertRowsAfter(tab.getMaxRows(), out.length - tab.getMaxRows());
+  tab.getRange(1, 1, out.length, LOG_COLS.length).setNumberFormat('@').setValues(out);
+  tab.getRange(1, 1, 1, LOG_COLS.length).setFontWeight('bold');
+  tab.setFrozenRows(1);
+  return {rows: rows.length};
 }
