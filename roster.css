@@ -200,6 +200,8 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mwrap{background:#fff;border-radius:12px;overflow:auto;max-height:70vh;-webkit-overflow-scrolling:touch}
 .mwrap{touch-action:pan-x pan-y}
 .msvg{display:block}
+#view-info .dbar .dmode button{padding:0 2px;font-size:13px;line-height:1.2}
+#view-info .dsum b.w{color:#b98d2c}
 .infobtn{min-height:46px;padding:0 16px;margin:0 0 16px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;cursor:pointer}
 .infobtn.iwide{width:100%}
 .dbar>.dmode:only-child{margin:0}

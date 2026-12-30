@@ -209,7 +209,7 @@ function freshness(){
   return `${msg?`<div class="dwarn">${esc(msg)}</div>`:''}${
     old?'<div class="dwarn">This data is more than a day old – check the notice board.</div>':''}
     <div class="dfoot">Synced ${esc(at.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}
-    ${tab==='jobs'?'':'· read automatically from photos, so check the paper roster if in doubt'}</div>`;
+    ${tab==='info' && infoPage==='jobs'?'':'· read automatically from photos, so check the paper roster if in doubt'}</div>`;
 }
 function lockView(){
   if (API) return `<div class="lock"><p>Log in to see duties.</p><button type="button" data-act="login">Log in</button>${
@@ -766,9 +766,10 @@ function pinched(e){
 ['touchstart','touchmove'].forEach(n => $('view-info').addEventListener(n, pinched, {passive:false}));
 ['touchend','touchcancel'].forEach(n => $('view-info').addEventListener(n, () => { pinch = null; }));
 function infoView(){
-  const tabs = [['events','Key Events'],['contacts','Contacts'],['codes','Access Codes'],['maps','Depot Map']];
+  const tabs = [['events','Key Events'],['contacts','Contacts'],['codes','Access Codes'],['maps','Depot Map'],['jobs','Jobs']];
   const bar = `<div class="dbar"><div class="dmode">${tabs.map(([k,l]) => `<button type="button" data-info="${k}" class="${infoPage===k?'on':''}">${l}</button>`).join('')}</div></div>`;
   if (infoPage === 'events') return bar + eventList();
+  if (infoPage === 'jobs') return bar + jobsView();          // public: no login needed
   if (!R) return bar + lockView();
   if (infoPage === 'maps'){ loadMaps(); return bar + mapsView(); }
   const rows = infoPage === 'codes' ? codeList() : infoList(infoPage).map(x => `<div class="job"><h3>${esc(x.name)}</h3><div class="jmeta">${esc(x.number)}</div>
@@ -910,26 +911,27 @@ function paint(){
   if (a && a.classList.contains('bduty') && bulk && !bulk.saving) return;
   const map = el.querySelector('.mapbox');                    // keep the map's zoom and place
   if (tab === 'info' && infoPage === 'maps' && R && map && map.dataset.d === depot) return void loadMaps();
-  el.innerHTML = tab === 'jobs' ? jobsView() : tab === 'info' ? infoView() : !R ? lockView() : tab === 'team' ? teamView() : dutyView();
+  el.innerHTML = tab === 'info' ? infoView() : !R ? lockView() : tab === 'team' ? teamView() : dutyView();
   if (tab === 'info') fitMap();
 }
 function show(name){
-  tab = ['duty','team','jobs','code','info'].includes(name) ? name : 'duty';
+  if (name === 'jobs'){ name = 'info'; infoPage = 'jobs'; }        // Jobs used to be a tab of its own
+  tab = ['duty','team','code','info'].includes(name) ? name : 'duty';
   later = false;
   store.set('fivelink-tab', tab);
-  ['duty','team','jobs','code','info'].forEach(n => $('view-'+n).hidden = n !== tab);
+  ['duty','team','code','info'].forEach(n => $('view-'+n).hidden = n !== tab);
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   window.scrollTo(0,0);
   paint();
   if (tab === 'duty' && listMode && R) toToday();
-  if (tab === 'jobs') loadJobs();
+  if (tab === 'info' && infoPage === 'jobs') loadJobs();
   if (tab === 'info')loadEvents();
 }
 
 document.querySelector('.tabs').addEventListener('click', e => {
   const b = e.target.closest('button'); if (b) show(b.dataset.tab);
 });
-['duty','team','jobs','info'].forEach(n => {
+['duty','team','info'].forEach(n => {
   const el = $('view-'+n);
   el.addEventListener('click', e => {
     const go = e.target.closest('tr[data-go]');
@@ -948,7 +950,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.act === 'bsave') saveBulk();
     else if (b.dataset.act === 'bcancel'){ bulk = null; msg = ''; paint(); toToday(); }
     else if (b.dataset.view){ listMode = b.dataset.view === 'list'; editing = bulk = null; store.set('fivelink-duty-view', b.dataset.view); window.scrollTo(0,0); paint(); if (listMode) toToday(); }
-    else if (b.dataset.info){ infoPage = b.dataset.info; store.set('fivelink-info-page', infoPage); paint(); window.scrollTo(0,0); }
+    else if (b.dataset.info){ infoPage = b.dataset.info; store.set('fivelink-info-page', infoPage); paint(); window.scrollTo(0,0); if (infoPage === 'jobs') loadJobs(); }
     else if (b.dataset.depot){ depot = b.dataset.depot; store.set('fivelink-depot', depot); paint(); }
     else if (b.dataset.zoom){ const w = el.querySelector('.mwrap'); zoomMap(zoom * (b.dataset.zoom > 0 ? 1.3 : 1/1.3), w.clientWidth/2, w.clientHeight/2); }
     else if (b.dataset.act === 'later'){ later = true; paint(); }

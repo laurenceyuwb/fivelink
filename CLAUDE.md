@@ -3,7 +3,7 @@
 This repo is **public**: never commit sheet IDs, passcodes, keys, roster data or conversation logs, and never write them in this file.
 
 - Reply to the user in Cantonese; app UI in English.
-- Tabs: My Duty, HK Team (Day, Week, Driver; only for `hk_team` in `.roster.conf`), Jobs, Codes, Info (Key Events, Contacts, Access Codes, Depot Map) (no My Roster tab).
+- Tabs: My Duty, HK Team (Day, Week, Driver; only for `hk_team` in `.roster.conf`), Codes, Info (Key Events, Contacts, Access Codes, Depot Map, Jobs) (no My Roster tab).
 - Depot maps (two depots and zoom only: no search, legend or bay colours, at the user's request) are private: `.maps.json` (gitignored), published only as `maps.enc` on the `data` branch. It is hand-made (Queens Road traced as vector lines and text, Trafford restyled black and white without road names; source data kept in `.maps.orig.json`): do not overwrite it with a fresh copy from the source site.
 - Contacts and access codes are private: only in `.info.json` (gitignored), the encrypted data. No editing in the app (the user removed it). Build with `python3 build.py`, then run the checks in `tools/` (see README.md).
 - `gh-pages` holds the contents of `docs/`, not a mirror of master. No `zip` on this server: use `python3 -m zipfile`.
