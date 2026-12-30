@@ -144,8 +144,9 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .week tr.hol th small{color:var(--red)}
 .pfoot{margin-top:20px}
 .pfoot button[data-p=logout]{background:var(--red);border-color:var(--red);color:#fff}
-/* gold marks the chosen day; today, when another day is chosen, has its name in gold */
-.wknav .today:not(.on) small{color:#d9a406}
+/* gold marks the chosen day; today, when another day is chosen, is written in gold */
+.wknav .today:not(.on) small,.wknav .today:not(.on) b{color:#d9a406}
+.wknav .today small,.wknav .today b{font-weight:900}
 .week tr.now th button{box-shadow:inset 0 0 0 2px #d9a406;border-radius:8px}
 .dpick{display:flex;gap:8px}
 .dpick .todaybtn{flex:1;min-height:48px;border-radius:11px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:800;font-size:17px;cursor:pointer}
