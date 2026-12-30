@@ -370,7 +370,7 @@ function keep(date, duty){
 /* ---------- offline: a change waits on the phone and is sent when there is signal ---------- */
 let queue = JSON.parse(store.get('fivelink-queue') || '{}');     // {driver: {date: {duty, was, ot, wasOt, problem, server}}}
 let known = JSON.parse(store.get('fivelink-range') || 'null');   // {who, at, days}: the sheet as last read
-let sending = false;
+let sending = false, asked = 0;      // asked: when this open of the app last read the sheet
 const waiting = () => (R && queue[R.me]) || {};
 const saveQueue = () => store.set('fivelink-queue', JSON.stringify(queue));
 function overlay(data){
@@ -397,8 +397,8 @@ function remember(days, at){
 }
 /* Read my editable days straight from the sheet: shown at once, and kept for editing offline. */
 async function learn(force){
-  if (!canBulk() || (!force && known && known.who === session.who && Date.now() - known.at < 30e3)) return;
-  const at = Date.now();
+  if (!canBulk() || (!force && Date.now() - asked < 30e3)) return;
+  const at = asked = Date.now();
   try{
     const out = await call({op:'range', who:session.who, token:session.token}, 20000);
     if (out.days){ remember(out.days, at); paint(); }
