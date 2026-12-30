@@ -425,6 +425,10 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .infobtn{min-height:46px;padding:0 16px;margin:0 0 16px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;cursor:pointer}
 .infobtn.iwide{width:100%}
 .dbar>.dmode:only-child{margin:0}
+/* square day buttons, to save height */
+.wknav button{aspect-ratio:1;min-height:0;padding:0;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+.wknav small{font-size:10px}
+.wknav b{font-size:16px;line-height:1.15}
 
 </style>
 </head>
