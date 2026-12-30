@@ -24,6 +24,7 @@ conversation_logs/
 jobs.json
 .info.json
 .maps.json
+.maps.orig.json
 maps.enc
 .events_cache.json
 events.json

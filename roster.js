@@ -727,18 +727,10 @@ function paintMaps(){
 const DEPOTS = {Q:'Queens Road', TF:'Trafford'};
 function depotSvg(){
   if (depot === 'TF') return {w:2800, h:1450, box:'250 600 2800 1450', body:maps.TF.svg};
-  return {w:maps.qw, h:maps.qh, box:`0 0 ${maps.qw} ${maps.qh}`,
-    body:`<image x="0" y="0" width="${Number(maps.qw)}" height="${Number(maps.qh)}" href="data:image/jpeg;base64,${maps.qi}"/>` +
-      maps.Q.map(bayBox).join('')};
-}
-/* Some labels in the picture are faded, so every bay is drawn again, all in the same black. */
-function bayBox([id, points]){
-  const p = points.map(q => q.map(Number)), mid = n => p.reduce((sum, q) => sum + q[n], 0) / p.length;
-  const x = mid(0), y = mid(1), turn = Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]) * 180 / Math.PI;
-  return `<polygon class="bayfill" points="${p.map(q => q.join(',')).join(' ')}"/><text class="baytext" x="${x}" y="${y}" transform="rotate(${turn.toFixed(1)} ${x} ${y})">${esc(id)}</text>`;
+  return {w:maps.qw, h:maps.qh, box:`0 0 ${maps.qw} ${maps.qh}`, body:maps.QR};
 }
 function mapsView(){
-  if (!maps) return `<div class="dsum">${esc(mapsNote || 'Loading the maps…')}</div>`;
+  if (!maps || !maps.QR) return `<div class="dsum">${esc(mapsNote || 'Loading the maps…')}</div>`;
   const m = depotSvg();
   return `<div class="mapbox" data-d="${depot}">
     <div class="dmode">${Object.entries(DEPOTS).map(([k,l]) => `<button type="button" data-depot="${k}" class="${depot===k?'on':''}">${l}</button>`).join('')}</div>

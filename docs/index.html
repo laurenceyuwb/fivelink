@@ -420,7 +420,7 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .eday{margin:16px 4px 8px;font-size:15px}
 .event h3{margin-top:0}
 .estop{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--bg);font-size:14px}
-.job a.call{background:#2f7d3f;border-color:#2f7d3f;color:#fff;font-size:17px;font-weight:800;min-height:52px}
+.job a.call{background:transparent;border:2px solid #b98d2c;color:var(--ink);font-size:17px;font-weight:800;min-height:52px}
 .job .code{min-height:46px;padding:0 16px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font:800 21px/1 ui-monospace,Menlo,monospace;letter-spacing:1px;cursor:pointer}
 .carea{margin:18px 4px 7px;color:#b98d2c;font-size:13px;font-weight:900;letter-spacing:1px;text-transform:uppercase}
 .job.cgroup{padding:2px 12px}
@@ -435,9 +435,6 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mwrap{background:#fff;border-radius:12px;overflow:auto;max-height:70vh;-webkit-overflow-scrolling:touch}
 .mwrap{touch-action:pan-x pan-y}
 .msvg{display:block}
-.msvg .bayfill{fill:#fff;stroke:#000;stroke-width:2.8;stroke-linejoin:round}
-.msvg .baytext{fill:#000;font-size:23px;font-weight:700;text-anchor:middle;dominant-baseline:central}
-.msvg text{font-family:Arial,sans-serif}
 .infobtn{min-height:46px;padding:0 16px;margin:0 0 16px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;cursor:pointer}
 .infobtn.iwide{width:100%}
 .dbar>.dmode:only-child{margin:0}
@@ -2572,18 +2569,10 @@ function paintMaps(){
 const DEPOTS = {Q:'Queens Road', TF:'Trafford'};
 function depotSvg(){
   if (depot === 'TF') return {w:2800, h:1450, box:'250 600 2800 1450', body:maps.TF.svg};
-  return {w:maps.qw, h:maps.qh, box:`0 0 ${maps.qw} ${maps.qh}`,
-    body:`<image x="0" y="0" width="${Number(maps.qw)}" height="${Number(maps.qh)}" href="data:image/jpeg;base64,${maps.qi}"/>` +
-      maps.Q.map(bayBox).join('')};
-}
-/* Some labels in the picture are faded, so every bay is drawn again, all in the same black. */
-function bayBox([id, points]){
-  const p = points.map(q => q.map(Number)), mid = n => p.reduce((sum, q) => sum + q[n], 0) / p.length;
-  const x = mid(0), y = mid(1), turn = Math.atan2(p[1][1] - p[0][1], p[1][0] - p[0][0]) * 180 / Math.PI;
-  return `<polygon class="bayfill" points="${p.map(q => q.join(',')).join(' ')}"/><text class="baytext" x="${x}" y="${y}" transform="rotate(${turn.toFixed(1)} ${x} ${y})">${esc(id)}</text>`;
+  return {w:maps.qw, h:maps.qh, box:`0 0 ${maps.qw} ${maps.qh}`, body:maps.QR};
 }
 function mapsView(){
-  if (!maps) return `<div class="dsum">${esc(mapsNote || 'Loading the maps…')}</div>`;
+  if (!maps || !maps.QR) return `<div class="dsum">${esc(mapsNote || 'Loading the maps…')}</div>`;
   const m = depotSvg();
   return `<div class="mapbox" data-d="${depot}">
     <div class="dmode">${Object.entries(DEPOTS).map(([k,l]) => `<button type="button" data-depot="${k}" class="${depot===k?'on':''}">${l}</button>`).join('')}</div>
