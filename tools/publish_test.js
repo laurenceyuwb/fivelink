@@ -10,7 +10,7 @@ const KEY = crypto.randomBytes(32), props = {}, pushed = {};
 const jar = fs.mkdtempSync(path.join(os.tmpdir(), 'pt-'));
 function fetch(url, o = {}) {
   if (url.startsWith('https://api.github.com/')) return github(url, o);
-  const head = path.join(jar, 'h'), args = ['-sSL', '-m', '40', '-D', head, '-A', 'FiveLink events', url];
+  const head = path.join(jar, 'h'), args = ['-sSL', '--compressed', '-m', '40', '-D', head, '-A', 'FiveLink events', url];
   Object.entries(o.headers || {}).forEach(([k, v]) => args.push('-H', k + ': ' + v));
   if (o.payload) args.push('--data', new URLSearchParams(o.payload).toString());
   const text = cp.execFileSync('curl', args, {maxBuffer: 1 << 26}).toString();

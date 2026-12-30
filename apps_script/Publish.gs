@@ -296,7 +296,7 @@ function jobs_(ss) {
         salary: clean(salary ? j[salary] : ''), deadline: deadline, link: clean(j.ApplyLink)};
     }));
     const list = Object.keys(merged).map(t => {
-      next[t] = seen ? seen[t] || today : '';
+      next[t] = !seen ? '' : t in seen ? seen[t] : today;
       return Object.assign(merged[t], {new: next[t] === today});
     });
     cache.result = {scanned: today, list: list};

@@ -4,6 +4,7 @@
   seed      first filling of "FiveLink Data" from the private files here (only empty tabs are filled)
   publish   publish now, and say what was read
   sample    write the "Log sample" tab on the team sheet (two weeks, to look at)
+  maps      after editing .maps.json: encrypt it and put it on `data` (add --dry to only build it)
   compare   what the script put on `data-test` against what this server put on `data`
   live      publish to `data` from now on      test: back to `data-test`
 """
@@ -92,6 +93,28 @@ def sample_rows(first="2027-01-11", days=14, final="2027-01-17"):
     return rows
 
 
+def maps(dry):
+    """The script carries maps.enc over from one publish to the next, so it only needs replacing."""
+    import os
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    git = lambda *a, stdin=None: subprocess.run(["git", "-C", str(ROOT), *a], input=stdin, check=True,
+                                                capture_output=True, text=True).stdout.strip()
+    b64 = lambda b: base64.b64encode(b).decode()
+    salt, iv = base64.b64decode((ROOT / ".data_salt").read_text().strip()), os.urandom(12)
+    key = hashlib.pbkdf2_hmac("sha256", (ROOT / ".roster_pass").read_text().strip().encode(), salt, 600_000, 32)
+    raw = gzip.compress(json.dumps(read(".maps.json"), separators=(",", ":")).encode())
+    (ROOT / "maps.enc").write_text(json.dumps({"v": 1, "iter": 600_000, "salt": b64(salt), "iv": b64(iv),
+                                               "data": b64(AESGCM(key).encrypt(iv, raw, None))}))
+    git("fetch", "-q", "origin", "data")
+    entries = [l for l in git("ls-tree", "FETCH_HEAD").splitlines() if not l.endswith("\tmaps.enc")]
+    entries.append(f"100644 blob {git('hash-object', '-w', 'maps.enc')}\tmaps.enc")
+    commit = git("commit-tree", git("mktree", stdin="".join(e + "\n" for e in entries)), "-m", "roster data")
+    if dry:
+        return "built " + git("ls-tree", "--name-only", commit).replace("\n", " ")
+    git("push", "-q", "-f", "origin", f"{commit}:refs/heads/data")
+    return "maps published"
+
+
 def differences(a, b, where, out):
     if isinstance(a, dict) and isinstance(b, dict):
         for k in sorted(set(a) | set(b)):
@@ -121,6 +144,8 @@ if __name__ == "__main__":
         print(seed())
     elif what == "publish":
         print(call("publish"))
+    elif what == "maps":
+        print(maps("--dry" in sys.argv))
     elif what == "sample":
         print(call("sample", rows=sample_rows()))
     elif what == "compare":

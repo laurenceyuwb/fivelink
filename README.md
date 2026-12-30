@@ -177,6 +177,16 @@ current instructions and signalling.
 
 ## Duty and Team tabs
 
+**Publishing (since 2026-12-30): no server.** `apps_script/Publish.gs`, appended to the deployed
+script by `tools/make_script.py`, runs every 15 minutes as the writer account: it reads the two
+sheets, the public event and vacancy sites and the private sheet "FiveLink Data" (Contacts, Codes,
+Events, History, Usage, Cache), encrypts, and force-pushes the `data` branch with the GitHub token
+in the script property `github_token`. It emails on failure. `setupPublish()` sets it up once.
+From a machine with `.admin_key`: `tools/publish_admin.py` (`publish`, `compare`, `live`, `test`,
+`maps`); `tools/publish_test.js` tests it outside Google. Contacts, codes and hand-kept events are
+edited in "FiveLink Data", not in the local files. What follows about `roster_sync.py` describes the
+retired server job (same output format).
+
 `roster_sync.py` (run with `.venv/bin/python`, needs `openpyxl` and `cryptography`) reads the
 two roster sheets, encrypts the result and force-pushes it as `roster.enc`, the only file on
 the `data` branch. The app (`roster.js`, `roster.css`, inlined by `build.py`) downloads it and
