@@ -430,6 +430,20 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .cplace small{display:block;color:var(--mute);font-size:13px}
 .csub{color:var(--mute);font-weight:700;font-size:14px;text-align:right}
 .job .crow .code{min-width:128px;padding:0 10px;font-size:19px}
+.msearch{width:100%;min-height:42px;padding:0 12px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:16px}
+.mzoom{display:flex;align-items:center;gap:8px;margin:8px 0}
+.mzoom button{width:42px;height:38px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-size:20px;font-weight:800}
+.minfo{color:var(--mute);font-weight:700;font-size:14px}
+.mwrap{background:#fff;border-radius:12px;overflow:auto;height:56vh;-webkit-overflow-scrolling:touch}
+.msvg{display:block}
+.msvg text{font-family:Arial,sans-serif}
+.msvg .bay polygon{fill:transparent;stroke:none;cursor:pointer}
+.msvg .bay[data-c=g] polygon{fill:rgba(46,125,50,.2)}
+.msvg .bay[data-c=a] polygon{fill:rgba(210,105,30,.28)}
+.msvg .bay[data-c=b] polygon{fill:rgba(28,43,143,.2)}
+.msvg .bay[data-c=r] polygon{fill:rgba(179,32,42,.22)}
+.msvg .bay.hl polygon{fill:rgba(255,214,0,.6);stroke:#000;stroke-width:3}
+.mkey{margin-top:9px;color:var(--mute);font-size:13px;line-height:1.5}
 .infobtn{min-height:46px;padding:0 16px;margin:0 0 16px;border-radius:10px;border:2px solid var(--line);background:var(--card);color:var(--ink);font-weight:800;cursor:pointer}
 .infobtn.iwide{width:100%}
 .dbar>.dmode:only-child{margin:0}
@@ -1842,6 +1856,7 @@ if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0){
 const URL_ = 'https://raw.githubusercontent.com/laurenceyuwb/fivelink/data/roster.enc';
 const JOBS_URL = URL_.replace('roster.enc', 'jobs.json');
 const EVENTS_URL = URL_.replace('roster.enc', 'events.json');
+const MAPS_URL = URL_.replace('roster.enc', 'maps.enc');
 /* The owner's Google Apps Script. Set at build time; until then there is no login or editing
    and the passcode works as before. */
 const API = 'https://script.google.com/macros/s/AKfycbygXXkgpVjK6vtYacHh50g14Vf0p8z9O3VreRjyWooRzHVODwSa0lJAcDvimFYIn0TV/exec'.startsWith('https://') ? 'https://script.google.com/macros/s/AKfycbygXXkgpVjK6vtYacHh50g14Vf0p8z9O3VreRjyWooRzHVODwSa0lJAcDvimFYIn0TV/exec' : '';
@@ -1878,14 +1893,17 @@ function span(a,b){ return mins(a)===null||mins(b)===null ? '' : `${a}–${b}`; 
 
 /* ---------------------------------------------------------------- crypto */
 const bytes = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-async function decrypt(text, password){
+async function unseal(text, password){
   const j = JSON.parse(text);
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
   const key = await crypto.subtle.deriveKey({name:'PBKDF2', hash:'SHA-256', salt:bytes(j.salt), iterations:j.iter},
     base, {name:'AES-GCM', length:256}, false, ['decrypt']);
   const gz = await crypto.subtle.decrypt({name:'AES-GCM', iv:bytes(j.iv)}, key, bytes(j.data));
   const stream = new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'));
-  const data = JSON.parse(await new Response(stream).text());
+  return JSON.parse(await new Response(stream).text());
+}
+async function decrypt(text, password){
+  const data = await unseal(text, password);
   const me = store.get('fivelink-me');                 // the profile chosen on this phone
   data.owner = data.me;
   data.me = data.people.some(p => p.id === me) ? me : '';
@@ -2534,11 +2552,74 @@ function codeList(){
   return [...new Set(items.map(x => x.area || 'Other'))].map(area =>
     `<h4 class="carea">${esc(area)}</h4><div class="job cgroup">${items.filter(x => (x.area || 'Other') === area).map(line).join('')}</div>`).join('');
 }
+/* ---------------------------------------------------------------- depot maps */
+let maps = null, mapsNote = '', mapsBusy = false;
+let depot = store.get('fivelink-depot') === 'TF' ? 'TF' : 'Q', zoom = innerWidth < 600 ? 2.2 : 1;
+/* The maps are a big file of their own: fetched when first wanted, then kept on the phone. */
+async function loadMaps(){
+  if (mapsBusy || !pass) return;
+  mapsBusy = true;
+  const open_ = async text => { maps = await unseal(text, pass); };
+  const kept = store.get('fivelink-maps');
+  if (kept && !maps){ try{ await open_(kept); paintMaps(); }catch(e){} }
+  try{
+    const r = await fetch(MAPS_URL + '?t=' + Date.now(), {cache:'no-store'});
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    const text = await r.text();
+    if (text !== kept || !maps){ await open_(text); store.set('fivelink-maps', text); paintMaps(); }
+  }catch(e){ if (!maps){ mapsNote = 'Could not load the maps – connect to the internet once.'; paintMaps(); } }
+  mapsBusy = false;
+}
+function paintMaps(){
+  if (tab !== 'info' || infoPage !== 'maps') return;
+  const box = document.querySelector('#view-info .mapbox'); if (box) box.remove();
+  paint();
+}
+const DEPOTS = {Q:'Queens Road', TF:'Trafford'};
+function depotSvg(){
+  const bay = (id, points, road, colour) => `<g class="bay" data-bay="${esc(id)}" data-road="${esc(road)}" data-c="${esc(colour)}"><polygon points="${points.map(p => p.map(Number).join(',')).join(' ')}"/></g>`;
+  if (depot === 'TF') return {w:2800, h:1450, box:'250 600 2800 1450',
+    body:maps.TF.svg + maps.TF.bays.map(b => bay(b[0], b[1], b[2], '')).join('')};
+  return {w:maps.qw, h:maps.qh, box:`0 0 ${maps.qw} ${maps.qh}`,
+    body:`<image x="0" y="0" width="${Number(maps.qw)}" height="${Number(maps.qh)}" href="data:image/jpeg;base64,${maps.qi}"/>` + maps.Q.map(b => bay(b[0], b[1], b[3], b[2])).join('')};
+}
+function mapsView(){
+  if (!maps) return `<div class="dsum">${esc(mapsNote || 'Loading the maps…')}</div>`;
+  const m = depotSvg();
+  return `<div class="mapbox" data-d="${depot}">
+    <div class="dmode">${Object.entries(DEPOTS).map(([k,l]) => `<button type="button" data-depot="${k}" class="${depot===k?'on':''}">${l}</button>`).join('')}</div>
+    <input class="msearch" type="search" placeholder="Find a bay or road, e.g. ${depot === 'Q' ? '7A, 10 road' : '9C, 12 road'}" aria-label="Find a bay or road" autocapitalize="characters" autocomplete="off">
+    <div class="mzoom"><button type="button" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" data-zoom="1" aria-label="Zoom in">+</button><span class="minfo">Tap a bay, or search for one.</span></div>
+    <div class="mwrap"><svg class="msvg" viewBox="${m.box}" data-w="${m.w}" data-h="${m.h}" xmlns="http://www.w3.org/2000/svg">${m.body}</svg></div>
+    ${depot === 'Q' ? `<div class="mkey">${(maps.legend || []).map(l => `<div><b style="color:${esc(l[1])}">${esc(l[2])}</b> ${esc(l[3])}</div>`).join('')}</div>` : ''}</div>`;
+}
+function fitMap(){
+  const wrap = document.querySelector('#view-info .mwrap'); if (!wrap || !wrap.clientWidth) return;
+  const svg = wrap.firstElementChild, k = wrap.clientWidth / Number(svg.dataset.w) * zoom;
+  svg.style.width = Number(svg.dataset.w) * k + 'px'; svg.style.height = Number(svg.dataset.h) * k + 'px';
+}
+function showBays(box, bays){
+  box.querySelectorAll('.bay.hl').forEach(x => x.classList.remove('hl'));
+  bays.forEach(x => x.classList.add('hl'));
+  const out = box.querySelector('.minfo'), first = bays[0];
+  if (!first) return out.textContent = box.querySelector('.msearch').value ? 'No match in this depot.' : 'Tap a bay, or search for one.';
+  const colour = (maps.legend || []).find(l => l[0] === first.dataset.c);
+  out.textContent = bays.length > 1 ? `${bays.length} bays on this road`
+    : [first.dataset.bay, first.dataset.road, colour && colour[3]].filter(Boolean).join(' – ');
+}
+function findBays(box, text){
+  const q = text.toUpperCase().replace(/\s+/g,''), road = /^(\d+)(ROAD)?$/.exec(q);
+  const found = !q ? [] : [...box.querySelectorAll('.bay')].filter(b => b.dataset.bay.replace(/\s+/g,'').toUpperCase() === q ||
+    (road && b.dataset.road.replace(/\s+/g,'').toUpperCase() === road[1] + 'ROAD'));
+  showBays(box, found);
+  if (found[0]) found[0].scrollIntoView({block:'nearest', inline:'center'});
+}
 function infoView(){
-  const tabs = [['events','Key Events'],['contacts','Contacts'],['codes','Access Codes']];
+  const tabs = [['events','Key Events'],['contacts','Contacts'],['codes','Access Codes'],['maps','Depot Map']];
   const bar = `<div class="dbar"><div class="dmode">${tabs.map(([k,l]) => `<button type="button" data-info="${k}" class="${infoPage===k?'on':''}">${l}</button>`).join('')}</div></div>`;
   if (infoPage === 'events') return bar + eventList();
   if (!R) return bar + lockView();
+  if (infoPage === 'maps'){ loadMaps(); return bar + mapsView(); }
   const rows = infoPage === 'codes' ? codeList() : infoList(infoPage).map(x => `<div class="job"><h3>${esc(x.name)}</h3><div class="jmeta">${esc(x.number)}</div>
         <a class="call" href="tel:${esc(x.number.replace(/[^\d+]/g,''))}">📞 Call ${esc(x.name)}</a></div>`).join('');
   return `${bar}<div class="dsum">${infoPage==='contacts'?'Tap Call to dial':'Tap a code to copy it'}</div>
@@ -2676,7 +2757,10 @@ function paint(){
   }
   if (a && a.id === 'editDuty' && editing && !editing.saving) return;
   if (a && a.classList.contains('bduty') && bulk && !bulk.saving) return;
+  const map = el.querySelector('.mapbox');                    // keep the map's zoom and place
+  if (tab === 'info' && infoPage === 'maps' && R && map && map.dataset.d === depot) return;
   el.innerHTML = tab === 'jobs' ? jobsView() : tab === 'info' ? infoView() : !R ? lockView() : tab === 'team' ? teamView() : dutyView();
+  if (tab === 'info') fitMap();
 }
 function show(name){
   tab = ['duty','team','jobs','code','info'].includes(name) ? name : 'duty';
@@ -2714,6 +2798,8 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.act === 'bcancel'){ bulk = null; msg = ''; paint(); toToday(); }
     else if (b.dataset.view){ listMode = b.dataset.view === 'list'; editing = bulk = null; store.set('fivelink-duty-view', b.dataset.view); window.scrollTo(0,0); paint(); if (listMode) toToday(); }
     else if (b.dataset.info){ infoPage = b.dataset.info; store.set('fivelink-info-page', infoPage); paint(); window.scrollTo(0,0); }
+    else if (b.dataset.depot){ depot = b.dataset.depot; store.set('fivelink-depot', depot); paint(); }
+    else if (b.dataset.zoom){ zoom = Math.min(4, Math.max(.8, zoom * (b.dataset.zoom > 0 ? 1.3 : 1/1.3))); fitMap(); }
     else if (b.dataset.act === 'later'){ later = true; paint(); }
     else if (b.dataset.copy){
       const code = b.dataset.copy, done = ok => { b.textContent = ok ? 'Copied ✓' : code; setTimeout(() => { b.textContent = code; }, 1200); };
@@ -2738,6 +2824,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
     e.target.blur(); paint();
   });
   el.addEventListener('input', e => {
+    if (e.target.classList.contains('msearch')) return findBays(e.target.closest('.mapbox'), e.target.value);
     if (editing && e.target.id === 'editDuty') editing.duty = typed(e.target.value.toUpperCase(), editing.was);
     if (editing && e.target.id === 'editOt') editing.ot = e.target.checked;
     if (bulk && (e.target.dataset.d || e.target.dataset.o)){
