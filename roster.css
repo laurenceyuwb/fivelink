@@ -170,3 +170,7 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .dbar>.plist{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
 .dbar>.plist button{min-height:44px;padding:0;font-size:14px}
 .dbar>.plist button.on{background:var(--bg);color:var(--ink);border-color:#d9a406;box-shadow:0 0 0 1px #d9a406}
+.mine tr.month td{text-align:center}
+.mine td.mtime{font-weight:800}
+.mine th,.mine td{padding-left:3px;padding-right:3px}
+.mine thead th{white-space:nowrap}
