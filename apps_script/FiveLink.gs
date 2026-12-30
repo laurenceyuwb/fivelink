@@ -243,6 +243,12 @@ function apply_(who, items) {
     writeManual_(t, map);                               // mark first, so the other updater sees it
     cells.forEach(c => t.tab.getRange(c[0] + 1, t.cols[who] + 1).setValue(c[1]));
   }
+  /* the sync must not take what the app has just written for a change still to be copied */
+  if (owner) duties.filter(p => !p.team).forEach(p => {
+    const month = 'snap_' + p.date.slice(0, 7), seen = JSON.parse(props.getProperty(month) || '{}');
+    seen[p.date] = [p.duty, public_(p.duty)];
+    props.setProperty(month, JSON.stringify(seen));
+  });
   SpreadsheetApp.flush();
   return plan.map(p => p.error ? p : {date: p.date, duty: p.duty, ot: p.ot, team: p.team || 'ok'});
 }
