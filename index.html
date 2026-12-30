@@ -2146,6 +2146,11 @@ async function startEdit(){
   }
   paint();
 }
+/* A save also updates the phone's copy of the sheet, so it still shows with no signal. */
+function noteSaved(date, duty, ot){
+  if (!known || known.who !== session.who || !known.days[date]) return;
+  known.days[date] = {duty, ot:!!ot}; store.set('fivelink-range', JSON.stringify(known));
+}
 /* Show a saved duty at once; the next sync confirms it. */
 function keep(date, duty){
   const k = R.people.findIndex(p => p.id === R.me);
@@ -2210,7 +2215,7 @@ async function flush(){
     for (const r of out.results || []){
       const c = q[r.date], sent = items.find(i => i.date === r.date);
       if (!c || c.duty !== sent.duty || c.ot !== sent.ot) continue;        // changed again while sending
-      if (!r.error){ if (sent.duty !== sent.was) keep(r.date, r.duty); delete q[r.date]; }
+      if (!r.error){ noteSaved(r.date, r.duty, r.ot); if (sent.duty !== sent.was) keep(r.date, r.duty); delete q[r.date]; }
       else if (r.stale && sent.duty === sent.was){ c.duty = c.was = r.duty; }  // only the OT tick: goes next round
       else {                       // not sent: show what the sheet says, the note shows what was entered
         c.problem = r.error; c.server = r.stale ? r.duty : '';
@@ -2286,6 +2291,7 @@ async function saveBulk(){
           if (r.stale){ row.duty = row.was = r.duty; row.ot = row.wasOt = r.ot; }
         }else{
           dequeue(r.date);
+          noteSaved(r.date, r.duty, r.ot);
           if (sent.duty !== sent.was) keep(r.date, r.duty);
           row.duty = row.was = r.duty; row.ot = row.wasOt = r.ot;
           if (r.team !== 'ok') warn = 'Saved to your own sheet. ' + r.team;
@@ -2314,6 +2320,7 @@ async function saveEdit(){
       e.error = out.error;
       if (out.stale){ e.duty = e.was = out.duty; e.ot = out.ot; }
     }else{
+      noteSaved(e.date, out.duty, out.ot);
       keep(e.date, out.duty);
       dequeue(e.date);
       editing = null;
