@@ -412,6 +412,71 @@ function push_(branch, files) {
   else github_('post', '/git/refs', {ref: 'refs/heads/' + branch, sha: commit.sha});
 }
 
+/* ---------- calendar subscriptions: one private feed per driver, built at each publish ---------- */
+/* The same choice of card as the app's card() in roster.js. */
+function cardFor_(body, date, duty) {
+  const m = /^(TD|QR)(\d{4})$/.exec(duty);
+  if (!m) return null;
+  const board = +m[2][0], sp = body.special[date + '|' + m[1] + m[2].slice(1)];
+  if (sp && (board >= 5 || sp[0])) return sp.slice(2);
+  if (board >= 5) return null;
+  let ver = null;
+  body.base.forEach(b => { if (b.from <= date) ver = b; });
+  return (ver && ver.cards[duty]) || null;
+}
+const ICS_ZONE = ['BEGIN:VTIMEZONE', 'TZID:Europe/London',
+  'BEGIN:DAYLIGHT', 'DTSTART:19700329T010000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'TZOFFSETFROM:+0000', 'TZOFFSETTO:+0100', 'END:DAYLIGHT',
+  'BEGIN:STANDARD', 'DTSTART:19701025T020000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0000', 'END:STANDARD',
+  'END:VTIMEZONE'];
+function icsEvent_(body, who, date, code, stamp) {
+  if (!code || ['RD', 'ARD', 'AL', 'SL'].indexOf(code) >= 0) return [];     // days off stay empty
+  const day = d => d.replace(/-/g, ''), text = v => String(v).replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
+  const spare = /^(SP|SB)\d*_(\d\d)(\d\d)>(\d\d)(\d\d)$/.exec(code);
+  let on = '', off = '', title = code;
+  const notes = [];
+  if (spare) {
+    title = code.split('_')[0];
+    on = spare[2] + ':' + spare[3];
+    off = spare[4] + ':' + spare[5];
+  } else {
+    const v = cardFor_(body, date, code);
+    if (v) {
+      on = v[0]; off = v[1];
+      if (v[2]) notes.push('Paid ' + v[2]);
+      if (v[7]) notes.push('First half ' + v[6] + ' >> ' + v[7] + (v[3] ? ' · set ' + v[3] : ''));
+      if (v[7] && v[8]) notes.push('Meal break ' + v[7] + ' >> ' + v[8] + (v[4] ? ' (' + v[4] + ')' : ''));
+      if (v[8]) notes.push('Second half ' + v[8] + ' >> ' + v[9] + (v[5] ? ' · set ' + v[5] : ''));
+    }
+  }
+  const timed = /^\d\d:\d\d$/.test(on) && /^\d\d:\d\d$/.test(off);
+  const when = timed
+    ? ['DTSTART;TZID=Europe/London:' + day(date) + 'T' + on.replace(':', '') + '00',
+       'DTEND;TZID=Europe/London:' + day(off <= on ? shift_(date, 1) : date) + 'T' + off.replace(':', '') + '00']
+    : ['DTSTART;VALUE=DATE:' + day(date), 'DTEND;VALUE=DATE:' + day(shift_(date, 1))];
+  return ['BEGIN:VEVENT', 'UID:' + day(date) + '-' + who + '@fivelink', 'DTSTAMP:' + stamp].concat(when,
+    ['SUMMARY:' + text(title)], notes.length ? ['DESCRIPTION:' + text(notes.join('\n'))] : [], ['END:VEVENT']);
+}
+/* Announced days only: nothing from the base roster beyond the notice board. */
+function feeds_(body) {
+  const out = {}, stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), from = shift_(today_(), -90);
+  const dates = Object.keys(body.days).filter(d => d >= from && d <= body.board_until).sort();
+  body.people.forEach((p, k) => {
+    let lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FiveLink//Duties//EN', 'METHOD:PUBLISH',
+      'X-WR-CALNAME:fivelink' + p.id, 'X-WR-TIMEZONE:Europe/London',
+      'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'].concat(ICS_ZONE);
+    dates.forEach(d => { lines = lines.concat(icsEvent_(body, p.id, d, String(body.days[d][k] || '').trim(), stamp)); });
+    out[p.id] = lines.concat('END:VCALENDAR', '').join('\r\n');
+  });
+  return out;
+}
+/* Whoever has the address can read that driver's duties, so it carries a key nobody can guess. */
+const calKey_ = who => Utilities.base64EncodeWebSafe(Utilities.computeHmacSha256Signature('cal|' + who, SECRET)).slice(0, 32);
+function calendar_(who, key) {
+  if (key !== calKey_(who)) return ContentService.createTextOutput('Not found.');
+  const feed = (cacheGet_(dataSheet_(), 'ics') || {})[who];
+  return ContentService.createTextOutput(feed || 'Not ready yet.').setMimeType(ContentService.MimeType.ICAL);
+}
+
 /* ---------- every 15 minutes ---------- */
 function publish() {
   try { publish_(false); }
@@ -455,6 +520,7 @@ function publish_(force) {
     const body = {me: OWNER, people: team.people, days: team.days, base: cards.base, special: cards.special,
       board_until: shift_(today_(), 20 - monday), hk_team: HK_TEAM, profiles: {}, info: info};
     const vacancies = jobs_(ss), coming = events_(ss);
+    try { cachePut_(ss, 'ics', feeds_(body)); } catch (err) { console.warn('calendars not built: ' + err.message); }
     const digest = hash([body, vacancies, coming.list, coming.failed, PUB_KEY, branch]);
     const changed = digest !== state.digest;
     if (force || changed || age >= 12) {

@@ -23,7 +23,11 @@ const SYNC_DAYS = 14;                 // team sheet -> My Roster: only this many
 const SYNC_MAX = 7;                   // ... and more days than this at once looks like a misread
 const NORMAL = /^(RD|ARD|AL|SL|OS|SP|E|L|M|D)$|^(TD|QR)\d{4}$|^(SP|SB)\d*_\d{4}[>\-]\d{4}$|^(TD|QR)_?[A-Z]{3,8}$/;
 
-function doGet() { return ContentService.createTextOutput('FiveLink is running.'); }
+function doGet(e) {
+  const q = (e && e.parameter) || {};
+  if (q.cal) return calendar_(String(q.cal), String(q.key || ''));
+  return ContentService.createTextOutput('FiveLink is running.');
+}
 
 function doPost(e) {
   let out;
