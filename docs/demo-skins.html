@@ -84,7 +84,7 @@ const logo=(s=34,ring='#d3232f',txt='5',size=52,ink=ring)=>`<svg width="${Math.r
 const DUTY={no:'TD1234',on:'08:55',off:'16:18',paid:'07:23',
   events:[['08:55','Sign on','Trafford Depot'],['09:10','1st half · Set 31','Trafford → Victoria'],['12:31','Meal break · 48 min','Victoria'],['13:19','2nd half · Set 12',"St Peter's Square"],['16:02','Back to depot','Trafford'],['16:18','Sign off','Paid 07:23']]};
 const STATES={
-  before:{label:'Before duty',clock:'06:40',head:'Sign on in',big:'02:15',note:'TD1234 · Trafford Depot',at:-1},
+  before:{label:'Before duty',clock:'06:40',head:'Sign on in',big:'02:15',note:'Trafford Depot · take Set 31 at 09:10',at:-1},
   driving:{label:'Driving',clock:'11:19',head:'Meal break in',big:'01:12',note:'Now: Set 31 · relieved 12:31 Victoria',at:1},
   meal:{label:'Meal break',clock:'12:49',head:'Back out in',big:'00:30',note:"13:19 · Set 12 · St Peter's Square",at:2},
   off:{label:'Day off',clock:'10:00',head:'Next duty',big:'06:21',note:'Tomorrow · TD4321 · 06:21–16:13',at:null}};
@@ -109,6 +109,15 @@ const dayStrip=()=>`<div class="days">${DAYS.map((d,i)=>`<button class="${i===TO
 /* a bar on a 04:00 to 04:00 line */
 const gbar=(a,z,text,h=28)=>{const [x,y]=span(a,z);return `<div style="position:relative;flex:1;height:${h}px"><div style="position:absolute;left:${Math.max(0,(x-240)/14.4)}%;width:${(y-x)/14.4}%;height:${h}px;border-radius:9px;background:linear-gradient(90deg,#f2bd4b,#d98e1f);color:#111;font-size:10.5px;font-weight:900;display:flex;align-items:center;justify-content:center;white-space:nowrap">${text}</div></div>`};
 
+/* Today's big events, on My Duty under the summary card (none, no card). */
+const TODAY_EVENTS=[{kind:'⚽',title:'Home match',when:'KO 16:30',stop:'Campus stop',busy:'very busy from 14:30',hot:true,during:true}];
+function todayEvents(){
+  const off=state==='off';
+  return TODAY_EVENTS.map(e=>`<div class="card" style="padding:12px 15px">${skin==='b'?'<div class="bar" style="margin:-12px -15px 8px"><span>BUSY TODAY</span></div>':'<div class="lab" style="margin-bottom:7px">Busy today</div>'}
+    <div style="border-left:4px solid var(--${e.hot?'red':'gold'});padding-left:10px"><div class="row sp"><b style="font-size:16px">${e.kind} ${e.title}</b><b class="mono" style="font-size:13px">${e.when}</b></div>
+    <div style="font-size:13px;font-weight:800;margin-top:3px">${e.stop} <span class="mute">· ${e.busy}</span></div>
+    ${e.during&&!off?'<div style="font-size:12px;font-weight:900;margin-top:5px" class="red">During your 2nd half</div>':''}</div></div>`).join('');
+}
 /* ---------- My Duty ---------- */
 function dutyDay(){
   const s=STATES[state], off=state==='off';
@@ -120,16 +129,16 @@ function dutyDay(){
       ${off?'':`<div class="row sp" style="margin-top:10px;font-weight:800;font-size:17px"><span>${DUTY.on}</span><span class="lab">paid ${DUTY.paid}</span><span>${DUTY.off}</span></div>
       <div style="position:relative;height:10px;margin-top:8px"><div style="display:flex;gap:3px"><b style="flex:45;height:10px;border-radius:5px;background:#e0ab3a55"></b><b style="flex:11;height:10px;border-radius:5px;border:1px dashed var(--gold)"></b><b style="flex:41;height:10px;border-radius:5px;background:#e0ab3a55"></b></div><div style="position:absolute;left:0;top:0;height:10px;width:${prog}%;background:var(--gold);border-radius:5px"></div></div>`}</div>`;
     const half=(l,a,b,p,i)=>`<div class="card ${s.at===i?'hi':''}"><span class="lab">${l}</span><div class="mono" style="font-size:23px;margin-top:5px">${a} → ${b}</div><div class="mute" style="font-size:13px;margin-top:3px">${p}</div></div>`;
-    return strip+top+(off?'':half('1st half','09:10','12:31','Trafford Depot · Set 31',1)+`<div class="card ${s.at===2?'hi':''} row sp" style="border-style:dashed"><span class="lab">Meal break · Victoria</span><b class="mono gold">00:48</b></div>`+half('2nd half','13:19','16:02',"St Peter's Square · Set 12",3));
+    return strip+top+todayEvents()+(off?'':half('1st half','09:10','12:31','Trafford Depot · Set 31',1)+`<div class="card ${s.at===2?'hi':''} row sp" style="border-style:dashed"><span class="lab">Meal break · Victoria</span><b class="mono gold">00:48</b></div>`+half('2nd half','13:19','16:02',"St Peter's Square · Set 12",3));
   }
   if(skin==='b'){
     const rows=[['08:55','Sign on · Trafford','',-1],['09:10','Take set 31','1st',1],['12:31','Relieved · Victoria','',9],['12:31','Meal break','48 min',2],['13:19','Take set 12','2nd',3],['16:02','Back to depot','',4],['16:18','Sign off','',5]];
     return strip+`<div class="card"><div class="row sp"><div><div class="lab">${s.head}</div><div style="font-size:50px;font-weight:900;line-height:1.1">${s.big}</div><div class="mute" style="font-weight:800;font-size:13px">${s.note}</div></div>${logo(58)}</div></div>
-     ${off?`<div class="card" style="text-align:center"><div class="red" style="font-size:54px;font-weight:900">RD</div><b>Rest day</b></div>`:`<div class="card"><div class="bar"><span>${DUTY.no} · ${DUTY.on}–${DUTY.off}</span><span style="color:#f4c14a">PAID ${DUTY.paid}</span></div>${rows.map(([t,n,x,i])=>`<div class="row" style="padding:11px 8px;margin:0 -15px;border-top:1px solid var(--line);${s.at===i?'background:#f0b93c':''}"><b class="mono" style="font-size:20px;min-width:72px;padding-left:6px">${t}</b><b>${n}</b><small style="margin-left:auto;font-weight:800;padding-right:6px">${s.at===i?'NOW':x}</small></div>`).join('')}</div>`}`;
+     ${todayEvents()}${off?`<div class="card" style="text-align:center"><div class="red" style="font-size:54px;font-weight:900">RD</div><b>Rest day</b></div>`:`<div class="card"><div class="bar"><span>${DUTY.no} · ${DUTY.on}–${DUTY.off}</span><span style="color:#f4c14a">PAID ${DUTY.paid}</span></div>${rows.map(([t,n,x,i])=>`<div class="row" style="padding:11px 8px;margin:0 -15px;border-top:1px solid var(--line);${s.at===i?'background:#f0b93c':''}"><b class="mono" style="font-size:20px;min-width:72px;padding-left:6px">${t}</b><b>${n}</b><small style="margin-left:auto;font-weight:800;padding-right:6px">${s.at===i?'NOW':x}</small></div>`).join('')}</div>`}`;
   }
   const ev=DUTY.events, now={before:-1,driving:1,meal:2,off:null}[state];
   return strip+`<div class="card hi row sp"><div><div class="lab">${s.head}</div><div class="mono gold" style="font-size:36px;font-weight:700">${s.big}</div></div><div style="text-align:right;max-width:55%"><b>${off?'Rest day':DUTY.no}</b><div class="mute" style="font-size:12.5px;font-weight:700">${s.note}</div></div></div>
-   ${off?'<div class="card" style="text-align:center;padding:34px"><div style="font-size:44px">☕</div><b style="font-size:22px">Enjoy your day off</b></div>':`<div class="card" style="padding:20px 14px 4px">${ev.map((e,i)=>`<div class="tl ${i<now?'done':''} ${i===now?'now':''} ${i===ev.length-1?'last':''}"><time class="${i===2?'gold':''}">${e[0]}</time>${i===2?`<div style="border:1.5px dashed var(--gold);border-radius:14px;padding:9px 12px"><b class="gold">${e[1]}</b><small>${e[2]}</small></div>`:`<b>${e[1]}</b><small>${e[2]}</small>`}</div>`).join('')}</div>`}`;
+   ${todayEvents()}${off?'<div class="card" style="text-align:center;padding:34px"><div style="font-size:44px">☕</div><b style="font-size:22px">Enjoy your day off</b></div>':`<div class="card" style="padding:20px 14px 4px">${ev.map((e,i)=>`<div class="tl ${i<now?'done':''} ${i===now?'now':''} ${i===ev.length-1?'last':''}"><time class="${i===2?'gold':''}">${e[0]}</time>${i===2?`<div style="border:1.5px dashed var(--gold);border-radius:14px;padding:9px 12px"><b class="gold">${e[1]}</b><small>${e[2]}</small></div>`:`<b>${e[1]}</b><small>${e[2]}</small>`}</div>`).join('')}</div>`}`;
 }
 function dutyList(){
   const rows=WEEK.map((r,i)=>{const d=r[4];return `<tr style="${i===TODAY?'background:#e0ab3a26':''}"><th class="${i===4||i===6?'red':''}" style="font-size:13px">${DAYS[i]} ${DATES[i]}</th>${d?`<td>${d[0]}</td><td>${d[1]}</td><td>${d[2]}</td>`:'<td class="red">RD</td><td></td><td></td>'}</tr>`}).join('');
