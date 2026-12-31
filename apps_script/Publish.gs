@@ -17,7 +17,7 @@ const DATA_TABS = {
   History: ['date', 'days', 'special'],
   Cache: ['key', 'value'],
   Lines: ['driver', 'from', 'roster', 'line', 'max'],
-  Teams: ['driver', 'team'],
+  Users: ['driver', 'team', 'email'],
   Base: ['version', 'roster', 'line', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 };
 const prop_ = () => PropertiesService.getScriptProperties();
@@ -72,25 +72,26 @@ function write_(tab, rows) {
 const records_ = (ss, name) => read_(ss.getSheetByName(name)).filter(r => r.join('').trim())
   .map(r => DATA_TABS[name].reduce((o, k, i) => { o[k] = String(r[i] || '').trim(); return o; }, {}));
 
-/* Who is in which team, typed on the "Teams" tab; a driver with none gets no Team tab. The tab is
-   made and filled with the first list the first time. */
-function teams_(ss) {
+/* The "Users" tab: one row a driver. "team" is typed by hand (a driver with none gets no Team tab);
+   "email" is only shown there: the script writes it from what the driver gave in the app. */
+function users_(ss) {
   const props = prop_();
-  let tab = ss.getSheetByName('Teams');
+  let tab = ss.getSheetByName('Users');
+  if (!tab && (tab = ss.getSheetByName('Teams'))) tab.setName('Users');          // its first name
   if (!tab) {
-    tab = ss.insertSheet('Teams', ss.getNumSheets());
+    tab = ss.insertSheet('Users', ss.getNumSheets());
     tab.getRange(1, 1, tab.getMaxRows(), tab.getMaxColumns()).setNumberFormat('@');
-    tab.getRange(1, 1, 1, DATA_TABS.Teams.length).setValues([DATA_TABS.Teams]).setFontWeight('bold');
     tab.setFrozenRows(1);
   }
-  if (!props.getProperty('teams_filled')) {          // once: after that the tab is the only list
-    if (!records_(ss, 'Teams').length) write_(tab, HK_TEAM.map(who => [who, 'HK']));
-    props.setProperty('teams_filled', '1');
-  }
-  return records_(ss, 'Teams').reduce((all, r) => {
-    if (r.driver && r.team) all[r.driver.toUpperCase()] = r.team;
-    return all;
-  }, {});
+  tab.getRange(1, 1, 1, DATA_TABS.Users.length).setValues([DATA_TABS.Users]).setFontWeight('bold');
+  const had = records_(ss, 'Users').map(r => [r.driver.toUpperCase(), r.team, r.email]);
+  const fill = !props.getProperty('teams_filled') && !had.some(r => r[1]);        // the first list, once
+  const listed = had.map(r => r[0]);
+  const rows = had.concat(drivers_().filter(who => listed.indexOf(who) < 0).map(who => [who, '', '']))
+    .map(r => [r[0], fill && HK_TEAM.indexOf(r[0]) >= 0 ? 'HK' : r[1], props.getProperty('calmail_' + r[0]) || '']);
+  if (JSON.stringify(rows) !== JSON.stringify(had)) write_(tab, rows);
+  props.setProperty('teams_filled', '1');
+  return rows.reduce((all, r) => { if (r[0] && r[1]) all[r[0]] = r[1]; return all; }, {});
 }
 
 /* The Cache tab holds what is too big for script properties, cut into cells. */
@@ -670,7 +671,7 @@ function publish_(force) {
     const ss = dataSheet_(), branch = props.getProperty('publish_branch') || 'data-test';
     const info = {contacts: records_(ss, 'Contacts'), codes: records_(ss, 'Codes')};
     const state = JSON.parse(props.getProperty('pub_state') || '{}');
-    const teams = teams_(ss);
+    const teams = users_(ss);
     const hash = v => Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, JSON.stringify(v), Utilities.Charset.UTF_8));
     /* The team sheet also holds "Usage", written at every app open: compare its duties, not its
        date of change. */

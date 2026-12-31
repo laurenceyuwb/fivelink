@@ -42,8 +42,8 @@ function doPost(e) {
     else if (q.op === 'password') out = locked_(() => password_(q));
     else if (q.op === 'day') out = day_(q);
     else if (q.op === 'calendar') out = gcalStatus_(q);
-    else if (q.op === 'calendarJoin') out = locked_(() => gcalJoin_(q));
-    else if (q.op === 'calendarLeave') out = locked_(() => gcalLeave_(q));
+    else if (q.op === 'calendarJoin') out = locked_(() => listed_(gcalJoin_(q)));
+    else if (q.op === 'calendarLeave') out = locked_(() => listed_(gcalLeave_(q)));
     else if (q.op === 'calendarOptions') out = locked_(() => gcalOptions_(q));
     else if (q.op === 'save') out = locked_(() => save_(q));
     else if (q.op === 'range') out = range_(q);
@@ -51,6 +51,12 @@ function doPost(e) {
     else out = {error: 'Unknown request.'};
   } catch (err) { out = {error: String(err.message || err)}; }
   return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
+}
+
+/* The "Users" tab shows the address at once; the 15-minute run would anyway. */
+function listed_(out) {
+  try { users_(dataSheet_()); } catch (err) { console.warn('Users tab: ' + err.message); }
+  return out;
 }
 
 function locked_(fn) {
