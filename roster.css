@@ -310,7 +310,10 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 #view-info .dbar .dmode button.on{background:#b98d2c;color:#111}
 .mzoom .dsum{margin:0 0 0 auto;font-size:12px}
 /* six sub-tabs: two rows of three */
-#view-info .dbar .dmode:first-child{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+/* six sub-tabs on one row, one word to a line; columns as wide as their longest word needs */
+#view-info .dbar{padding-left:5px;padding-right:5px}
+#view-info .dbar .dmode:first-child{gap:1px;padding:3px}
+#view-info .dbar .dmode:first-child button{flex:1 1 auto;min-width:0;min-height:46px;padding:0 1px;font-size:clamp(10px,3.1vw,13px)}
 /* live arrivals (test) */
 .ltop{display:flex;gap:10px;align-items:flex-end;margin-top:14px}
 .ltop .infobtn{margin:0;min-height:52px}

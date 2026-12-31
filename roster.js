@@ -832,7 +832,7 @@ function pinched(e){
 ['touchend','touchcancel'].forEach(n => $('view-info').addEventListener(n, () => { pinch = null; }));
 function infoView(){
   const tabs = [['events','Key Events'],['contacts','Contacts'],['codes','Access Codes'],['maps','Depot Map'],['net','Metrolink Map'],['jobs','Jobs']];
-  const bar = `<div class="dbar"><div class="dmode">${tabs.map(([k,l]) => `<button type="button" data-info="${k}" class="${infoPage===k?'on':''}">${l}</button>`).join('')}</div></div>`;
+  const bar = `<div class="dbar"><div class="dmode">${tabs.map(([k,l]) => `<button type="button" data-info="${k}" class="${infoPage===k?'on':''}">${l.replace(/ /g,'<br>')}</button>`).join('')}</div></div>`;
   if (infoPage === 'events') return bar + eventList();
   if (infoPage === 'jobs') return bar + jobsView();          // public: no login needed
   if (infoPage === 'net') return bar + netView();
