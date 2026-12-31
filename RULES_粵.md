@@ -51,6 +51,7 @@ _2026-07-26 · 每條規則後面括住 app 目前嘅做法，方便你逐條對
     - **ECC／TRC 班次**（營運知識，app 唔顯示提示）：兩者匯合 POM 入城，同 TRD **相反方向**，必須先調頭。預設：TRC 喺 **DCF**（或行到 **CRP** 折返）；ECC 喺 **VEL(TB)** 或行到 **ASH**。Disruption 時可用其他有 signal 掉頭點 —— 呢個正正係要 TMS code 嘅原因。司機識做，app 只需照常俾第二段嘅碼（如 DCF→TRD、ASH→TRD）。
 23. **QRD**：Bury 方向 → **ABM**；Rochdale 方向 → **MON**；經市區 → **VIC** 清客。ABM／VIC 之後嗰段**仲會經 QNS，要 IBIS 2（NIS）**；MON 入 Monsall 閘唔使。QNS 只係緊急/受阻時嘅清客選擇。
 24. QRD→QNS(IB)：任何 LN 配 RC 48，到 QNS IB 月台再改下一個 RC。
+24b. QRD 去市區方向而表上冇 QRD 嘅碼（例如 SAL、ASM、CLA(TB)）：app 要先出 RC 48 到 QNS(IB)，到咗月台先改下一個（借用嘅）LN／RC（司機 2026-12-31）。
 24a. **QNS(OB)→QNS(IB) 同 QRD→QNS(IB) 一樣**（你 2026-07-27 補）：**LN 任何（`~` = Any）、RC 48、IBIS 2（Not In Service）**，同樣要喺 QNS IB 月台改下一個 RC。已加入 `data/TMS.csv`，唔係寫死喺 code —— 所以佢係第 26h 條「表上有明碼」嘅正常情況，唔算例外。
 24a. IBIS 本質係**一個站名清單**，顯示可以向前或向後 roll（實體調頭就只有 MEC）。
 

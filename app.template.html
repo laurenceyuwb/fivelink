@@ -1340,6 +1340,13 @@ function tmsSingle(from, target, cc, grp, beyond){
           destination has to match — <b>keep your LN${lines.length === 1
           ? ` (LN ${esc(lineOf(lines[0]))})` : ''} and change the RC</b>.` : ''}
       </div></div>`;
+    /* Out of Queens Road toward town with no code of its own: RC 48 to the inbound
+       platform first, and only there the code borrowed from further back. */
+    const out = fB === 'QRD' && crossesCity('QNS', tB) ? legRows(from, 'QNS(IB)', '') : [];
+    if (out.length) return {
+      codes: `<div class="chg">1. Leave the depot</div>${tmsCodeCells(out)}
+        <div class="chg">↻ 2. At QNS(IB), change LN &amp; RC to</div>${tmsCodeCells(opts)}`,
+      notes: note + beyond };
     return { codes: tmsCodeCells(opts), notes: note + beyond };
   }
   return null;
