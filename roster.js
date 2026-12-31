@@ -890,6 +890,27 @@ async function calStatus(){
 const CAL_PARTS = [['code','Duty code'],['on','Sign on'],['off','Sign off'],['mbloc','Meal location'],['paid','Paid hours'],
   ['h1','First half'],['mb','Meal break'],['h2','Second half'],['sets','Set numbers']];
 const CAL_NOTES = ['paid','h1','mb','h2','sets','mbloc'];
+const CAL_SYMBOLS = [',','.','~','(',')','[',']','<','>','|','@','/'];
+/* Words are spaced; brackets, commas and full stops hug their neighbour. A bracket pair left empty
+   (a duty without that detail) is dropped. "<" and ">" count as brackets only when paired. */
+function calJoin(items) {
+  let list = items.filter(Boolean), cut = true;
+  while (cut) {
+    cut = false;
+    for (let i = 0; i + 1 < list.length; i++)
+      if (['()', '[]', '<>'].indexOf(list[i] + list[i + 1]) >= 0) { list.splice(i, 2); cut = true; break; }
+  }
+  let out = '', angle = 0, glue = true;
+  list.forEach((t, i) => {
+    const open = t === '(' || t === '[' || (t === '<' && list.indexOf('>', i) > i);
+    const close = t === ')' || t === ']' || t === ',' || t === '.' || (t === '>' && angle > 0);
+    if (t === '<' && open) angle++;
+    if (t === '>' && close) angle--;
+    out += (glue || close ? '' : ' ') + t;
+    glue = open;
+  });
+  return out;
+}
 /* The next duty with a card, to show what the choice looks like (made-up times if there is none). */
 function calSample(){
   const k = R.people.findIndex(p => p.id === session.who);
@@ -914,16 +935,22 @@ function calPreview(c){
   if (has('h2') && d.h2s) notes.push(`Second half ${d.h2s} >> ${d.h2f}${set(d.set2)}`); else if (d.set2) left.push(d.set2);
   if (has('sets') && left.length) notes.push(`Set ${left.join(' / ')}`);
   const day = new Date(s.date + 'T12:00:00').toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short'});
-  return `<div class="calprev"><b>${esc(c.title.map(k => part[k]).filter(Boolean).join(' ') || s.code)}</b>
+  return `<div class="calprev"><b>${esc(c.title.some(k => part[k]) ? calJoin(c.title.map(k => CAL_SYMBOLS.includes(k) ? k : part[k])) : s.code)}</b>
     <div>${esc(day)} · ${esc(d.on)} – ${esc(d.off)}</div>${notes.length ? `<div class="n">${notes.map(esc).join('<br>')}</div>` : ''}</div>`;
 }
 function calOptions(c){
-  const chips = CAL_PARTS.map(([k, l]) => { const n = c.title.indexOf(k) + 1;
-    return `<button type="button" class="calchip${n?' on':''}" data-part="${k}" aria-pressed="${!!n}">${n?`<i>${n}</i>`:''}${l}</button>`; }).join('');
+  const label = k => CAL_SYMBOLS.includes(k) ? esc(k) : CAL_PARTS.find(p => p[0] === k)[1];
+  const mine = c.title.map((k, i) => `<button type="button" class="calchip${c.at===i?' on':''}" data-at="${i}">${label(k)}</button>`).join('');
+  const tools = c.at == null ? '' : `<div class="calmove"><button type="button" data-move="-1" ${c.at?'':'disabled'}>◀ Move</button><button
+    type="button" data-move="1" ${c.at < c.title.length - 1?'':'disabled'}>Move ▶</button><button type="button" data-drop="1">✕ Remove</button></div>`;
+  const words = CAL_PARTS.filter(([k]) => !c.title.includes(k))
+    .map(([k, l]) => `<button type="button" class="calchip" data-add="${k}">＋ ${l}</button>`).join('');
+  const symbols = CAL_SYMBOLS.map(k => `<button type="button" class="calsym" data-add="${esc(k)}">${esc(k)}</button>`).join('');
   const ticks = CAL_NOTES.map(k => `<button type="button" class="caltick${c.notes.includes(k)?' on':''}" data-note="${k}" aria-pressed="${c.notes.includes(k)}"><i>${
     c.notes.includes(k)?'✓':''}</i>${CAL_PARTS.find(p => p[0] === k)[1]}</button>`).join('');
   return `<h4>Preview</h4>${calPreview(c)}
-    <h4>Title</h4><p class="calhint">Tap in the order you want. A space goes between each.</p><div>${chips}</div>
+    <h4>Your title</h4><p class="calhint">Tap a box to move or remove it.</p><div class="calmine">${mine || '<p class="calhint">Empty – shows the duty code.</p>'}</div>${tools}
+    <h4>Add</h4><div>${words}</div><div class="calsyms">${symbols}</div>
     <h4>Notes (inside the entry)</h4><div>${ticks}</div>
     <button type="button" class="chpw" data-p="calhelp">How to see it on your phone</button>
     ${c.error ? `<div class="dwarn">${esc(c.error)}</div>` : ''}
@@ -1033,9 +1060,16 @@ $('profile').addEventListener('click', e => {
   }
   else if (b.dataset.p === 'calhelp'){ asking.cal.page = ''; paintProfile(); }
   else if (b.dataset.p === 'calsave') calCall('calendarOptions', {title:asking.cal.title, notes:asking.cal.notes});
-  else if (b.dataset.part || b.dataset.note){
-    const c = asking.cal, key = b.dataset.part ? 'title' : 'notes', v = b.dataset.part || b.dataset.note;
-    c[key] = c[key].includes(v) ? c[key].filter(x => x !== v) : [...c[key], v];
+  else if (b.dataset.at){ const c = asking.cal; c.at = c.at === +b.dataset.at ? null : +b.dataset.at; paintProfile(); }
+  else if (b.dataset.add || b.dataset.move || b.dataset.drop || b.dataset.note){
+    const c = asking.cal, at = c.at;
+    if (b.dataset.note) c.notes = c.notes.includes(b.dataset.note) ? c.notes.filter(x => x !== b.dataset.note) : [...c.notes, b.dataset.note];
+    else if (b.dataset.drop){ c.title.splice(at, 1); c.at = null; }
+    else if (b.dataset.move){ const to = at + +b.dataset.move; [c.title[at], c.title[to]] = [c.title[to], c.title[at]]; c.at = to; }
+    else if (c.title.length < 30){                      // after the chosen box, or at the end
+      const where = at == null ? c.title.length : at + 1;
+      c.title.splice(where, 0, b.dataset.add); if (at != null) c.at = where;
+    }
     c.saved = false; paintProfile();
   }
   else if (b.dataset.who){

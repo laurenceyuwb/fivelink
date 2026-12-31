@@ -435,6 +435,27 @@ const ICS_ZONE = ['BEGIN:VTIMEZONE', 'TZID:Europe/London',
    lines inside the entry. */
 const CAL_PARTS = ['code', 'on', 'off', 'mbloc', 'paid', 'h1', 'mb', 'h2', 'sets'];
 const CAL_NOTES = ['paid', 'h1', 'mb', 'h2', 'sets', 'mbloc'];
+const CAL_SYMBOLS = [',', '.', '~', '(', ')', '[', ']', '<', '>', '|', '@', '/'];
+/* Words are spaced; brackets, commas and full stops hug their neighbour. A bracket pair left empty
+   (a duty without that detail) is dropped. "<" and ">" count as brackets only when paired. */
+function calJoin(items) {
+  let list = items.filter(Boolean), cut = true;
+  while (cut) {
+    cut = false;
+    for (let i = 0; i + 1 < list.length; i++)
+      if (['()', '[]', '<>'].indexOf(list[i] + list[i + 1]) >= 0) { list.splice(i, 2); cut = true; break; }
+  }
+  let out = '', angle = 0, glue = true;
+  list.forEach((t, i) => {
+    const open = t === '(' || t === '[' || (t === '<' && list.indexOf('>', i) > i);
+    const close = t === ')' || t === ']' || t === ',' || t === '.' || (t === '>' && angle > 0);
+    if (t === '<' && open) angle++;
+    if (t === '>' && close) angle--;
+    out += (glue || close ? '' : ' ') + t;
+    glue = open;
+  });
+  return out;
+}
 function calOpt_(who) {
   const kept = JSON.parse(prop_().getProperty('calopt_' + who) || 'null');
   return kept || {title: ['code'], notes: CAL_NOTES};
@@ -457,7 +478,8 @@ function dutyEntry_(body, date, code, opt) {
   const span = (a, b) => a && b ? a + '>>' + b : '', sets = [c[3], c[5]].filter(Boolean).join('/');
   const part = {code: name, on: on, off: off, mbloc: c[4], paid: c[2], h1: span(c[6], c[7]), mb: span(c[7], c[8]),
     h2: span(c[8], c[9]), sets: sets ? 'Set ' + sets : ''};
-  const title = want.title.map(k => part[k]).filter(Boolean).join(' ') || name;
+  const symbol = k => CAL_SYMBOLS.indexOf(k) >= 0;
+  const title = want.title.some(k => part[k]) ? calJoin(want.title.map(k => symbol(k) ? k : part[k])) : name;
   const has = k => want.notes.indexOf(k) >= 0, notes = [], left = [];
   const set = n => !n || !has('sets') ? '' : ' · set ' + n;
   if (v) {
@@ -604,7 +626,9 @@ function gcalJoin_(q) {
 function gcalOptions_(q) {
   assertWriter_();
   const pick = (list, all) => (Array.isArray(list) ? list : []).filter((k, i) => all.indexOf(k) >= 0 && list.indexOf(k) === i);
-  prop_().setProperty('calopt_' + q.who, JSON.stringify({title: pick(q.title, CAL_PARTS), notes: pick(q.notes, CAL_NOTES)}));
+  const title = (Array.isArray(q.title) ? q.title : []).filter((k, i) => CAL_SYMBOLS.indexOf(k) >= 0 ||
+    (CAL_PARTS.indexOf(k) >= 0 && q.title.indexOf(k) === i)).slice(0, 30);     // symbols may repeat
+  prop_().setProperty('calopt_' + q.who, JSON.stringify({title: title, notes: pick(q.notes, CAL_NOTES)}));
   return gcalStatus_(q);
 }
 function gcalLeave_(q) {
