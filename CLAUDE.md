@@ -12,7 +12,7 @@ This repo is **public**: never commit sheet IDs, passcodes, keys, roster data or
 - Passwords: drivers change their own in the app; reset with `.logins.json` + `python3 tools/set_logins.py VC`. Never needs a redeploy. `.logins.json` holds only starting/reset values.
 - The script writes "My Roster" Duty and OT, the team sheet's driver cells and its `Manual` tab (`muse` or the initials of whoever set the duty).
 - App opens by logged-in drivers are recorded on the tab `Usage` of FiveLink Data (`op: seen`, at most every 10 minutes).
-- `AL`/`SL`/`ARD` show as `RD` in the app and are written as `RD` to the team sheet; My Roster keeps the real code.
+- `AL`/`SL`/`ARD` are written as `RD` to the team sheet and show as `RD` on HK Team; a driver's own My Duty shows the real code, sent only to that login (My Roster for the owner, script property `leave_<who>` for the others).
 - One-table layout (`apps_script/Log.gs`, tab `Log` in the team sheet): muse/people write Duty, Set By (`base`, `muse`, initials), Set At; the script the rest, values not formulas. Script property `source`: `tables` = parallel run, `log` = the Log rules and `Roster Duty` is its view. Line starts (`.lines.json`, private) and base roster go to FiveLink Data tabs `Lines`/`Base`.
 - A duty closes at 03:00 the next morning (app and script). Views start at the current week; older records are kept 400 days in `.roster_cache.json` (don't delete it).
 - No base-roster forecast (removed 2026-12-28 at the user's request); show sheet data only.

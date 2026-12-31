@@ -162,13 +162,13 @@ function card(date, duty){
   const v = ver && ver.cards[duty];
   return v ? pack(v, `Baseline card from ${nice(ver.from)}`, '', '') : null;
 }
-/* Leave (AL, SL, ARD) is shown as RD to everyone. A box left empty, or one that reads RD, leaves the
-   sheet as it was: an edit box starts empty, with the duty now held as its grey hint. */
+/* Leave (AL, SL, ARD) is shown as it is on a driver's own My Duty, and as RD on HK Team. An edit box
+   starts empty, with the duty now held as its grey hint; left empty, nothing changes. */
 const LEAVE = /^(AL|SL|ARD)$/i;
 const shown = c => LEAVE.test((c||'').trim()) ? 'RD' : c;
-const typed = (v, was) => !v || (v === 'RD' && LEAVE.test(was)) ? was : v;
-function info(date, code){
-  const c = (shown(code)||'').trim();
+const typed = (v, was) => v || was;
+function info(date, code, own){
+  const c = ((own ? code : shown(code))||'').trim();
   if (!c) return {code:'—', kind:'none'};
   if (OFF.includes(c)) return {code:c, kind:'off'};
   if (UNKNOWN.includes(c)) return {code:c, kind:'work', tbc:true, note:'TBC – duty number not out yet'};   // as on My Roster: no times
@@ -374,7 +374,7 @@ setInterval(tick, 5000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 function myDuty(date){
   const k = R.people.findIndex(p => p.id === R.me);
-  return info(date, R.days[date] && k >= 0 ? R.days[date][k] : '');
+  return info(date, R.days[date] && k >= 0 ? R.days[date][k] : '', true);
 }
 /* How the searched duty differs from mine that day, to help decide on a swap. */
 function versus(mine, other){
@@ -431,7 +431,7 @@ function editBox(date){
   const e = editing;
   if (!e || e.date !== date) return '';
   if (e.loading) return '<div class="dsum">Reading the sheet…</div>';
-  return `<form class="dedit">${e.ready ? `<label>Duty number<input id="editDuty" value="${esc(can.duty && e.duty === e.was ? '' : shown(e.duty))}" placeholder="${esc(shown(e.was))}" ${can.duty?'':'disabled'}
+  return `<form class="dedit">${e.ready ? `<label>Duty number<input id="editDuty" value="${esc(can.duty && e.duty === e.was ? '' : e.duty)}" placeholder="${esc(e.was)}" ${can.duty?'':'disabled'}
       autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20"></label>
     ${can.ot?`<label class="ot"><input type="checkbox" id="editOt" ${e.ot?'checked':''}> OT</label>`:''}` : ''}
     ${e.offline?'<div class="bnote">No signal – Save keeps it on this phone and sends it later.</div>':''}
@@ -482,8 +482,13 @@ const saveQueue = () => store.set('fivelink-queue', JSON.stringify(queue));
 function overlay(data){
   const k = data.people.findIndex(p => p.id === data.me);
   /* my own days as last read straight from the sheet, when that is newer than the published copy */
-  if (k >= 0 && known && known.who === data.me && known.at > Date.parse(data.checked))
-    Object.entries(known.days).forEach(([d,v]) => { if (data.days[d]) data.days[d][k] = v.duty; });
+  /* the published copy only says RD for leave, so my own kind of leave stays however old the read */
+  if (k >= 0 && known && known.who === data.me){
+    const newer = known.at > Date.parse(data.checked);
+    Object.entries(known.days).forEach(([d,v]) => {
+      if (data.days[d] && (newer || (LEAVE.test(v.duty) && data.days[d][k] === 'RD'))) data.days[d][k] = v.duty;
+    });
+  }
   Object.entries(queue[data.me] || {}).forEach(([d,c]) => {
     if (k >= 0 && data.days[d] && !c.problem && c.duty !== c.was) data.days[d][k] = c.duty;
   });
@@ -545,12 +550,12 @@ function queueNote(){
   const all = Object.entries(waiting()).sort();
   if (!all.length) return '';
   const day = d => new Date(d+'T12:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
-  const what = c => `${esc(shown(c.duty))}${c.ot !== c.wasOt ? (c.ot ? ' · OT' : ' · no OT') : ''}`;
+  const what = c => `${esc(c.duty)}${c.ot !== c.wasOt ? (c.ot ? ' · OT' : ' · no OT') : ''}`;
   const ok = all.filter(([,c]) => !c.problem);
   return (ok.length ? `<div class="qnote"><b>Waiting to send</b> ${ok.map(([d,c]) => `${day(d)} → ${what(c)}`).join(', ')}
       <div class="qsub">Sent when FiveLink is open with signal.</div><button data-act="send">Send now</button></div>` : '') +
     all.filter(([,c]) => c.problem).map(([d,c]) => `<div class="qnote bad"><b>Not sent</b> ${day(d)} → ${what(c)}.
-      <div class="qsub">${c.server ? `The sheet now says ${esc(shown(c.server))}.` : esc(c.problem)}</div>
+      <div class="qsub">${c.server ? `The sheet now says ${esc(c.server)}.` : esc(c.problem)}</div>
       ${c.server ? `<button data-act="qmine" data-q="${d}">Send mine</button>` : ''}<button data-act="qdrop" data-q="${d}">Drop</button></div>`).join('');
 }
 async function settle(date, mine){
@@ -651,7 +656,7 @@ function listView(){
   const from = firstDay();
   const e = bulk, otCol = !!e && R.me === R.owner;
   const rows = Object.keys(R.days).filter(d => d >= from).sort().map(d => {
-    const i = info(d, k >= 0 ? R.days[d][k] : ''), at = new Date(d+'T12:00:00');
+    const i = info(d, k >= 0 ? R.days[d][k] : '', true), at = new Date(d+'T12:00:00');
     const m = at.toLocaleDateString('en-GB',{month:'long',year:'numeric'});
     const head = m !== month ? `<tr class="month"><td colspan="${e ? (otCol ? 3 : 2) : 5}">${esc(month = m)}</td></tr>` : '';
     const cls = `day${d===t?' now':''}${d<t?' past':''}${redDay(d)?' hol':''}${at.getDay()===1?' mon':''}`;
@@ -661,7 +666,7 @@ function listView(){
     if (!e) return `${head}<tr class="${cls}" data-go="${d}">${th}${plain}
       ${['on','off','paid'].map(x => `<td class="mtime">${esc(i.d ? i.d[x] : i.tbc && x==='on' ? 'TBC' : '')}</td>`).join('')}</tr>`;
     const r = e.rows[d], otOk = otCol && r && d >= shift(t,-7);
-    const duty = r && d >= openDay() ? `<td><input class="bduty" data-d="${d}" value="${esc(r.duty === r.was ? '' : shown(r.duty))}" placeholder="${esc(shown(r.was))}" ${e.saving?'disabled':''}
+    const duty = r && d >= openDay() ? `<td><input class="bduty" data-d="${d}" value="${esc(r.duty === r.was ? '' : r.duty)}" placeholder="${esc(r.was)}" ${e.saving?'disabled':''}
         aria-label="Duty ${esc(nice(d))}" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20"></td>` : plain;
     const ot = otCol ? `<td class="bot">${otOk?`<input type="checkbox" data-o="${d}" aria-label="OT ${esc(nice(d))}" ${r.ot?'checked':''} ${e.saving?'disabled':''}>`:''}</td>` : '';
     const bad = e.errors[d];
@@ -830,8 +835,16 @@ function infoView(){
 }
 /* ---------------------------------------------------------------- profile */
 let asking = null;          // {who} while the profile sheet is open
+/* While the sheet is up the page behind it is pinned, or a swipe past its end drags the page. */
+let pinned = null;
+function pinPage(on){
+  const s = document.body.style;
+  if (on && pinned === null){ pinned = window.scrollY; Object.assign(s, {position:'fixed', top:`-${pinned}px`, left:'0', right:'0'}); }
+  else if (!on && pinned !== null){ Object.assign(s, {position:'', top:'', left:'', right:''}); window.scrollTo(0, pinned); pinned = null; }
+}
 function paintProfile(error){
   const box = $('profile');
+  pinPage(!!asking);
   box.classList.toggle('on', !!asking);
   if (!asking) return box.innerHTML = '';
   const who = asking.who;

@@ -228,6 +228,10 @@ function writeManual_(t, map) {
 }
 
 /* ---------- read and save one day ---------- */
+/* The team sheet only ever says RD for leave, so which kind is kept here, for that driver's own
+   eyes: it is sent back to them alone. My Roster keeps the owner's. */
+const leave_ = who => JSON.parse(PropertiesService.getScriptProperties().getProperty('leave_' + who) || '{}');
+const real_ = (kept, date, team) => team.toUpperCase() === 'RD' && kept[date] ? kept[date] : team;
 function now_(who, date) {
   if (who === OWNER) {
     const m = mine_(), row = m.row(date);
@@ -236,7 +240,7 @@ function now_(who, date) {
   }
   const t = team_(), i = t.dates.indexOf(date);
   if (i < 0 || !(who in t.cols)) throw new Error('No roster for this date in the team sheet.');
-  return {duty: t.shown[i][t.cols[who]].trim()};
+  return {duty: real_(leave_(who), date, t.shown[i][t.cols[who]].trim())};
 }
 function day_(q) {
   const n = now_(q.who, q.date);
@@ -255,7 +259,12 @@ function range_(q) {
   } else {
     const t = team_();
     if (!(q.who in t.cols)) return {error: 'No column for you in the team sheet.'};
-    t.dates.forEach((d, i) => { if (d && d >= open) days[d] = {duty: t.shown[i][t.cols[q.who]].trim(), ot: false}; });
+    const kept = leave_(q.who);                 // past days only when they were leave
+    t.dates.forEach((d, i) => {
+      if (!d) return;
+      const cell = t.shown[i][t.cols[q.who]].trim(), duty = real_(kept, d, cell);
+      if (d >= open || duty !== cell) days[d] = {duty: duty, ot: false};
+    });
   }
   return {days: days};
 }
@@ -270,6 +279,7 @@ function apply_(who, items) {
   assertWriter_();
   const owner = who === OWNER, today = today_(), open = open_(), m = owner ? mine_() : null;
   let t = null, map = null;
+  const kept = owner ? {} : leave_(who);
   const team = () => t || (t = team_());
   let mineDuty = null, mineOt = null;
   if (owner) {
@@ -287,7 +297,7 @@ function apply_(who, items) {
     } else {
       i = team().dates.indexOf(date);
       if (i < 0 || !(who in t.cols)) return {date: date, error: 'No roster for this date in the team sheet.'};
-      now = t.shown[i][t.cols[who]].trim();
+      now = real_(kept, date, t.shown[i][t.cols[who]].trim());
     }
     const duty = String(q.duty || '').trim().toUpperCase();
     const newOt = owner && typeof q.ot === 'boolean' && q.ot !== ot;
@@ -298,7 +308,8 @@ function apply_(who, items) {
     }
     if (newDuty) {
       if (date < open) return {date: date, error: 'This day closed at 03:00 the next morning.'};
-      if (now !== q.was) return {date: date, error: 'The sheet has changed since you opened it – check and save again.', stale: true, duty: now, ot: ot};
+      const asTeam = !owner && q.was === 'RD' && public_(now) === 'RD';   // a phone that only knows RD
+      if (now !== q.was && !asTeam) return {date: date, error: 'The sheet has changed since you opened it – check and save again.', stale: true, duty: now, ot: ot};
       if (!/^[A-Z0-9][A-Z0-9_<>:\-]{0,19}$/.test(duty)) return {date: date, error: 'Enter a duty, for example TD1062 or RD.'};
     }
     if (newOt && date < shift_(today, -OT_DAYS)) return {date: date, error: 'OT can only be changed within ' + OT_DAYS + ' days.'};
@@ -317,9 +328,12 @@ function apply_(who, items) {
     map[p.date + '|' + who] = who;
     props.setProperty('v_' + p.date + '|' + who, public_(p.duty));
     cells.push([i, public_(p.duty)]);
-    if (!owner) p.duty = public_(p.duty);
+    if (/^(AL|SL|ARD)$/.test(p.duty)) kept[p.date] = p.duty; else delete kept[p.date];
   });
   if (cells.length) {
+    const old = shift_(today, -400);
+    Object.keys(kept).forEach(d => { if (d < old) delete kept[d]; });
+    if (!owner) props.setProperty('leave_' + who, JSON.stringify(kept));
     writeManual_(t, map);                               // mark first, so the other updater sees it
     cells.forEach(c => t.put(c[0], who, c[1]));
     if (!t.log && t.ss.getSheetByName(LOG)) {          // parallel run: the Log gets it at once

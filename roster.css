@@ -265,3 +265,4 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .calmove button:disabled{opacity:.35}
 .calsyms{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 .calsym{font-size:18px}
+.sheet .card{overscroll-behavior:contain}
