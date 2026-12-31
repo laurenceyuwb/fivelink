@@ -319,8 +319,31 @@ function lookResult(){
   const mine = myDuty(lookDate);
   return found.map(i => versus(mine, i) + `<div style="margin-top:12px">${dutyCard(i)}</div>`).join('');
 }
+/* One duty as cards: summary, first half, meal break, second half, driving figures. */
 function dutyCard(i){
-  return `<div class="drow"><div class="dhead"><span class="dcode${i.kind==='off'?' off':''}">${esc(i.code)}</span>${times(i)}</div>${grid(i)}</div>`;
+  const d = i.d, box = (body, cls) => `<div class="dc${cls?' '+cls:''}">${body}</div>`;
+  const cells = list => `<div class="dcells">${list.map(([k,v]) => `<div><span>${k}</span><b>${esc(v||'—')}</b></div>`).join('')}</div>`;
+  const special = !!d && /^Special card/.test(d.src);
+  const head = box(`<div class="dcname${i.kind==='off'?' off':''}">${esc(i.code)}${special?'<span class="chip">Special card</span>':''}</div>${
+    i.kind==='off' ? '<div class="dcoff">Off</div>' : ''}${
+    i.note ? `<div class="dcnote">${esc(i.note)}</div>` : ''}${
+    d ? cells([['Sign On',d.on],['Sign Off',d.off],['Paid',d.paid]]) : ''}${
+    d && d.warn ? `<div class="dwarn">${esc(d.warn)}</div>` : ''}`);
+  if (!d) return head;
+  const half = (title, set, from, to) => !from && !to ? '' : box(`<div class="dctop"><span class="dct">${title}</span>${
+    set ? `<div class="dcset"><small>SET</small>${esc(set)}</div>` : ''}</div>
+    <div class="dcleg"><b>${esc(from||'—')}</b>Start</div><div class="dcleg"><b>${esc(to||'—')}</b>Finish</div>`);
+  const both = d.h1f && d.h2s, at = (d.mbLoc||'').split('>').map(x => x.trim()).filter(Boolean);
+  /* the break itself is what the duty spans but does not pay */
+  const [on, off, paid] = [d.on, d.off, d.paid].map(mins);
+  const rest = on===null || off===null || paid===null ? 0 : (off - on + 1440) % 1440 - paid;
+  const stop = (time, place) => `<div class="dcrow"><b>${esc(time)}</b><i class="dcdot"></i><span>${esc(place||'')}</span></div>`;
+  const meal = !both ? '' : box(`<div class="dct">Meal break${d.mbLoc?` (${esc(d.mbLoc)})`:''}</div>${
+    stop(d.h1f, at[0])}<div class="dcrow mid"><span></span><i class="dcline"></i><span>${
+    rest>0 && rest<=90 ? `<span class="dcbreak">Break ${hm(rest)}</span>` : ''}</span></div>${stop(d.h2s, at[at.length-1])}`);
+  return head + half(both?'First half':'Driving', d.set1, d.h1s, d.h1f) + meal + half('Second half', d.set2, d.h2s, d.h2f) +
+    (d.drive || d.dt || d.ndt ? box(cells([['Driving %',d.drive],['Driving Time',d.dt],['Non-driving',d.ndt]]), 'last') : '') +
+    `<div class="dcsrc">${esc(d.src)}${d.printed?` · printed as ${esc(d.printed)}`:''}</div>`;
 }
 function myDuty(date){
   const k = R.people.findIndex(p => p.id === R.me);
