@@ -49,6 +49,8 @@ function setupPublish() {
     ScriptApp.newTrigger('logEdited').forSpreadsheet(TEAM_SHEET).onEdit().create();
   }
   DriveApp.getFileById(MY_SHEET).getLastUpdated();               // asks for the Drive permission now
+  if (calendarOn_()) Calendar.CalendarList.list({maxResults: 1});  // ... the Calendar permission
+  else Logger.log('Calendars are off: add the Google Calendar API under Services, then run this again.');
   const gh = github_('get', '/git/ref/heads/data');              // ... and checks the GitHub token
   Logger.log(gh ? 'Ready. GitHub token works.' : 'GitHub token is missing or cannot see the repository.');
 }
@@ -428,10 +430,9 @@ const ICS_ZONE = ['BEGIN:VTIMEZONE', 'TZID:Europe/London',
   'BEGIN:DAYLIGHT', 'DTSTART:19700329T010000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'TZOFFSETFROM:+0000', 'TZOFFSETTO:+0100', 'END:DAYLIGHT',
   'BEGIN:STANDARD', 'DTSTART:19701025T020000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0000', 'END:STANDARD',
   'END:VTIMEZONE'];
-function icsEvent_(body, who, date, code, stamp) {
-  const later = date > body.board_until;
-  if (!code || ['RD', 'ARD', 'AL', 'SL'].indexOf(code) >= 0) return [];     // days off stay empty
-  const day = d => d.replace(/-/g, ''), text = v => String(v).replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
+/* One day of one driver as a calendar entry, or null for a day off. */
+function dutyEntry_(body, date, code) {
+  if (!code || ['RD', 'ARD', 'AL', 'SL'].indexOf(code) >= 0) return null;     // days off stay empty
   const spare = /^(SP|SB)\d*_(\d\d)(\d\d)>(\d\d)(\d\d)$/.exec(code);
   let on = '', off = '', title = code;
   const notes = [];
@@ -449,14 +450,20 @@ function icsEvent_(body, who, date, code, stamp) {
       if (v[8]) notes.push('Second half ' + v[8] + ' >> ' + v[9] + (v[5] ? ' · set ' + v[5] : ''));
     }
   }
+  if (date > body.board_until) notes.push('Base roster – may change');
   const timed = /^\d\d:\d\d$/.test(on) && /^\d\d:\d\d$/.test(off);
-  if (later) notes.push('Base roster – may change');
-  const when = timed
-    ? ['DTSTART;TZID=Europe/London:' + day(date) + 'T' + on.replace(':', '') + '00',
-       'DTEND;TZID=Europe/London:' + day(off <= on ? shift_(date, 1) : date) + 'T' + off.replace(':', '') + '00']
-    : ['DTSTART;VALUE=DATE:' + day(date), 'DTEND;VALUE=DATE:' + day(shift_(date, 1))];
-  return ['BEGIN:VEVENT', 'UID:' + day(date) + '-' + who + '@fivelink', 'DTSTAMP:' + stamp].concat(when,
-    ['SUMMARY:' + text(title)], notes.length ? ['DESCRIPTION:' + text(notes.join('\n'))] : [], ['END:VEVENT']);
+  return {title: title, notes: notes.join('\n'),
+    start: timed ? date + 'T' + on + ':00' : date,
+    end: timed ? (off <= on ? shift_(date, 1) : date) + 'T' + off + ':00' : shift_(date, 1)};
+}
+function icsEvent_(body, who, date, code, stamp) {
+  const e = dutyEntry_(body, date, code);
+  if (!e) return [];
+  const flat = v => v.replace(/[-:]/g, ''), text = v => String(v).replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
+  const kind = e.start.length > 10 ? ';TZID=Europe/London:' : ';VALUE=DATE:';
+  return ['BEGIN:VEVENT', 'UID:' + flat(date) + '-' + who + '@fivelink', 'DTSTAMP:' + stamp,
+    'DTSTART' + kind + flat(e.start), 'DTEND' + kind + flat(e.end), 'SUMMARY:' + text(e.title)]
+    .concat(e.notes ? ['DESCRIPTION:' + text(e.notes)] : [], ['END:VEVENT']);
 }
 /* Every day the sheet holds; days past the notice board (base roster) say they may change. */
 function feeds_(body) {
@@ -481,7 +488,7 @@ function calendar_(who, key) {
 
 /* ---------- every 15 minutes ---------- */
 function publish() {
-  try { publish_(false); }
+  try { publish_(false); console.log(syncCalendars_(150000)); }
   catch (err) {
     const props = prop_();
     if (Date.now() - Number(props.getProperty('pub_err_at') || 0) > 6 * 3600000) {
@@ -491,6 +498,97 @@ function publish() {
     throw err;
   }
 }
+/* ---------- real Google calendars, one per driver who asked, shared read only ----------
+   Needs the "Google Calendar API" service (editor: Services +). Without it nothing here runs. */
+const calendarOn_ = () => typeof Calendar !== 'undefined';
+const WANT_DAYS_BACK = 14;
+function wanted_(body) {
+  const out = {}, from = shift_(today_(), -WANT_DAYS_BACK);
+  body.people.forEach((p, k) => {
+    out[p.id] = {};
+    Object.keys(body.days).filter(d => d >= from).forEach(d => {
+      const e = dutyEntry_(body, d, String(body.days[d][k] || '').trim());
+      if (e) out[p.id][d] = [e.title, e.start, e.end, e.notes];
+    });
+  });
+  return out;
+}
+/* The same day always has the same id, so writing it twice never doubles it. */
+const eventId_ = (who, date) => 'fl' + date.replace(/-/g, '') +
+  who.split('').map(c => c.charCodeAt(0).toString(16)).join('');
+function eventBody_(id, w) {
+  const at = v => v.length > 10 ? {dateTime: v, timeZone: 'Europe/London'} : {date: v};
+  return {id: id, status: 'confirmed', summary: w[0], description: w[3], start: at(w[1]), end: at(w[2])};
+}
+/* Writes only what changed. A first filling may take several runs: it stops at the time budget. */
+function syncCalendars_(budget) {
+  if (!calendarOn_()) return 'calendar service not added';
+  const props = prop_(), ss = dataSheet_(), started = Date.now(), from = shift_(today_(), -WANT_DAYS_BACK);
+  let wanted = null, written = 0, left = 0;
+  drivers_().forEach(who => {
+    const cal = props.getProperty('cal_' + who);
+    if (!cal) return;
+    wanted = wanted || cacheGet_(ss, 'gwant') || {};
+    const want = wanted[who];
+    if (!want) return;
+    const state = cacheGet_(ss, 'gcal_' + who) || {};
+    let touched = false, broken = false;
+    const todo = Object.keys(Object.assign({}, state, want)).sort()
+      .filter(d => (want[d] ? JSON.stringify(want[d]) : '') !== (state[d] || ''));
+    todo.forEach(d => {
+      if (!want[d] && d < from) { delete state[d]; touched = true; return; }     // old entries stay
+      if (broken || Date.now() - started > budget) { left++; return; }
+      const id = eventId_(who, d);
+      try {
+        if (!want[d]) {
+          try { Calendar.Events.remove(cal, id); } catch (err) { if (!/not found|deleted/i.test(err.message)) throw err; }
+          delete state[d];
+        } else {
+          const ev = eventBody_(id, want[d]);
+          if (state[d]) Calendar.Events.update(ev, cal, id);
+          else try { Calendar.Events.insert(ev, cal); }
+               catch (err) { if (!/already exists|duplicate/i.test(err.message)) throw err; Calendar.Events.update(ev, cal, id); }
+          state[d] = JSON.stringify(want[d]);
+        }
+        written++; touched = true;
+      } catch (err) { broken = true; left++; console.warn('calendar ' + who + ' ' + d + ': ' + err.message); }
+    });
+    if (touched) cachePut_(ss, 'gcal_' + who, state);
+  });
+  return written + ' calendar entries written' + (left ? ', ' + left + ' to go' : '');
+}
+function gcalStatus_(q) {
+  return {email: prop_().getProperty('calmail_' + q.who) || '', name: 'fivelink' + q.who, available: calendarOn_()};
+}
+function gcalUnshare_(cal, email) {
+  try { Calendar.Acl.remove(cal, 'user:' + email); } catch (err) { if (!/not found/i.test(err.message)) throw err; }
+}
+/* A logged-in driver can only ever share their own calendar. */
+function gcalJoin_(q) {
+  assertWriter_();
+  const email = String(q.email || '').trim().toLowerCase(), props = prop_();
+  if (!/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/.test(email)) return {error: 'That does not look like an email address.'};
+  if (!calendarOn_()) return {error: 'Calendars are not switched on yet.'};
+  let cal = props.getProperty('cal_' + q.who);
+  if (!cal) {
+    cal = Calendar.Calendars.insert({summary: 'fivelink' + q.who, timeZone: 'Europe/London'}).id;
+    props.setProperty('cal_' + q.who, cal);
+  }
+  const old = props.getProperty('calmail_' + q.who);
+  if (old && old !== email) gcalUnshare_(cal, old);
+  try { Calendar.Acl.insert({role: 'reader', scope: {type: 'user', value: email}}, cal); }
+  catch (err) { console.warn('share ' + q.who + ': ' + err.message); return {error: 'Google would not share with that address. It must be a Google account.'}; }
+  props.setProperty('calmail_' + q.who, email);
+  return gcalStatus_(q);
+}
+function gcalLeave_(q) {
+  assertWriter_();
+  const props = prop_(), cal = props.getProperty('cal_' + q.who), email = props.getProperty('calmail_' + q.who);
+  if (calendarOn_() && cal && email) gcalUnshare_(cal, email);
+  props.deleteProperty('calmail_' + q.who);
+  return gcalStatus_(q);
+}
+
 function publish_(force) {
   assertWriter_();
   const props = prop_(), busy = CacheService.getScriptCache(), started = Date.now();
@@ -523,6 +621,7 @@ function publish_(force) {
       board_until: shift_(today_(), 20 - monday), hk_team: HK_TEAM, profiles: {}, info: info};
     const vacancies = jobs_(ss), coming = events_(ss);
     try { cachePut_(ss, 'ics', feeds_(body)); } catch (err) { console.warn('calendars not built: ' + err.message); }
+    try { cachePut_(ss, 'gwant', wanted_(body)); } catch (err) { console.warn('calendar days not built: ' + err.message); }
     const digest = hash([body, vacancies, coming.list, coming.failed, PUB_KEY, branch]);
     const changed = digest !== state.digest;
     if (force || changed || age >= 12) {
@@ -563,7 +662,7 @@ function admin_(q) {
     prop_().setProperty('publish_branch', q.branch);
     return {branch: q.branch};
   }
-  if (q.what === 'publish') return {result: publish_(true)};
+  if (q.what === 'publish') return {result: publish_(true), calendars: syncCalendars_(150000)};
   if (q.what === 'buildLog') return locked_(() => buildLog_(q));
   if (q.what === 'checkLog') return checkLog_();
   if (q.what === 'readLog') return readLog_(q);
