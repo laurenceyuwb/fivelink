@@ -54,6 +54,7 @@ const books = {
   __TEAM_SHEET__: book({'Roster Duty': sheet([['Date', 'Day', 'VC (23)', 'LY'], [day(0), '', 'RD', 'TD1001'], [day(1), '', 'E', '#N/A']])}),
   data: book({Contacts: sheet([['name', 'number'], ['Desk', '0100']]), Codes: sheet([['area', 'place', 'code', 'note']]),
     Events: sheet([['dates', 'kind', 'title', 'venue', 'when', 'stop', 'busy'], [day(3) + ', ' + day(4), 'run', 'Race', 'City', '', '', '']]),
+    Teams: sheet([['driver', 'team']]),
     History: sheet([['date', 'days', 'special'], [day(-3), '["RD","SP"]', '{}']]), Cache: sheet([['key', 'value']])}),
 };
 props.data_sheet = 'data'; props.github_token = 't';
@@ -101,6 +102,8 @@ assert.deepStrictEqual(body.days[day(-3)], ['RD', 'SP'], 'past day kept');
 assert.strictEqual(body.base[0].cards.TD1001[0], '05:12');
 assert.strictEqual(body.info.contacts[0].number, '0100');
 assert(body.special[day(1) + 'TD9000']);
+assert.deepStrictEqual(body.teams, {LY: 'HK'}, 'team list filled once from the old one');
+assert.deepStrictEqual(books.data.getSheetByName('Teams').grid[1], ['LY', 'HK']);
 const events = JSON.parse(entry('events.json')), jobs = JSON.parse(entry('jobs.json'));
 assert(events.list.some(e => e.title === 'Race'));
 console.log('jobs:', JSON.stringify(jobs.list.map(j => [j.title, j.company, j.salary, j.deadline, j.new])));
