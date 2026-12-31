@@ -209,6 +209,9 @@ board. Dates past the team sheet show no roster.
 switches the app and sync over to it ("Roster Duty" then only shows it; "Manual" is no longer used),
 `source tables` switches back. `tools/log_test.js` tests it. A new roster year: add rows to the
 "Lines" tab (and "Base" for a new base roster) in FiveLink Data.
+A new driver is a row on "Lines" plus a starting password (`set_logins.py`): the script adds their
+Log rows and, after the switch, their "Roster Duty" column; new dates are added too. `readlog`,
+`moveusage` ("Usage" to FiveLink Data) and `addrows` are further `publish_admin.py` commands.
 
 ## Jobs (Info tab)
 

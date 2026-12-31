@@ -7,7 +7,7 @@ const LOG = 'Log';
 const LOG_COLS = ['Date', 'Driver', 'Roster', 'Line', 'Duty', 'Paid', 'Base Duty', 'Base Paid', 'Baseline version', 'Set By', 'Set At'];
 const source_ = () => PropertiesService.getScriptProperties().getProperty('source') || 'tables';
 const stamp_ = () => Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd HH:mm');
-const byPerson_ = by => DRIVERS.indexOf(by) >= 0;
+const byPerson_ = by => drivers_().indexOf(by) >= 0;
 
 function logRows_(tab) {
   const rows = read_(tab).map(r => LOG_COLS.map((_, i) => String(r[i] || '').trim())), at = {};
@@ -73,22 +73,41 @@ function logRefresh_(cards) {
     if (JSON.stringify(now) !== JSON.stringify(pay)) cachePut_(ss, 'pay', pay = now);
   }
   let log = logRows_(tab);
+  const plan = plan_(ss), ruled = source_() === 'log';
+  const added = plan.lines.map(x => x.driver).filter((d, i, all) => /^[A-Z]{2,3}$/.test(d) && all.indexOf(d) === i);
+  if (JSON.stringify(added) !== (props.getProperty('drivers') || '[]')) {
+    props.setProperty('drivers', JSON.stringify(added));
+    lockSetBy_(tab);
+  }
   const extra = [];
-  t.dates.forEach((date, i) => {
-    if (!date || date < first) return;
-    Object.keys(t.cols).forEach(who => {
-      if (date + '|' + who in log.at) return;
-      const by = marks[date + '|' + who] || (date <= final ? 'muse' : 'base');
-      extra.push([date, who, '', '', t.shown[i][t.cols[who]].trim(), '', '', '', '', by, '']);
+  const add = (date, who, duty) => {
+    if (date + '|' + who in log.at) return;
+    const by = marks[date + '|' + who] || (date <= final ? 'muse' : 'base');
+    extra.push([date, who, '', '', duty, '', '', '', '', by, '']);
+  };
+  if (ruled) {
+    /* every date for everyone; a year more once less than 90 days are left */
+    let last = first;
+    log.rows.forEach(r => { if (r[0] > last) last = r[0]; });
+    if (last < shift_(today_(), 90)) last = shift_(last, 364);
+    for (let date = first; date <= last; date = shift_(date, 1))
+      drivers_().forEach(who => {
+        if (date >= open) add(date, who, own_(plan, date, who)[2]);
+      });
+  } else {
+    t.dates.forEach((date, i) => {
+      if (!date || date < first) return;
+      Object.keys(t.cols).forEach(who => add(date, who, t.shown[i][t.cols[who]].trim()));
     });
-  });
+  }
   if (extra.length) {
     const from = tab.getLastRow() + 1;
     if (tab.getMaxRows() < from + extra.length) tab.insertRowsAfter(tab.getMaxRows(), extra.length);
     tab.getRange(from, 1, extra.length, LOG_COLS.length).setNumberFormat('@').setValues(extra);
+    lockSetBy_(tab);
     log = logRows_(tab);
   }
-  const plan = plan_(ss), before = JSON.stringify(log.rows.map(r => [r[2], r[3], r[5], r[6], r[7], r[8]]));
+  const before = JSON.stringify(log.rows.map(r => [r[2], r[3], r[5], r[6], r[7], r[8]]));
   log.rows.forEach(r => {
     if (!r[0] || (r[0] < open && r[2])) return;
     const own = own_(plan, r[0], r[1]);
@@ -124,6 +143,7 @@ function mirror_(t, marks, pay) {
 }
 /* After the switch: "Roster Duty" shows what the Log says. */
 function viewRefresh_(t, log) {
+  grow_(t, log);
   t.dates.forEach((date, i) => {
     if (!date) return;
     Object.keys(t.cols).forEach(who => {
@@ -132,6 +152,37 @@ function viewRefresh_(t, log) {
       t.tab.getRange(i + 1, t.cols[who] + 1).setValue(log.rows[n][4]);
     });
   });
+}
+/* A new driver gets a column, a new date a row, so the view never has to be edited by hand. */
+function grow_(t, log) {
+  const tab = t.tab, cols = [], dates = [];
+  log.rows.forEach(r => {
+    if (r[1] && !(r[1] in t.cols) && cols.indexOf(r[1]) < 0) cols.push(r[1]);
+    if (r[0] > (t.dates.filter(String).pop() || '') && dates.indexOf(r[0]) < 0) dates.push(r[0]);
+  });
+  cols.forEach(who => {
+    const c = t.shown[t.head].length;
+    if (tab.getMaxColumns() < c + 1) tab.insertColumnsAfter(tab.getMaxColumns(), 1);
+    tab.getRange(t.head + 1, c + 1).setValue(who);
+    t.cols[who] = c;
+    t.shown.forEach((row, i) => row.push(i === t.head ? who : ''));
+  });
+  if (!dates.length) return;
+  dates.sort();
+  const from = t.dates.length + 1, width = t.shown[t.head].length;
+  if (tab.getMaxRows() < from + dates.length) tab.insertRowsAfter(tab.getMaxRows(), dates.length);
+  const rows = dates.map(d => {
+    const row = new Array(width).fill('');
+    row[0] = d;
+    row[1] = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date(d + 'T12:00:00Z').getUTCDay()];
+    return row;
+  });
+  tab.getRange(from, 1, rows.length, width).setNumberFormat('@').setValues(rows);
+  dates.forEach((d, i) => { t.dates.push(d); t.shown.push(rows[i].slice()); });
+}
+function lockSetBy_(tab) {
+  tab.getRange(2, 10, tab.getMaxRows() - 1, 1).setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInList(['base', 'muse'].concat(drivers_()), true).setAllowInvalid(false).build());
 }
 /* muse writes whatever it sees; a code never met before has no paid time, so say so once. */
 function unknown_(log, open) {
@@ -218,10 +269,8 @@ function buildLog_(q) {
     tab.getRange(1, 1, 1, LOG_COLS.length).setValues([LOG_COLS]).setFontWeight('bold');
     tab.setFrozenRows(1);
   }
-  moveUsage_();
-  const made = logRefresh_(readCards_()), rows = tab.getMaxRows() - 1;
-  tab.getRange(2, 10, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation()
-    .requireValueInList(['base', 'muse'].concat(DRIVERS), true).setAllowInvalid(false).build());
+  const made = logRefresh_(readCards_());
+  lockSetBy_(tab);
   /* a warning, not a lock, on the columns the script fills */
   if (!tab.getProtections(SpreadsheetApp.ProtectionType.RANGE).length)
     ['A:D', 'F:I'].forEach(a => tab.getRange(a).protect().setDescription('Filled by FiveLink').setWarningOnly(true));
@@ -247,30 +296,36 @@ function checkLog_() {
   return {source: source_(), setBy: count, different: out.length, first: out.slice(0, 40)};
 }
 
-/* "Usage" used to be a tab of My Roster, then of FiveLink Data. Its rows move to the team sheet: the
-   old tabs are deleted, only after the new one has been written. */
+/* "Usage" moves from the team sheet (which muse and others can open) to FiveLink Data. The old tab
+   is deleted only after the new one has been written. */
 function moveUsage_() {
-  const team = SpreadsheetApp.openById(TEAM_SHEET);
-  const old = [SpreadsheetApp.openById(MY_SHEET), dataSheet_()].map(ss => [ss, ss.getSheetByName('Usage')]).filter(x => x[1]);
-  if (!old.length) return;
-  let tab = team.getSheetByName('Usage');
+  const team = SpreadsheetApp.openById(TEAM_SHEET), old = team.getSheetByName('Usage');
+  if (!old) return {moved: 0};
+  const data = dataSheet_();
+  let tab = data.getSheetByName('Usage');
   if (!tab) {
-    tab = team.insertSheet('Usage', team.getNumSheets());
+    tab = data.insertSheet('Usage', data.getNumSheets());
     tab.getRange(1, 1, 1, 5).setValues([['Date', 'Driver', 'First', 'Last', 'Opens']]);
     tab.setFrozenRows(1);
   }
-  const days = {};
-  old.map(x => x[1]).concat([tab]).forEach(sheet => read_(sheet).forEach(r => {
-    if (!r[0]) return;
-    const k = r[0] + '|' + r[1], d = days[k];
-    if (!d) days[k] = r.slice(0, 5);
-    else {                                           // the same day in two places: copies, not extra opens
-      d[2] = r[2] < d[2] ? r[2] : d[2];
-      d[3] = r[3] > d[3] ? r[3] : d[3];
-      d[4] = String(Math.max(Number(d[4]), Number(r[4])));
-    }
-  }));
-  write_(tab, Object.keys(days).sort().map(k => days[k]));
+  const rows = read_(tab).concat(read_(old)).filter(r => r[0]).map(r => r.slice(0, 5))
+    .sort((a, b) => (a[0] + a[1]).localeCompare(b[0] + b[1]));
+  write_(tab, rows);
   SpreadsheetApp.flush();
-  old.forEach(x => x[0].deleteSheet(x[1]));
+  team.deleteSheet(old);
+  return {moved: rows.length};
+}
+/* Rows of the Log, to look at from the server. */
+function readLog_(q) {
+  const tab = plainTeam_().ss.getSheetByName(LOG);
+  if (!tab) return {error: 'No Log tab yet.'};
+  return {rows: logRows_(tab).rows.filter(r => r[0] >= q.from && r[0] <= q.to).slice(0, 500)};
+}
+/* A new base roster ("Base") or a new start ("Lines"): added below, nothing typed is replaced. */
+function addRows_(q) {
+  if (['Base', 'Lines'].indexOf(q.tab) < 0) return {error: 'Unknown tab.'};
+  const tab = dataSheet_().getSheetByName(q.tab), have = read_(tab).map(r => r.join('|'));
+  const rows = (q.rows || []).filter(r => have.indexOf(r.join('|')) < 0);
+  if (rows.length) write_(tab, read_(tab).concat(rows));
+  return {added: rows.length};
 }

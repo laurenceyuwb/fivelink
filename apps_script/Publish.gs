@@ -493,6 +493,9 @@ function admin_(q) {
   if (q.what === 'publish') return {result: publish_(true)};
   if (q.what === 'buildLog') return locked_(() => buildLog_(q));
   if (q.what === 'checkLog') return checkLog_();
+  if (q.what === 'readLog') return readLog_(q);
+  if (q.what === 'moveUsage') return locked_(moveUsage_);
+  if (q.what === 'addRows') return locked_(() => addRows_(q));
   if (q.what === 'source') {
     if (['tables', 'log'].indexOf(q.source) < 0) return {error: 'Unknown source.'};
     prop_().setProperty('source', q.source);

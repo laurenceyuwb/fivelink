@@ -8,6 +8,11 @@ const DATA_KEY = '__DATA_KEY__';      // opens the app's encrypted data
 const ADMIN_KEY = '__ADMIN__';        // lets the server set the passwords (tools/set_logins.py)
 const DRIVERS = __DRIVERS__;
 const FIRST = __FIRST__;              // fingerprints of the starting passwords
+/* DRIVERS are the first seven; anyone added on the "Lines" tab of FiveLink Data joins them. */
+const drivers_ = () => {
+  const more = JSON.parse(PropertiesService.getScriptProperties().getProperty('drivers') || '[]');
+  return DRIVERS.concat(more.filter(d => DRIVERS.indexOf(d) < 0));
+};
 const MIN_PASSWORD = 6;
 const MY_SHEET = '__MY_SHEET__';      // tab "My Roster"
 const TEAM_SHEET = '__TEAM_SHEET__';  // tabs "Roster Duty" and "Manual"
@@ -24,7 +29,7 @@ function doPost(e) {
   let out;
   try {
     const q = JSON.parse(e.postData.contents);
-    if (q.op === 'names') out = {names: DRIVERS};
+    if (q.op === 'names') out = {names: drivers_()};
     else if (q.op === 'login') out = locked_(() => login_(q));
     else if (q.op === 'setLogins') out = locked_(() => setLogins_(q));
     else if (q.op === 'admin') out = admin_(q);
@@ -61,14 +66,14 @@ function token_(who) { return hmac_('token|' + who + '|' + logins_()[who]); }
 function setLogins_(q) {
   if (q.key !== ADMIN_KEY) return {error: 'Not allowed.'};
   const props = PropertiesService.getScriptProperties(), map = stored_();
-  const set = DRIVERS.filter(who => (q.logins || {})[who]);       // the others keep what they chose
+  const set = drivers_().filter(who => (q.logins || {})[who]);       // the others keep what they chose
   set.forEach(who => { map[who] = String(q.logins[who]); props.deleteProperty('try_' + who); });
   props.setProperty('logins', JSON.stringify(map));
   return {set: set};
 }
 function login_(q) {
   const who = String(q.who);
-  if (DRIVERS.indexOf(who) < 0) return {error: 'Unknown driver.'};
+  if (drivers_().indexOf(who) < 0) return {error: 'Unknown driver.'};
   return check_(who, q.password) || {key: DATA_KEY, token: token_(who), owner: who === OWNER};
 }
 function password_(q) {
@@ -98,10 +103,13 @@ function check_(who, password) {
   return null;
 }
 
-/* ---------- who uses the app: one row per driver per day, on the tab "Usage" of the team sheet ---------- */
+/* ---------- who uses the app: one row per driver per day, on the tab "Usage" of FiveLink Data
+   (of the team sheet until it has been moved) ---------- */
 function seen_(q) {
   assertWriter_();
-  const ss = SpreadsheetApp.openById(TEAM_SHEET), now = new Date();
+  const own = PropertiesService.getScriptProperties().getProperty('data_sheet');
+  const data = own && SpreadsheetApp.openById(own);
+  const ss = data && data.getSheetByName('Usage') ? data : SpreadsheetApp.openById(TEAM_SHEET), now = new Date();
   const day = Utilities.formatDate(now, 'Europe/London', 'yyyy-MM-dd');
   const time = Utilities.formatDate(now, 'Europe/London', 'HH:mm');
   let tab = ss.getSheetByName('Usage');
@@ -186,7 +194,7 @@ function tableMarks_(t) {
     if (!d) return;
     Object.keys(g.cols).forEach(id => {
       const v = g.shown[i][g.cols[id]].trim().toUpperCase();
-      if (v && v !== AUTO.toUpperCase()) map[d + '|' + id] = DRIVERS.indexOf(v) >= 0 ? v : id;   // anything else: that driver
+      if (v && v !== AUTO.toUpperCase()) map[d + '|' + id] = drivers_().indexOf(v) >= 0 ? v : id;   // anything else: that driver
     });
   });
   return map;

@@ -50,7 +50,7 @@ const google = {
   Utilities: {formatDate: (d, tz, f) => { const s = d.toISOString(); return f === 'yyyy-MM-dd' ? s.slice(0, 10) : f === 'HH:mm' ? s.slice(11, 16) : s.slice(0, 16).replace('T', ' '); },
     base64Encode: b => Buffer.from(b).toString('base64'), computeHmacSha256Signature: (t, k) => crypto.createHmac('sha256', k).update(t).digest()},
 };
-const api = new Function(...Object.keys(google), src + '\nreturn {buildLog_, checkLog_, admin_, apply_, run_, seen_, logRefresh_, readCards_, logEdited};')(...Object.values(google));
+const api = new Function(...Object.keys(google), src + '\nreturn {buildLog_, checkLog_, admin_, apply_, run_, seen_, moveUsage_, addRows_, readLog_, drivers_, logRefresh_, readCards_, logEdited};')(...Object.values(google));
 
 const week = d => ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(d + 'T12:00:00Z').getUTCDay()];
 const base = [['2020-01-01', 'R', '2', 'TD1001', 'TD1001', 'TD1001', 'TD1001', 'TD1001', 'TD1001', 'TD1001']];
@@ -59,10 +59,12 @@ const log = () => books.T.tabs.Log.grid, row = (n, who) => log().find(r => r[0] 
 assert.strictEqual(log().length, 1 + DAYS.length * 2);
 assert.deepStrictEqual(row(0, 'LY').slice(2), ['R', '2', 'TD1001', '08:00', 'TD1001', '08:00', '2020-01-01', 'muse', '']);
 assert.strictEqual(row(2, 'LY')[9], 'base');
-assert(!books.M.tabs.Usage && !books.D.tabs.Usage, 'old Usage tabs gone');
-assert.deepStrictEqual(books.T.tabs.Usage.grid[1], [day(-1), 'LY', '09:00', '11:00', '3']);
+delete books.D.tabs.Usage;
+books.T.insertSheet('Usage').getRange(1, 1, 2, 5).setValues([['Date', 'Driver', 'First', 'Last', 'Opens'], [day(-1), 'LY', '09:00', '11:00', '3']]);
+assert.deepStrictEqual(api.moveUsage_(), {moved: 1});
+assert(!books.T.tabs.Usage, 'gone from the team sheet');
 api.seen_({who: 'LY'});
-assert.strictEqual(books.T.tabs.Usage.grid.length, 3);
+assert.strictEqual(books.D.tabs.Usage.grid.length, 3);
 
 /* parallel run: an app save goes into the Log at once, with the initials and the paid time */
 let r = api.apply_('LY', [{date: day(2), duty: 'TD1002', was: 'TD1001'}]);
@@ -99,4 +101,15 @@ row(1, 'VC')[4] = 'TD1002';                       // someone overwrites a person
 api.run_();
 assert.strictEqual(row(1, 'VC')[4], 'RD', 'guard puts it back');
 assert.strictEqual(JSON.stringify(books.T.tabs.Manual.grid), manual, 'Manual no longer written');
+/* an eighth driver: one row on "Lines", nothing else */
+assert.deepStrictEqual(api.addRows_({tab: 'Lines', rows: [['ZZ', day(0), 'R', '2', '12']]}), {added: 1});
+api.logRefresh_(api.readCards_());
+assert.deepStrictEqual([row(1, 'ZZ')[4], row(1, 'ZZ')[9]], ['TD1001', 'muse']);
+assert.deepStrictEqual([row(3, 'ZZ')[4], row(3, 'ZZ')[9]], ['TD1001', 'base']);
+const head = books.T.tabs['Roster Duty'].grid[0];
+assert.strictEqual(head[head.length - 1], 'ZZ');
+assert.strictEqual(books.T.tabs['Roster Duty'].grid[2][head.length - 1], 'TD1001');
+assert(api.drivers_().includes('ZZ'));
+assert(books.T.tabs['Roster Duty'].grid.length > 300, 'a year more once under 90 days remain');
+assert.strictEqual(api.readLog_({from: day(0), to: day(0)}).rows.length, 3);
 console.log('log tests passed');

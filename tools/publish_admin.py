@@ -5,6 +5,8 @@
   publish   publish now, and say what was read
   buildlog  make the "Log" tab (parallel run)      checklog  where it differs from "Roster Duty"
   source log|tables   which of the two rules the app
+  readlog FROM TO     rows of the Log      moveusage   "Usage" to FiveLink Data
+  addrows Base|Lines rows.json   a new base roster, or a new start for drivers
   maps      after editing .maps.json: encrypt it and put it on `data` (add --dry to only build it)
   compare   what the script put on `data-test` against what this server put on `data`
   live      publish to `data` from now on      test: back to `data-test`
@@ -125,6 +127,12 @@ if __name__ == "__main__":
         print(maps("--dry" in sys.argv))
     elif what == "buildlog":
         print(build_log())
+    elif what == "readlog":
+        print(json.dumps(call("readLog", **{"from": sys.argv[2], "to": sys.argv[3]}), indent=1))
+    elif what == "moveusage":
+        print(call("moveUsage"))
+    elif what == "addrows":                 # addrows Base|Lines rows.json
+        print(call("addRows", tab=sys.argv[2], rows=json.loads(pathlib.Path(sys.argv[3]).read_text())))
     elif what == "checklog":
         print(json.dumps(call("checkLog"), indent=1))
     elif what == "source":
