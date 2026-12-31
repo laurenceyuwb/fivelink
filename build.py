@@ -746,7 +746,7 @@ manifest = {
 sw = f"""// FiveLink service worker — caches the whole app so it opens offline.
 const CACHE = 'fivelink-{digest}';
 const ASSETS = ['./', './index.html', './manifest.json',
-                './icon-192.png', './icon-512.png'];
+                './icon-192.png', './icon-512.png', './metrolink-map.svg'];
 
 self.addEventListener('install', e => {{
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, {{cache:'reload'}})))).then(() => self.skipWaiting()));
@@ -766,7 +766,7 @@ self.addEventListener('fetch', e => {{
 """
 (docs / "sw.js").write_text(sw)
 
-for ic in ("icon-192.png", "icon-512.png"):
+for ic in ("icon-192.png", "icon-512.png", "metrolink-map.svg"):
     shutil.copy(ROOT / ic, docs / ic)
 (docs / ".nojekyll").write_text("")     # serve every file as-is, no Jekyll processing
 

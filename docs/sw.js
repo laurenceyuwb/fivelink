@@ -1,7 +1,7 @@
 // FiveLink service worker — caches the whole app so it opens offline.
-const CACHE = 'fivelink-68544bf0c7c5';
+const CACHE = 'fivelink-07d48befef32';
 const ASSETS = ['./', './index.html', './manifest.json',
-                './icon-192.png', './icon-512.png'];
+                './icon-192.png', './icon-512.png', './metrolink-map.svg'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS.map(u => new Request(u, {cache:'reload'})))).then(() => self.skipWaiting()));

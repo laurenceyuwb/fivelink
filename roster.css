@@ -308,3 +308,6 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .ktile b{font:900 25px/1.2 ui-monospace,Menlo,monospace;letter-spacing:1px;color:#b98d2c;white-space:nowrap}
 #view-info .dbar{border:2px solid #b98d2c;border-radius:20px}
 #view-info .dbar .dmode button.on{background:#b98d2c;color:#111}
+.mzoom .dsum{margin:0 0 0 auto;font-size:12px}
+/* six sub-tabs: two rows of three */
+#view-info .dbar .dmode:first-child{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}

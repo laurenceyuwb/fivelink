@@ -543,6 +543,9 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .ktile b{font:900 25px/1.2 ui-monospace,Menlo,monospace;letter-spacing:1px;color:#b98d2c;white-space:nowrap}
 #view-info .dbar{border:2px solid #b98d2c;border-radius:20px}
 #view-info .dbar .dmode button.on{background:#b98d2c;color:#111}
+.mzoom .dsum{margin:0 0 0 auto;font-size:12px}
+/* six sub-tabs: two rows of three */
+#view-info .dbar .dmode:first-child{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 
 </style>
 </head>
@@ -2731,7 +2734,7 @@ function paintMaps(){
   const box = document.querySelector('#view-info .mapbox'); if (box) box.remove();
   paint();
 }
-const DEPOTS = {Q:'Queens Road', TF:'Trafford'};
+const DEPOTS = {Q:'Queens Road Depot', TF:'Trafford Depot'};
 function depotSvg(){
   if (depot === 'TF') return {w:2800, h:1450, box:'250 600 2800 1450', body:maps.TF.svg};
   return {w:maps.qw, h:maps.qh, box:`0 0 ${maps.qw} ${maps.qh}`, body:maps.QR};
@@ -2743,6 +2746,12 @@ function mapsView(){
     <div class="dmode">${Object.entries(DEPOTS).map(([k,l]) => `<button type="button" data-depot="${k}" class="${depot===k?'on':''}">${l}</button>`).join('')}</div>
     <div class="mzoom"><button type="button" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" data-zoom="1" aria-label="Zoom in">+</button></div>
     <div class="mwrap"><svg class="msvg" viewBox="${m.box}" data-w="${m.w}" data-h="${m.h}" xmlns="http://www.w3.org/2000/svg">${m.body}</svg></div></div>`;
+}
+/* TfGM's published network map (public, so no login; kept for offline use by the service worker). */
+function netView(){
+  return `<div class="mapbox" data-d="net">
+    <div class="mzoom"><button type="button" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" data-zoom="1" aria-label="Zoom in">+</button><span class="dsum">© TfGM · September 2026</span></div>
+    <div class="mwrap"><img class="msvg" src="metrolink-map.svg" alt="Metrolink network map" data-w="6250" data-h="4442"></div></div>`;
 }
 function fitMap(){
   const wrap = document.querySelector('#view-info .mwrap'); if (!wrap || !wrap.clientWidth) return;
@@ -2773,10 +2782,11 @@ function pinched(e){
 ['touchstart','touchmove'].forEach(n => $('view-info').addEventListener(n, pinched, {passive:false}));
 ['touchend','touchcancel'].forEach(n => $('view-info').addEventListener(n, () => { pinch = null; }));
 function infoView(){
-  const tabs = [['events','Key Events'],['contacts','Contacts'],['codes','Access Codes'],['maps','Depot Map'],['jobs','Jobs']];
+  const tabs = [['events','Key Events'],['contacts','Contacts'],['codes','Access Codes'],['maps','Depot Map'],['net','Metrolink Map'],['jobs','Jobs']];
   const bar = `<div class="dbar"><div class="dmode">${tabs.map(([k,l]) => `<button type="button" data-info="${k}" class="${infoPage===k?'on':''}">${l}</button>`).join('')}</div></div>`;
   if (infoPage === 'events') return bar + eventList();
   if (infoPage === 'jobs') return bar + jobsView();          // public: no login needed
+  if (infoPage === 'net') return bar + netView();
   if (!R) return bar + lockView();
   if (infoPage === 'maps'){ loadMaps(); return bar + mapsView(); }
   if (infoPage === 'contacts') return bar + contactList();
@@ -3127,8 +3137,11 @@ function paint(){
   if (a && a.classList.contains('bduty') && bulk && !bulk.saving) return;
   const map = el.querySelector('.mapbox');                    // keep the map's zoom and place
   if (tab === 'info' && infoPage === 'maps' && R && map && map.dataset.d === depot) return void loadMaps();
+  if (tab === 'info' && infoPage === 'net' && map && map.dataset.d === 'net') return;
   el.innerHTML = tab === 'info' ? infoView() : !R ? lockView() : tab === 'team' ? teamView() : dutyView();
   if (tab === 'info') fitMap();
+  const net = tab === 'info' && infoPage === 'net' && el.querySelector('.mwrap');   // opens on the city centre
+  if (net){ net.scrollLeft = (net.scrollWidth - net.clientWidth) / 2; net.scrollTop = (net.scrollHeight - net.clientHeight) / 2; }
 }
 function show(name){
   if (name === 'jobs'){ name = 'info'; infoPage = 'jobs'; }        // Jobs used to be a tab of its own
