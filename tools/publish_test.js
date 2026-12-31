@@ -54,7 +54,8 @@ const books = {
   __TEAM_SHEET__: book({'Roster Duty': sheet([['Date', 'Day', 'VC (23)', 'LY'], [day(0), '', 'RD', 'TD1001'], [day(1), '', 'E', '#N/A']])}),
   data: book({Contacts: sheet([['name', 'number'], ['Desk', '0100']]), Codes: sheet([['area', 'place', 'code', 'note']]),
     Events: sheet([['dates', 'kind', 'title', 'venue', 'when', 'stop', 'busy'], [day(3) + ', ' + day(4), 'run', 'Race', 'City', '', '', '']]),
-    Users: sheet([['driver', 'team', 'email']]),
+    Users: sheet([['driver', 'team', 'note'], ['VC', '', 'keep me']]),
+    Usage: sheet([['Date', 'Driver', 'First', 'Last', 'Opens'], ['2027-01-02', 'VC', '08:00', '09:00', '2'], ['2027-01-01', 'VC', '07:00', '23:00', '1']]),
     History: sheet([['date', 'days', 'special'], [day(-3), '["RD","SP"]', '{}']]), Cache: sheet([['key', 'value']])}),
 };
 props.data_sheet = 'data'; props.calmail_VC = 'v@example.com'; props.github_token = 't';
@@ -103,7 +104,8 @@ assert.strictEqual(body.base[0].cards.TD1001[0], '05:12');
 assert.strictEqual(body.info.contacts[0].number, '0100');
 assert(body.special[day(1) + 'TD9000']);
 assert.deepStrictEqual(body.teams, {LY: 'HK'}, 'team list filled once from the old one');
-assert.deepStrictEqual(books.data.getSheetByName('Users').grid.slice(1, 3), [['VC', '', 'v@example.com'], ['LY', 'HK', '']]);
+assert.deepStrictEqual(books.data.getSheetByName('Users').grid.slice(0, 3), [['driver', 'team', 'email', 'last opened', 'note'],
+  ['VC', '', 'v@example.com', '2027-01-02 09:00', 'keep me'], ['LY', 'HK', '', '', '']]);
 const events = JSON.parse(entry('events.json')), jobs = JSON.parse(entry('jobs.json'));
 assert(events.list.some(e => e.title === 'Race'));
 console.log('jobs:', JSON.stringify(jobs.list.map(j => [j.title, j.company, j.salary, j.deadline, j.new])));

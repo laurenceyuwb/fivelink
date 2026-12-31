@@ -17,7 +17,7 @@ const DATA_TABS = {
   History: ['date', 'days', 'special'],
   Cache: ['key', 'value'],
   Lines: ['driver', 'from', 'roster', 'line', 'max'],
-  Users: ['driver', 'team', 'email'],
+  Users: ['driver', 'team', 'email', 'last opened', 'note'],       // "note" stays last
   Base: ['version', 'roster', 'line', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun']
 };
 const prop_ = () => PropertiesService.getScriptProperties();
@@ -72,10 +72,21 @@ function write_(tab, rows) {
 const records_ = (ss, name) => read_(ss.getSheetByName(name)).filter(r => r.join('').trim())
   .map(r => DATA_TABS[name].reduce((o, k, i) => { o[k] = String(r[i] || '').trim(); return o; }, {}));
 
-/* The "Users" tab: one row a driver. "team" is typed by hand (a driver with none gets no Team tab);
-   "email" is only shown there: the script writes it from what the driver gave in the app. */
+/* When each driver last opened the app, from "Usage" (on the team sheet until it has been moved). */
+function lastOpened_(ss) {
+  const tab = ss.getSheetByName('Usage') || SpreadsheetApp.openById(TEAM_SHEET).getSheetByName('Usage');
+  const rows = tab ? read_(tab) : [];
+  return rows.reduce((all, r) => {                              // Date, Driver, First, Last, Opens
+    const at = r[0] + ' ' + r[3];
+    if (r[1] && at > (all[r[1]] || '')) all[r[1]] = at;
+    return all;
+  }, {});
+}
+/* The "Users" tab: one row a driver. "team" and "note" are typed by hand (a driver with no team gets
+   no Team tab); "email" and "last opened" are only shown there, written by the script. Columns are
+   found by their heading, so a new one can go in before "note" without losing what was typed. */
 function users_(ss) {
-  const props = prop_();
+  const props = prop_(), cols = DATA_TABS.Users;
   let tab = ss.getSheetByName('Users');
   if (!tab && (tab = ss.getSheetByName('Teams'))) tab.setName('Users');          // its first name
   if (!tab) {
@@ -83,13 +94,21 @@ function users_(ss) {
     tab.getRange(1, 1, tab.getMaxRows(), tab.getMaxColumns()).setNumberFormat('@');
     tab.setFrozenRows(1);
   }
-  tab.getRange(1, 1, 1, DATA_TABS.Users.length).setValues([DATA_TABS.Users]).setFontWeight('bold');
-  const had = records_(ss, 'Users').map(r => [r.driver.toUpperCase(), r.team, r.email]);
+  if (tab.getMaxColumns() < cols.length) tab.insertColumnsAfter(tab.getMaxColumns(), cols.length - tab.getMaxColumns());
+  const head = tab.getLastRow() ? tab.getRange(1, 1, 1, tab.getLastColumn()).getDisplayValues()[0] : [];
+  const had = read_(tab).filter(r => r.join('').trim())
+    .map(r => cols.map(c => String(r[head.indexOf(c)] || '').trim()));
   const fill = !props.getProperty('teams_filled') && !had.some(r => r[1]);        // the first list, once
-  const listed = had.map(r => r[0]);
-  const rows = had.concat(drivers_().filter(who => listed.indexOf(who) < 0).map(who => [who, '', '']))
-    .map(r => [r[0], fill && HK_TEAM.indexOf(r[0]) >= 0 ? 'HK' : r[1], props.getProperty('calmail_' + r[0]) || '']);
-  if (JSON.stringify(rows) !== JSON.stringify(had)) write_(tab, rows);
+  const listed = had.map(r => r[0].toUpperCase()), seen = lastOpened_(ss);
+  const rows = had.concat(drivers_().filter(who => listed.indexOf(who) < 0).map(who => [who, '', '', '', '']))
+    .map(r => {
+      const who = r[0].toUpperCase();
+      return [who, fill && HK_TEAM.indexOf(who) >= 0 ? 'HK' : r[1], props.getProperty('calmail_' + who) || '',
+        seen[who] || r[3], r[4]];
+    });
+  const moved = cols.some((c, i) => head[i] !== c);
+  if (moved) tab.getRange(1, 1, 1, cols.length).setValues([cols]).setFontWeight('bold');
+  if (moved || JSON.stringify(rows) !== JSON.stringify(had)) write_(tab, rows);
   props.setProperty('teams_filled', '1');
   return rows.reduce((all, r) => { if (r[0] && r[1]) all[r[0]] = r[1]; return all; }, {});
 }
