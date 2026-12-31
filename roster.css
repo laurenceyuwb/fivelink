@@ -314,13 +314,3 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 #view-info .dbar{padding-left:5px;padding-right:5px}
 #view-info .dbar .dmode:first-child{gap:1px;padding:3px}
 #view-info .dbar .dmode:first-child button{flex:1 1 auto;min-width:0;min-height:46px;padding:0 1px;font-size:clamp(10px,3.1vw,13px)}
-/* live arrivals (test) */
-.ltop{display:flex;gap:10px;align-items:flex-end;margin-top:14px}
-.ltop .infobtn{margin:0;min-height:52px}
-.lstop{flex:1;min-width:0}.lstop span{display:block;font-size:12px;font-weight:800;color:var(--mute);margin:0 4px 4px}
-.lstop select{width:100%;min-height:52px;padding:0 10px;border-radius:14px;border:2px solid #b98d2c;background:var(--card);color:var(--ink);font-size:18px;font-weight:800}
-.lcard{margin-top:12px;padding:4px 16px;border-radius:20px;border:2px solid #b98d2c;background:var(--card);min-height:80px}
-.lrow{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:13px 0;border-top:1px solid var(--line)}
-.lrow:first-child{border-top:0}.lrow b{font-size:18px}.lrow small{display:block;color:var(--mute);font-weight:700}
-.lrow i{font-style:normal;font-size:24px;font-weight:900;color:#b98d2c;white-space:nowrap}
-.llink{display:flex;align-items:center;justify-content:center;text-decoration:none;margin-bottom:10px}

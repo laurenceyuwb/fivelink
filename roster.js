@@ -854,52 +854,6 @@ function contactList(){
   }).join('');
   return tiles ? `<div class="ctiles">${tiles}</div>` : '<div class="dsum">Nothing here yet.</div>';
 }
-/* ---------------------------------------------------------------- live (a test, owner only) */
-const liveOk = () => !!(API && session && R && R.me === R.owner && session.who === R.owner);
-/* TfGM's address for a stop is its name in lower case; these are the ones that differ. */
-const SLUGS = {'Dane Rd':'dane-road', 'Navigation Rd':'navigation-road', "St Werburgh's Rd":'st-werburghs-road',
-  'Piccadilly Station':'piccadilly', 'Trafford Centre':'the-trafford-centre', 'Wythenshawe Centre':'wythenshawe-town-centre',
-  'Rochdale Rail Stn':'rochdale-railway-station',
-  "Besses o'th' Barn":'besses-o-th-barn'};
-const slug = name => (SLUGS[name] || name.toLowerCase().replace(/&/g,'and').replace(/'/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')) + '-tram';
-let liveStop = store.get('fivelink-live-stop') || 'Old Trafford', live = null, liveNote = '', liveBusy = false;
-async function liveLoad(){
-  if (tab !== 'live' || !liveOk() || liveBusy || document.hidden) return;
-  liveBusy = true;
-  const stop = liveStop;
-  try{
-    const out = await call({op:'live', who:session.who, token:session.token, stop:slug(stop)}, 20000);
-    if (out.error){ live = null; liveNote = out.error === 'Unknown request.' ? 'Waiting for the new script to be deployed.' : out.error; }
-    else { live = {...out, stop, at:Date.now()}; liveNote = ''; }
-  }catch(e){ liveNote = 'No connection.'; }
-  liveBusy = false;
-  if (stop !== liveStop) return liveLoad();
-  paintLive();
-}
-/* Arrivals older than a minute and a half are not shown: a wrong "2 mins" is worse than none. */
-function paintLive(){
-  const el = $('view-live');
-  if (document.activeElement && el.contains(document.activeElement) && document.activeElement.tagName === 'SELECT') return;
-  const stops = [...new Set(Object.values(D.stations).map(s => s.name))].filter(n => !/Depot|TB$/.test(n)).sort();
-  const fresh = live && live.stop === liveStop && Date.now() - live.at < 90e3;
-  const rows = !fresh ? '' : live.rows.map(r => `<div class="lrow"><div><b>${esc(r.to)}</b><small>${esc(r.tram)}</small></div><i>${esc(r.due)}</i></div>`).join('')
-    || '<div class="dsum">No trams listed for this stop just now.</div>';
-  const link = (href, text) => `<a class="infobtn iwide llink" href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
-  el.innerHTML = `<div class="ltop"><label class="lstop"><span>Stop</span><select aria-label="Stop">${stops.map(n => `<option ${n===liveStop?'selected':''}>${esc(n)}</option>`).join('')}</select></label>
-      <button type="button" class="infobtn" data-live>Refresh</button></div>
-    <div class="lcard">${rows || `<div class="dsum">${esc(liveNote || 'Loading…')}</div>`}</div>
-    <div class="dfoot">${fresh ? `Read ${esc(new Date(live.read).toLocaleTimeString('en-GB'))} · ` : ''}Test · from the TfGM website, check the platform display</div>
-    ${link('https://tfgm.com/travel-updates/live-departures/tram/'+slug(liveStop), 'TfGM page for this stop ›')}
-    ${link('https://tfgm.com/travel-updates/travel-alerts?active_tab=tram', 'Disruptions on TfGM ›')}
-    ${link('https://www.mltracker.co.uk/', 'MLTracker ›')}`;
-}
-$('view-live').addEventListener('change', e => {
-  if (e.target.tagName !== 'SELECT') return;
-  liveStop = e.target.value; store.set('fivelink-live-stop', liveStop); e.target.blur(); live = null; liveNote = ''; paintLive(); liveLoad();
-});
-$('view-live').addEventListener('click', e => { if (e.target.closest('[data-live]')) liveLoad(); });
-setInterval(() => { if (tab === 'live' && !document.hidden){ paintLive(); liveLoad(); } }, 30000);
-
 /* ---------------------------------------------------------------- profile */
 let asking = null;          // {who} while the profile sheet is open
 /* A line that says something was done, then goes. */
@@ -1217,8 +1171,6 @@ const mates = () => {
 function paint(){
   const teamTab = document.querySelector('.tabs [data-tab="team"]');
   teamTab.hidden = !teamOk();
-  document.querySelector('.tabs [data-tab="live"]').hidden = !liveOk();
-  if (tab === 'live'){ if (!liveOk()) return show('duty'); return paintLive(); }
   teamTab.textContent = R && R.teams && R.teams[viewer()] ? `${R.teams[viewer()]} Team` : 'HK Team';
   if (tab === 'team' && !teamOk()) return show('duty');
   promptProfile();
@@ -1242,17 +1194,16 @@ function paint(){
 }
 function show(name){
   if (name === 'jobs'){ name = 'info'; infoPage = 'jobs'; }        // Jobs used to be a tab of its own
-  tab = ['duty','team','code','info'].concat(liveOk() ? ['live'] : []).includes(name) ? name : 'duty';
+  tab = ['duty','team','code','info'].includes(name) ? name : 'duty';
   later = false;
   store.set('fivelink-tab', tab);
-  ['duty','team','code','info','live'].forEach(n => $('view-'+n).hidden = n !== tab);
+  ['duty','team','code','info'].forEach(n => $('view-'+n).hidden = n !== tab);
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   window.scrollTo(0,0);
   paint();
   if (tab === 'duty' && listMode && R) toToday();
   if (tab === 'info' && infoPage === 'jobs') loadJobs();
   if (tab === 'info')loadEvents();
-  if (tab === 'live') liveLoad();
 }
 
 document.querySelector('.tabs').addEventListener('click', e => {
