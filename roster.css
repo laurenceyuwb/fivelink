@@ -81,7 +81,6 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .week thead th:first-child{width:42px}
 .week thead th.me{color:#b98d2c}
 .week td,.week tbody th{background:var(--card);border-radius:7px}
-.week td.me{box-shadow:inset 0 0 0 1.5px #b98d2c}
 .week button{display:block;width:100%;min-height:58px;border:0;background:none;padding:3px 0;color:var(--ink);
   font:800 10.5px/1.35 -apple-system,BlinkMacSystemFont,sans-serif;letter-spacing:-.2px;font-variant-numeric:tabular-nums;cursor:pointer}
 .week span,.week small{display:block}
@@ -177,7 +176,6 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .pfoot button[data-p=logout]{background:var(--red);border-color:var(--red);color:#fff}
 /* a gold frame marks the chosen day; today is always written in gold */
 .wknav .today small,.wknav .today b{color:#d9a406;font-weight:900}
-.week tr.now th button{box-shadow:inset 0 0 0 2px #d9a406;border-radius:8px}
 .dpick{display:flex;gap:8px}
 .dpick .todaybtn{flex:1;min-height:48px;border-radius:11px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:800;font-size:17px;cursor:pointer}
 .dpick .calbtn{position:relative;flex:none;width:56px;min-height:48px;display:flex;align-items:center;justify-content:center;border-radius:11px;border:2px solid var(--line);background:var(--bg);color:var(--ink)}
@@ -287,3 +285,13 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .ctile:first-child small{grid-column:1;margin-top:2px;font-size:17px}
 .ctile:first-child i{grid-column:2;grid-row:1/span 3;margin:0;width:68px;height:68px}
 .ctile:first-child svg{width:32px;height:32px}
+/* Week: one gold frame round my whole column and one round today's whole row. The pieces reach
+   across the 2px gaps between cells; the column uses ::before and the row ::after, so they can cross. */
+.week tbody th,.week tbody td{position:relative}
+.week .me::before,.week tr.now>*::after{content:'';position:absolute;z-index:1;pointer-events:none;border:0 solid #b98d2c}
+.week .me::before{inset:-2px -1px;border-left-width:2.5px;border-right-width:2.5px}
+.week thead th.me::before{top:0;border-top-width:2.5px;border-radius:10px 10px 0 0}
+.week tbody tr:last-child td.me::before{bottom:-1px;border-bottom-width:2.5px;border-radius:0 0 10px 10px}
+.week tr.now>*::after{inset:-1px -2px;border-top-width:2.5px;border-bottom-width:2.5px}
+.week tr.now>:first-child::after{left:-1px;border-left-width:2.5px;border-radius:10px 0 0 10px}
+.week tr.now>:last-child::after{right:-1px;border-right-width:2.5px;border-radius:0 10px 10px 0}
