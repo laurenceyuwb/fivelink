@@ -429,6 +429,7 @@ const ICS_ZONE = ['BEGIN:VTIMEZONE', 'TZID:Europe/London',
   'BEGIN:STANDARD', 'DTSTART:19701025T020000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0000', 'END:STANDARD',
   'END:VTIMEZONE'];
 function icsEvent_(body, who, date, code, stamp) {
+  const later = date > body.board_until;
   if (!code || ['RD', 'ARD', 'AL', 'SL'].indexOf(code) >= 0) return [];     // days off stay empty
   const day = d => d.replace(/-/g, ''), text = v => String(v).replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
   const spare = /^(SP|SB)\d*_(\d\d)(\d\d)>(\d\d)(\d\d)$/.exec(code);
@@ -449,6 +450,7 @@ function icsEvent_(body, who, date, code, stamp) {
     }
   }
   const timed = /^\d\d:\d\d$/.test(on) && /^\d\d:\d\d$/.test(off);
+  if (later) notes.push('Base roster – may change');
   const when = timed
     ? ['DTSTART;TZID=Europe/London:' + day(date) + 'T' + on.replace(':', '') + '00',
        'DTEND;TZID=Europe/London:' + day(off <= on ? shift_(date, 1) : date) + 'T' + off.replace(':', '') + '00']
@@ -456,10 +458,10 @@ function icsEvent_(body, who, date, code, stamp) {
   return ['BEGIN:VEVENT', 'UID:' + day(date) + '-' + who + '@fivelink', 'DTSTAMP:' + stamp].concat(when,
     ['SUMMARY:' + text(title)], notes.length ? ['DESCRIPTION:' + text(notes.join('\n'))] : [], ['END:VEVENT']);
 }
-/* Announced days only: nothing from the base roster beyond the notice board. */
+/* Every day the sheet holds; days past the notice board (base roster) say they may change. */
 function feeds_(body) {
   const out = {}, stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), from = shift_(today_(), -90);
-  const dates = Object.keys(body.days).filter(d => d >= from && d <= body.board_until).sort();
+  const dates = Object.keys(body.days).filter(d => d >= from).sort();
   body.people.forEach((p, k) => {
     let lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FiveLink//Duties//EN', 'METHOD:PUBLISH',
       'X-WR-CALNAME:fivelink' + p.id, 'X-WR-TIMEZONE:Europe/London',
