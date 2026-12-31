@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>5 Link – choose a skin (sample data)</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;background:var(--bg);color:var(--ink);-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mono{font-family:ui-monospace,Menlo,"DejaVu Sans Mono",monospace}
+.wrap{max-width:430px;margin:0 auto;padding-bottom:110px}
+/* demo controls, the same for every skin */
+#ctl{position:sticky;top:0;z-index:20;background:#fff;color:#111;padding:6px 10px calc(6px);border-bottom:3px solid #999}
+#ctl div{display:flex;gap:4px;max-width:410px;margin:3px auto}
+#ctl button{flex:1;min-height:32px;border-radius:8px;background:#e8e8ec;font-size:12px;font-weight:800;color:#111}
+#ctl button.on{background:#111;color:#fff}
+header{display:flex;align-items:center;gap:12px;padding:14px 16px 12px}header b{display:block;font-size:21px}header small{display:block;font-size:12px;color:var(--mute);font-weight:600}
+header .me{margin-left:auto;width:40px;height:40px;border-radius:50%;border:2px solid var(--gold);color:var(--gold);font-weight:900;font-size:13px}
+main{padding:0 14px}
+.card{background:var(--card);margin-bottom:12px;padding:15px;overflow:hidden}
+.lab{font-size:11px;letter-spacing:1.5px;color:var(--mute);font-weight:800;text-transform:uppercase}
+.mute{color:var(--mute)}.gold{color:var(--gold)}.red{color:var(--red)}
+.row{display:flex;align-items:center;gap:10px}.sp{justify-content:space-between}
+.seg{display:flex;gap:3px;padding:4px;margin-bottom:12px}
+.seg button{flex:1;padding:9px 1px;font-size:12.5px;font-weight:800;color:var(--mute)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:20;display:flex;max-width:430px;margin:0 auto;padding:8px 8px calc(10px + env(safe-area-inset-bottom))}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;font-weight:800;color:var(--mute);padding:8px 0}
+nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+table{width:100%;border-collapse:collapse;text-align:center;font-variant-numeric:tabular-nums}
+.list td,.list th{padding:11px 2px;border-bottom:1px solid var(--line);font-size:14px;font-weight:800}
+.list th{font-size:11px;color:var(--mute);letter-spacing:1px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px}
+.days button{aspect-ratio:.85;font-weight:900;font-size:17px;line-height:1.1;background:var(--card)}.days small{display:block;font-size:10px;color:var(--mute)}
+.ktiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ktiles .card{margin:0}.ktiles b{display:block;font-size:24px;margin-top:8px;color:var(--gold)}
+.btn{display:block;width:100%;min-height:48px;margin-top:10px;font-weight:800}
+.pill{font-size:11px;font-weight:900;padding:3px 9px;border-radius:99px;border:1.5px solid var(--gold);color:var(--gold)}
+
+/* ===== A · Cockpit ===== */
+.a{--bg:#07080a;--card:#101318;--ink:#f3f4f6;--mute:#808896;--gold:#e0ab3a;--red:#e5303c;--line:#232833}
+.a .card{border:1px solid var(--line);border-radius:18px}.a .hi{border-color:#e0ab3a99;box-shadow:0 0 22px #e0ab3a22}
+.a .seg{background:var(--card);border:1px solid var(--line);border-radius:14px}.a .seg button{border-radius:10px}.a .seg .on{background:var(--gold);color:#111}
+.a .days button{border:1px solid var(--line);border-radius:10px}.a .days .on{border:2px solid var(--gold);color:var(--gold)}
+.a .btn{border:1px solid var(--line);border-radius:14px;background:var(--card)}
+.a nav{left:10px;right:10px;bottom:8px;padding:6px;background:#12151bf2;border:1px solid var(--line);border-radius:22px}.a nav .on{color:var(--gold);background:#e0ab3a1c;border-radius:16px}
+
+/* ===== B · Signboard ===== */
+.b{--bg:#f6f4ef;--card:#fff;--ink:#121212;--mute:#6d6a63;--gold:#b98012;--red:#c81e2c;--line:#dcd7ca}
+.b header{background:#121212;color:#fff;border-bottom:5px solid #c8921c;margin-bottom:12px}.b header small{color:#bbb}.b header .me{color:#f0b93c;border-color:#f0b93c}
+.b .card{border:2.5px solid #121212;border-radius:10px}.b .hi{background:#fdf0cf}
+.b .seg{background:#fff;border:2.5px solid #121212;border-radius:10px}.b .seg button{border-radius:6px}.b .seg .on{background:#121212;color:#f4c14a}
+.b .days button{border:2px solid #121212;border-radius:6px}.b .days .on{background:#f0b93c}.b .days .on small{color:#121212}
+.b .btn{border:2.5px solid #121212;border-radius:10px;background:#fff}
+.b .bar{background:#121212;color:#fff;margin:-15px -15px 4px;padding:8px 14px;font-size:12px;font-weight:900;letter-spacing:1.5px;display:flex;justify-content:space-between}
+.b nav{background:#121212}.b nav button{color:#999}.b nav .on{background:#f0b93c;color:#121212;border-radius:10px}
+
+/* ===== C · Timeline ===== */
+.c{--bg:#0b1020;--card:#ffffff0e;--ink:#eef1fa;--mute:#8f99b8;--gold:#f2bd4b;--red:#ff5a68;--line:#ffffff1c}
+.c{background:radial-gradient(500px 360px at 90% 0,#f2bd4b2b,transparent),radial-gradient(420px 420px at 0 70%,#d3232f24,transparent),#0b1020;background-attachment:fixed;min-height:100vh}
+.c .card{border:1px solid var(--line);border-radius:24px}.c .hi{border-color:#f2bd4b88;box-shadow:0 0 34px #f2bd4b24}
+.c .seg{background:var(--card);border-radius:99px}.c .seg button{border-radius:99px}.c .seg .on{background:#fff;color:#0b1020}
+.c .days button{border-radius:99px;aspect-ratio:.7}.c .days .on{background:#fff;color:#0b1020}
+.c .btn{border:1px solid var(--line);border-radius:99px;background:var(--card)}
+.c nav{background:#0b1020ee;border-top:1px solid var(--line)}.c nav .on{color:var(--gold)}.c nav .on svg{filter:drop-shadow(0 0 6px #f2bd4b)}
+
+.tl{position:relative;padding:0 0 18px 74px}.tl time{position:absolute;left:0;top:0;font:700 15px ui-monospace,Menlo,monospace}
+.tl:before{content:"";position:absolute;left:59px;top:8px;bottom:-6px;width:2px;background:var(--line)}
+.tl:after{content:"";position:absolute;left:54px;top:3px;width:12px;height:12px;border-radius:50%;background:#0b1020;border:2.5px solid var(--gold)}
+.tl b{display:block;font-size:15.5px}.tl small{color:var(--mute);font-weight:600}.tl.done{opacity:.45}.tl.now:after{background:var(--gold);box-shadow:0 0 0 6px #f2bd4b33}.tl.last:before{display:none}
+</style>
+</head>
+<body>
+<div id="ctl"></div>
+<div class="wrap" id="app"></div>
+<nav id="nav"></nav>
+<script>
+/* Everything here is invented: names, duties, numbers, codes and the map. */
+let skin='a', state='before', tab='duty', sub={duty:'day',team:'day',info:'events'}, profile=false, found=true;
+try{ skin=localStorage.getItem('demo-skin')||'a'; }catch(e){}
+const $=id=>document.getElementById(id);
+const logo=(s=34,ring='#d3232f',txt='5',size=52,ink=ring)=>`<svg width="${Math.round(s*.82)}" height="${s}" viewBox="0 0 82 100" style="flex:none"><path d="M36 6Q41 1 46 6L77 45Q80 50 77 55L46 94Q41 99 36 94L5 55Q2 50 5 45Z" fill="#fff" stroke="${ring}" stroke-width="9" stroke-linejoin="round"/><text x="41" y="${50+size*.35}" text-anchor="middle" font-size="${size}" font-weight="900" font-family="Arial" fill="${ink}">${txt}</text></svg>`;
+
+const DUTY={no:'TD1234',on:'08:55',off:'16:18',paid:'07:23',
+  events:[['08:55','Sign on','Trafford Depot'],['09:10','1st half · Set 31','Trafford → Victoria'],['12:31','Meal break · 48 min','Victoria'],['13:19','2nd half · Set 12',"St Peter's Square"],['16:02','Back to depot','Trafford'],['16:18','Sign off','Paid 07:23']]};
+const STATES={
+  before:{label:'Before duty',clock:'06:40',head:'Sign on in',big:'02:15',note:'TD1234 · Trafford Depot',at:-1},
+  driving:{label:'Driving',clock:'11:19',head:'Meal break in',big:'01:12',note:'Now: Set 31 · relieved 12:31 Victoria',at:1},
+  meal:{label:'Meal break',clock:'12:49',head:'Back out in',big:'00:30',note:"13:19 · Set 12 · St Peter's Square",at:2},
+  off:{label:'Day off',clock:'10:00',head:'Next duty',big:'06:21',note:'Tomorrow · TD4321 · 06:21–16:13',at:null}};
+const TEAM=['AB','CD','EF','GH','ME','JK','LM'];
+/* code, on, off for each person, Monday to Sunday; null is a rest day */
+const W=(c,a,z)=>[c,a,z];
+const WEEK=[
+ [W('TD11','15:50','00:40'),W('SB','05:49','11:55'),W('SP','12:30','20:00'),W('TD14','19:29','00:59'),null,null,W('TD18','06:13','13:18')],
+ [W('TD21','16:10','23:57'),W('SP','06:00','15:30'),W('TD23','11:13','17:58'),W('SP','14:30','00:00'),null,null,W('TD28','05:13','12:18')],
+ [W('SB','15:17','00:30'),W('TD32','05:22','13:18'),null,W('SP','12:15','20:00'),null,null,W('TD38','05:33','13:18')],
+ [W('SB','13:30','21:48'),W('SP','06:00','15:00'),null,W('TD44','12:55','22:33'),null,W('QR46','16:51','02:10'),W('QR47','05:01','12:10')],
+ [W('TD51','12:40','21:03'),W('SP','06:00','15:30'),W('TD53','17:40','00:52'),null,W('SP','09:00','18:30'),W('TD56','16:40','00:23'),W('TD58','06:33','14:18')],
+ [null,W('TD62','05:38','13:40'),W('TD63','17:02','02:06'),null,W('TD1234','08:55','16:18'),W('QR66','05:49','13:37'),null],
+ [null,null,W('TD73','17:25','00:55'),null,W('TD4321','06:21','16:13'),null,null]];
+const DAYS=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], DATES=[28,29,30,31,1,2,3], TODAY=5;
+const mins=t=>{const [h,m]=t.split(':');return h*60+ +m};
+const span=(a,z)=>{let x=mins(a),y=mins(z);if(y<=x)y+=1440;return [x,y]};
+const kind=a=>mins(a)<600?'E':mins(a)<900?'D':'L';
+
+const seg=(list,cur,key)=>`<div class="seg">${list.map(([k,l])=>`<button data-${key}="${k}" class="${k===cur?'on':''}">${l}</button>`).join('')}</div>`;
+const dayStrip=()=>`<div class="days">${DAYS.map((d,i)=>`<button class="${i===TODAY?'on':''}"><small>${d}</small>${DATES[i]}</button>`).join('')}</div>`;
+/* a bar on a 04:00 to 04:00 line */
+const gbar=(a,z,text,h=28)=>{const [x,y]=span(a,z);return `<div style="position:relative;flex:1;height:${h}px"><div style="position:absolute;left:${Math.max(0,(x-240)/14.4)}%;width:${(y-x)/14.4}%;height:${h}px;border-radius:9px;background:linear-gradient(90deg,#f2bd4b,#d98e1f);color:#111;font-size:10.5px;font-weight:900;display:flex;align-items:center;justify-content:center;white-space:nowrap">${text}</div></div>`};
+
+/* ---------- My Duty ---------- */
+function dutyDay(){
+  const s=STATES[state], off=state==='off';
+  const strip=dayStrip();
+  if(skin==='a'){
+    const prog={before:0,driving:33,meal:54,off:0}[state];
+    const top=`<div class="card hi"><div class="row sp"><span class="lab">${s.head}</span><span class="lab gold">${off?'Rest day':DUTY.no}</span></div>
+      <div class="mono gold" style="font-size:54px;font-weight:700;letter-spacing:-2px;margin:4px 0">${s.big}</div><div class="mute" style="font-weight:700;font-size:13px">${s.note}</div>
+      ${off?'':`<div class="row sp" style="margin-top:10px;font-weight:800;font-size:17px"><span>${DUTY.on}</span><span class="lab">paid ${DUTY.paid}</span><span>${DUTY.off}</span></div>
+      <div style="position:relative;height:10px;margin-top:8px"><div style="display:flex;gap:3px"><b style="flex:45;height:10px;border-radius:5px;background:#e0ab3a55"></b><b style="flex:11;height:10px;border-radius:5px;border:1px dashed var(--gold)"></b><b style="flex:41;height:10px;border-radius:5px;background:#e0ab3a55"></b></div><div style="position:absolute;left:0;top:0;height:10px;width:${prog}%;background:var(--gold);border-radius:5px"></div></div>`}</div>`;
+    const half=(l,a,b,p,i)=>`<div class="card ${s.at===i?'hi':''}"><span class="lab">${l}</span><div class="mono" style="font-size:23px;margin-top:5px">${a} → ${b}</div><div class="mute" style="font-size:13px;margin-top:3px">${p}</div></div>`;
+    return strip+top+(off?'':half('1st half','09:10','12:31','Trafford Depot · Set 31',1)+`<div class="card ${s.at===2?'hi':''} row sp" style="border-style:dashed"><span class="lab">Meal break · Victoria</span><b class="mono gold">00:48</b></div>`+half('2nd half','13:19','16:02',"St Peter's Square · Set 12",3));
+  }
+  if(skin==='b'){
+    const rows=[['08:55','Sign on · Trafford','',-1],['09:10','Take set 31','1st',1],['12:31','Relieved · Victoria','',9],['12:31','Meal break','48 min',2],['13:19','Take set 12','2nd',3],['16:02','Back to depot','',4],['16:18','Sign off','',5]];
+    return strip+`<div class="card"><div class="row sp"><div><div class="lab">${s.head}</div><div style="font-size:50px;font-weight:900;line-height:1.1">${s.big}</div><div class="mute" style="font-weight:800;font-size:13px">${s.note}</div></div>${logo(58)}</div></div>
+     ${off?`<div class="card" style="text-align:center"><div class="red" style="font-size:54px;font-weight:900">RD</div><b>Rest day</b></div>`:`<div class="card"><div class="bar"><span>${DUTY.no} · ${DUTY.on}–${DUTY.off}</span><span style="color:#f4c14a">PAID ${DUTY.paid}</span></div>${rows.map(([t,n,x,i])=>`<div class="row" style="padding:11px 8px;margin:0 -15px;border-top:1px solid var(--line);${s.at===i?'background:#f0b93c':''}"><b class="mono" style="font-size:20px;min-width:72px;padding-left:6px">${t}</b><b>${n}</b><small style="margin-left:auto;font-weight:800;padding-right:6px">${s.at===i?'NOW':x}</small></div>`).join('')}</div>`}`;
+  }
+  const ev=DUTY.events, now={before:-1,driving:1,meal:2,off:null}[state];
+  return strip+`<div class="card hi row sp"><div><div class="lab">${s.head}</div><div class="mono gold" style="font-size:36px;font-weight:700">${s.big}</div></div><div style="text-align:right;max-width:55%"><b>${off?'Rest day':DUTY.no}</b><div class="mute" style="font-size:12.5px;font-weight:700">${s.note}</div></div></div>
+   ${off?'<div class="card" style="text-align:center;padding:34px"><div style="font-size:44px">☕</div><b style="font-size:22px">Enjoy your day off</b></div>':`<div class="card" style="padding:20px 14px 4px">${ev.map((e,i)=>`<div class="tl ${i<now?'done':''} ${i===now?'now':''} ${i===ev.length-1?'last':''}"><time class="${i===2?'gold':''}">${e[0]}</time>${i===2?`<div style="border:1.5px dashed var(--gold);border-radius:14px;padding:9px 12px"><b class="gold">${e[1]}</b><small>${e[2]}</small></div>`:`<b>${e[1]}</b><small>${e[2]}</small>`}</div>`).join('')}</div>`}`;
+}
+function dutyList(){
+  const rows=WEEK.map((r,i)=>{const d=r[4];return `<tr style="${i===TODAY?'background:#e0ab3a26':''}"><th class="${i===4||i===6?'red':''}" style="font-size:13px">${DAYS[i]} ${DATES[i]}</th>${d?`<td>${d[0]}</td><td>${d[1]}</td><td>${d[2]}</td>`:'<td class="red">RD</td><td></td><td></td>'}</tr>`}).join('');
+  return `<div class="card" style="padding:4px 10px">${skin==='b'?'<div style="background:#121212;color:#f4c14a;margin:-4px -10px 0;padding:9px 14px;font-weight:900;letter-spacing:1px">MY WEEK</div>':''}<table class="list"><tr><th>DATE</th><th>DUTY</th><th>ON</th><th>OFF</th></tr>${rows}</table></div><button class="btn">✎ Edit duties</button>`;
+}
+/* ---------- Team ---------- */
+function teamDay(){
+  const d=WEEK[TODAY], on=TEAM.map((w,i)=>[w,d[i]]).filter(x=>x[1]).sort((a,b)=>mins(a[1][1])-mins(b[1][1])), rest=TEAM.filter((w,i)=>!d[i]);
+  if(skin==='a') return dayStrip()+`<div class="lab" style="margin:0 4px 8px">Working ${on.length} · Off <span class="red">${rest.join(', ')}</span></div>`+on.map(([w,x])=>`<div class="card row ${w==='ME'?'hi':''}" style="gap:14px"><b class="gold" style="width:34px">${w}</b><b style="font-size:18px">${x[0]}</b><div style="margin-left:auto;text-align:right"><b class="mono">${x[1]}–${x[2]}</b><div style="width:120px;margin-left:auto;margin-top:6px;height:6px;border-radius:3px;background:var(--line);position:relative"><i style="position:absolute;height:6px;border-radius:3px;background:var(--gold);left:${(span(x[1],x[2])[0]-240)/14.4}%;width:${(span(x[1],x[2])[1]-span(x[1],x[2])[0])/14.4}%"></i></div></div></div>`).join('');
+  if(skin==='b') return dayStrip()+`<div class="card"><div class="bar"><span>WORKING ${on.length}</span><span style="color:#ff8a90">OFF ${rest.join(' · ')}</span></div>${on.map(([w,x])=>`<div class="row" style="padding:12px 0;border-top:1px solid var(--line);${w==='ME'?'background:#fdf0cf':''}"><span style="width:38px;height:38px;border-radius:8px;background:#121212;color:#f4c14a;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:13px">${w}</span><b style="font-size:17px">${x[0]}</b><b class="mono" style="margin-left:auto">${x[1]}–${x[2]}</b></div>`).join('')}</div>`;
+  return dayStrip()+`<div class="card" style="padding:12px 10px"><div class="row sp mono mute" style="margin-left:40px;font-size:10px">${['04','08','12','16','20','00','04'].map(h=>`<span>${h}</span>`).join('')}</div>${TEAM.map((w,i)=>`<div class="row" style="height:56px;border-top:1px solid var(--line);gap:6px"><b class="${w==='ME'?'gold':''}" style="width:30px;font-size:13px">${w}</b>${d[i]?gbar(d[i][1],d[i][2],d[i][0]):'<span class="mute" style="font-size:12px;font-weight:800">Rest day</span>'}</div>`).join('')}</div><div class="card" style="font-weight:700;font-size:14px">☕ CD and JK are on together until 13:37</div>`;
+}
+function teamWeek(){
+  const nav=`<div class="row sp" style="margin:0 2px 10px"><button class="pill">‹</button><b>28 Dec – 3 Jan</b><button class="pill">›</button></div>`;
+  const cell=(x,i,p)=>{
+    const me=p===4, now=i===TODAY;
+    if(skin==='a'){const c={E:'#123f4b',D:'#43360f',L:'#2f2758'};
+      return `<td style="height:58px;border-radius:9px;font-size:10.5px;font-weight:800;background:${x?c[kind(x[1])]:'#14171d'};${me||now?'outline:1.5px solid #e0ab3a;':''}">${x?`${x[0]}<br><span style="opacity:.75">${x[1]}</span>`:'<span style="color:#596070">RD</span>'}</td>`;}
+    if(skin==='b') return `<td style="height:58px;border:1px solid #121212;font-size:10px;font-weight:800;background:${now?'#f0b93c':me?'#fdf0cf':'#fff'}">${x?`${x[0]}<br>${x[1]}<br>${x[2]}`:'<span class="red">RD</span>'}</td>`;
+    let inner='<span class="mute" style="font-size:10px">RD</span>';
+    if(x){const [a,z]=span(x[1],x[2]);inner=`<div style="position:relative;height:40px;width:10px;margin:0 auto;border-radius:5px;background:#ffffff14"><i style="position:absolute;width:10px;border-radius:5px;background:linear-gradient(#f2bd4b,#d98e1f);top:${(a-240)/36}px;height:${(z-a)/36}px"></i></div><div class="mono" style="font-size:9px;margin-top:3px">${x[1]}</div>`;}
+    return `<td style="height:64px;border-radius:12px;background:${now?'#ffffff1f':me?'#f2bd4b1f':'transparent'}">${inner}</td>`;
+  };
+  const sp=skin==='b'?0:skin==='a'?3:2;
+  return nav+`<div class="card" style="padding:6px 4px"><table style="table-layout:fixed;border-collapse:${sp?'separate':'collapse'};border-spacing:${sp}px"><tr><th style="width:34px"></th>${TEAM.map(w=>`<th class="${w==='ME'?'gold':'mute'}" style="font-size:11px;padding:5px 0">${w}</th>`).join('')}</tr>${WEEK.map((r,i)=>`<tr><th class="${i===TODAY?'gold':i===4||i===6||i===0?'red':'mute'}" style="font-size:11px">${DAYS[i]}<br>${DATES[i]}</th>${r.map((x,p)=>cell(x,i,p)).join('')}</tr>`).join('')}</table></div>`
+  +(skin==='a'?'<div class="row" style="justify-content:center;font-size:11px;font-weight:800"><span style="color:#4fc3dd">■ Early</span><span class="gold">■ Day</span><span style="color:#9d8cf0">■ Late</span></div>':skin==='c'?'<div class="mute" style="text-align:center;font-size:11px;font-weight:700">Each bar shows when in the day (04:00 top, 04:00 bottom)</div>':'');
+}
+function teamDriver(){
+  return `<div class="seg">${TEAM.map(w=>`<button class="${w==='ME'?'on':''}">${w}</button>`).join('')}</div><div class="lab" style="margin:0 4px 8px">ME · Paid total <span class="gold">25:15</span></div>`+
+   WEEK.map((r,i)=>{const x=r[4];return `<div class="card ${i===TODAY?'hi':''}" style="padding:11px 15px"><div class="row sp"><div><div class="lab ${i===4||i===6?'red':''}">${DAYS[i]} ${DATES[i]}</div><b class="${x?'':'red'}" style="font-size:18px">${x?x[0]:'RD'}</b></div><b class="mono ${x?'':'red'}">${x?x[1]+'–'+x[2]:'Off'}</b></div>${skin==='c'&&x?`<div class="row" style="margin-top:8px">${gbar(x[1],x[2],'',8)}</div>`:''}</div>`}).join('');
+}
+/* ---------- Codes ---------- */
+function codes(){
+  const pick=skin==='c'
+   ?`<div class="card" style="padding:20px"><div class="tl"><time class="mute" style="font-size:12px">FROM</time><b style="font-size:23px">${found?'Altrincham':'Choose location'}</b><small>Platform 1</small></div><div class="tl last" style="padding-bottom:0"><time class="mute" style="font-size:12px">TO</time><b style="font-size:23px">${found?'Victoria':'Choose destination'}</b><small>via Cornbrook</small></div></div>`
+   :`<div class="card"><button data-found="1" style="display:block;width:100%;text-align:left"><span class="lab">From</span><div style="font-size:23px;font-weight:800;margin:3px 0 10px">${found?'Altrincham':'Choose location'}</div></button><div style="height:${skin==='b'?2:1}px;background:var(--line)"></div><button data-found="1" style="display:block;width:100%;text-align:left"><span class="lab" style="display:block;margin-top:10px">To</span><div style="font-size:23px;font-weight:800;margin-top:3px">${found?'Victoria':'Choose destination'}</div></button></div>`;
+  const tools=`<div class="seg"><button>⇅ Swap</button><button data-found="0">× Reset</button></div>`;
+  if(!found) return pick+`<div class="card" style="text-align:center;padding:36px"><div style="font-size:40px">🔍</div><p class="mute" style="font-weight:700;margin-top:8px">Choose From and To to see the codes.</p><button class="btn" data-found="1">Try Altrincham → Victoria</button></div>`;
+  let res;
+  if(skin==='a') res=`<div class="card hi" style="text-align:center"><span class="lab">IBIS</span><div class="mono gold" style="font-size:76px;font-weight:700;line-height:1.15">000</div></div><div class="row" style="gap:12px"><div class="card" style="flex:1;text-align:center"><span class="lab">Line</span><div class="mono" style="font-size:38px">0</div></div><div class="card" style="flex:1;text-align:center"><span class="lab">Route</span><div class="mono" style="font-size:38px">00</div></div></div>`;
+  else if(skin==='b') res=`<div class="card" style="background:#f0b93c;text-align:center"><b style="letter-spacing:3px">IBIS</b><div class="mono" style="font-size:96px;font-weight:900;line-height:1.1">000</div></div><div class="card row" style="text-align:center;padding:0;gap:0"><div style="flex:1;padding:12px;border-right:2.5px solid #121212"><b style="font-size:12px">LINE</b><div class="mono" style="font-size:44px;font-weight:900">0</div></div><div style="flex:1;padding:12px"><b style="font-size:12px">ROUTE</b><div class="mono" style="font-size:44px;font-weight:900">00</div></div></div>`;
+  else res=`<div class="card hi" style="text-align:center;padding:20px"><span class="lab">IBIS</span><div class="mono" style="font-size:84px;font-weight:700;line-height:1.2;background:linear-gradient(#ffe2a0,#e09a20);-webkit-background-clip:text;color:transparent">000</div><div class="row" style="justify-content:center"><span class="pill">LN 0</span><span class="pill">RC 00</span></div></div>`;
+  return pick+res+tools+`<div class="card mute" style="font-size:12.5px;font-weight:700">Reference only. Check against the Green Book, and call the NMC if in doubt. ▾ Help &amp; abbreviations</div>`;
+}
+/* ---------- Info ---------- */
+function events(){
+  return [['SAT','2','Home match','City stadium · KO 16:30','Campus stop','very busy from 14:30',1],['THU','7','Late match','Old ground · KO 20:00','Wharf stop','very busy from 18:00',1],['SAT','16','Arena concert','City arena · 19:00','Victoria','busy from 17:30',0]].map(([d,n,t,v,s,b,h])=>
+   `<div class="card row" style="align-items:flex-start;gap:14px"><div style="text-align:center;min-width:44px;${skin==='b'?'background:#121212;color:#f4c14a;border-radius:6px;padding:6px 0':''}"><div style="font-size:11px;font-weight:900">${d}</div><div class="${skin==='b'?'':'gold'}" style="font-size:30px;font-weight:900">${n}</div></div><div><b style="font-size:16.5px">${t}</b><div class="mute" style="font-size:13px;font-weight:700">${v}</div><div style="margin-top:8px;border-left:4px solid var(--${h?'red':'gold'});padding-left:9px;font-size:13px"><b>${s}</b><div class="mute">${b}</div></div></div></div>`).join('');
+}
+function contacts(){
+  const C=[['NMC','Control','0161 000 0001'],['TRD','Driver Supervisor','0161 000 0002'],['QRD','Driver Supervisor','0161 000 0003']];
+  if(skin==='b') return C.map(([a,b,c],i)=>`<div class="card row" style="gap:16px;min-height:100px">${logo(66,i?'#c8921c':'#cf202e',a,27,'#121212')}<div><b style="font-size:18px">${b}</b><div class="mono mute" style="font-size:15px">${c}</div></div><div style="margin-left:auto;font-size:26px">✆</div></div>`).join('');
+  if(skin==='a') return C.map(([a,b,c],i)=>`<div class="card row sp ${i?'':'hi'}" style="padding:18px"><div><div class="gold" style="font-size:30px;font-weight:900;letter-spacing:2px">${a}</div><b style="font-size:13px">${b}</b><div class="mono mute">${c}</div></div><div class="gold" style="width:56px;height:56px;border-radius:50%;border:2px solid var(--gold);display:flex;align-items:center;justify-content:center;font-size:23px">✆</div></div>`).join('');
+  return `<div class="card" style="text-align:center;padding:26px;border-color:#ff5a6866"><div style="width:96px;height:96px;margin:6px auto 30px;border-radius:50%;background:#d3232f;box-shadow:0 0 0 12px #d3232f26,0 0 0 24px #d3232f12;display:flex;align-items:center;justify-content:center;font-size:36px">✆</div><div style="font-size:28px;font-weight:900">NMC</div><div class="mono mute">${C[0][2]}</div></div><div class="ktiles">${C.slice(1).map(([a,b,c])=>`<div class="card"><div class="gold" style="font-size:27px;font-weight:900">${a}</div><div class="mute" style="font-size:12px;font-weight:700">${b}</div><div class="mono mute" style="font-size:12px;margin-top:6px">${c}</div><div class="gold" style="text-align:right;font-size:26px;margin-top:8px">✆</div></div>`).join('')}</div>`;
+}
+function access(){
+  const G=[['North',[['North platform','C0000X'],['Bus station','0000']]],['City centre',[['Mess room','C1111Y'],['Floor door','C2222Z']]],['South',[['Terminus','C3333Y'],['Airport','C4444Z']]]];
+  return '<div class="lab" style="margin:0 4px 8px">Tap a code to copy it</div>'+G.map(([a,l])=>`<div class="lab gold" style="margin:14px 4px 8px">${a}</div>${skin==='b'
+   ?`<div class="card">${l.map(([p,c],i)=>`<div class="row sp" style="padding:10px 0;${i?'border-top:1px solid var(--line)':''}"><b>${p}</b><b class="mono" style="font-size:21px;background:#121212;color:#f4c14a;padding:6px 12px;border-radius:6px">${c}</b></div>`).join('')}</div>`
+   :`<div class="ktiles">${l.map(([p,c])=>`<div class="card"><span style="font-weight:800;font-size:14px">${p}</span><b class="mono">${c}</b></div>`).join('')}</div>`}`).join('');
+}
+function map(){
+  const ink=skin==='b'?'#121212':'#e8eaf0', bays=(y,n)=>Array.from({length:n},(_,i)=>`<path d="M${40+i*46} ${y}v92" stroke="${ink}" stroke-width="3" fill="none"/><rect x="${30+i*46}" y="${y+20}" width="20" height="46" rx="5" fill="${i===2?'#e0ab3a':'none'}" stroke="${i===2?'#e0ab3a':ink}" stroke-width="2"/><text x="${40+i*46}" y="${y+108}" font-size="12" font-weight="800" text-anchor="middle" fill="${ink}">${i+1}</text>`).join('');
+  return seg([['q','Queens Road'],['t','Trafford']],'t','x')+`<div class="row" style="margin-bottom:8px"><button class="pill">−</button><button class="pill">+</button><span class="mute" style="font-size:12px;font-weight:700">Made-up drawing, not the real depot</span></div><div class="card" style="padding:8px"><svg viewBox="0 0 340 380" style="width:100%">${bays(20,7)}${bays(200,7)}<path d="M20 350H320M40 312v38M270 312v38" stroke="${ink}" stroke-width="3" fill="none"/><text x="170" y="170" font-size="14" font-weight="900" text-anchor="middle" fill="${ink}">WORKSHOP</text><rect x="100" y="148" width="140" height="34" rx="8" fill="none" stroke="${ink}" stroke-dasharray="6 5" stroke-width="2"/></svg></div>`;
+}
+function jobsView(){
+  return '<div class="lab" style="margin:0 4px 8px">Vacancies 3 · scanned today</div>'+[['Operations','Duty Manager','Old Trafford · £00,000','12 days left',1],['Engineering','Tram Technician','Queens Road · £00,000','5 days left',0],['Training','Driver Instructor','Trafford · £00,000','closes tomorrow',0]].map(([w,t,l,d,n])=>
+   `<div class="card"><div class="row sp"><span class="pill">${w}</span>${n?'<b class="red" style="font-size:12px">NEW</b>':''}</div><b style="display:block;font-size:17px;margin:8px 0 3px">${t}</b><div class="mute" style="font-size:13px;font-weight:700">${l} · ${d}</div><button class="btn">View job</button></div>`).join('');
+}
+function me(){
+  return `<div class="card hi" style="text-align:center">${logo(70)}<div style="font-size:24px;font-weight:900;margin-top:6px">ME</div><div class="mute" style="font-weight:700">Logged in · synced 18:06</div></div><div class="card"><span class="lab">Google Calendar</span><div style="font-weight:800;margin:5px 0">you@example.com</div><div class="row"><button class="btn">Unlink calendar</button><button class="btn">Customise calendar</button></div></div><button class="btn">Change my password</button><div class="row"><button class="btn" data-me="0">Cancel</button><button class="btn red">Logout</button></div>`;
+}
+
+const ICON={duty:'<path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4"/>',team:'<circle cx="9" cy="9" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 6a3 3 0 010 6M18 14c2 1 3 3 3 6"/>',codes:'<path d="M5 4h14v16H5zM8 8h8M8 12h2M14 12h2M8 16h2M14 16h2"/>',info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>'};
+const TITLE={duty:'My Duty',team:'HK Team',codes:'Codes',info:'Info'};
+function paint(){
+  document.body.className=skin;
+  $('ctl').innerHTML=`<div>${[['a','A · Cockpit'],['b','B · Signboard'],['c','C · Timeline']].map(([k,l])=>`<button data-skin="${k}" class="${k===skin?'on':''}">${l}</button>`).join('')}</div><div>${Object.entries(STATES).map(([k,s])=>`<button data-state="${k}" class="${k===state?'on':''}">${s.label}</button>`).join('')}</div>`;
+  let body;
+  if(profile) body=me();
+  else if(tab==='duty') body=seg([['day','Day'],['list','List']],sub.duty,'sub')+(sub.duty==='day'?dutyDay():dutyList());
+  else if(tab==='team') body=seg([['day','Day'],['week','Week'],['driver','Driver']],sub.team,'sub')+({day:teamDay,week:teamWeek,driver:teamDriver})[sub.team]();
+  else if(tab==='codes') body=codes();
+  else body=seg([['events','Events'],['contacts','Contacts'],['access','Codes'],['map','Map'],['jobs','Jobs']],sub.info,'sub')+({events,contacts,access,map,jobs:jobsView})[sub.info]();
+  $('app').innerHTML=`<header>${logo()}<div><b>${profile?'Profile':TITLE[tab]}</b><small>Sat 2 Jan · ${STATES[state].clock} · sample data</small></div><button class="me" data-me="${profile?0:1}">ME</button></header><main>${body}</main>`;
+  $('nav').innerHTML=Object.keys(TITLE).map(k=>`<button data-tab="${k}" class="${k===tab&&!profile?'on':''}"><svg viewBox="0 0 24 24">${ICON[k]}</svg>${TITLE[k]}</button>`).join('');
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const d=b.dataset;
+  if(d.skin){skin=d.skin; try{localStorage.setItem('demo-skin',skin)}catch(x){}}
+  else if(d.state) state=d.state;
+  else if(d.tab){tab=d.tab; profile=false; window.scrollTo(0,0)}
+  else if(d.sub){sub[tab]=d.sub; window.scrollTo(0,0)}
+  else if(d.me){profile=d.me==='1'; window.scrollTo(0,0)}
+  else if(d.found) found=d.found==='1';
+  else return;
+  paint();
+});
+paint();
+</script>
+</body>
+</html>
