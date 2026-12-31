@@ -2142,7 +2142,8 @@ function weekBar(){
 }
 /* One driver's week, a card a day, with the week's paid time. */
 function driverView(){
-  const who = R.people.some(p => p.id === person) ? person : (R.people.find(p => p.id === R.me) || R.people[0]).id;
+  const team = mates().map(m => m.p);
+  const who = team.some(p => p.id === person) ? person : (team.find(p => p.id === R.me) || team[0]).id;
   const k = R.people.findIndex(p => p.id === who), t = today(), dates = weekDates();
   const rows = dates.map(d => ({d, i:info(d, R.days[d] ? R.days[d][k] : '')}));
   let total = 0, unknown = 0;
@@ -2164,7 +2165,7 @@ function driverView(){
   }).join('');
   const later = R.board_until && dates[6] > R.board_until;
   return `<div class="dbar">${modeBar()}
-    <div class="plist">${R.people.map(p => `<button type="button" data-pick="${esc(p.id)}" class="${p.id===who?'on':''}">${esc(p.id)}</button>`).join('')}</div>
+    <div class="plist">${team.map(p => `<button type="button" data-pick="${esc(p.id)}" class="${p.id===who?'on':''}">${esc(p.id)}</button>`).join('')}</div>
     ${weekBar()}</div>
     ${later?'<div class="dwarn">Days beyond the notice board come from the base roster and may change.</div>':''}
     <div class="dsum">${esc(who)} · Paid total <b class="w">${hm(total)}</b>${unknown?` · ${unknown} ${unknown>1?'duties':'duty'} without paid time`:''}</div>
@@ -2182,12 +2183,12 @@ function weekView(){
   };
   const rows = dates.map((d,n) => `<tr class="${d===t?'now':''}${R.board_until && d > R.board_until?' guess':''}${redDay(d)?' hol':''}">
     <th><button data-day="${d}">${short(d,{weekday:'short'})}<small>${short(d,{day:'numeric',month:'short'})}</small></button></th>${
-    R.people.map((p,k) => `<td class="${p.id===R.me?'me':''}"><button data-day="${d}" data-who="${esc(p.id)}">${
+    mates().map(({p,k}) => `<td class="${p.id===R.me?'me':''}"><button data-day="${d}" data-who="${esc(p.id)}">${
       week[n] ? cell(d, week[n][k]) : '<span>—</span>'}</button></td>`).join('')}</tr>`).join('');
   const later = R.board_until && dates[6] > R.board_until;
   return `<div class="dbar">${modeBar()}${weekBar()}</div>
     ${later?'<div class="dwarn">Faded days are beyond the notice board (base roster) and may change.</div>':''}
-    <table class="week"><thead><tr><th></th>${R.people.map(p => `<th class="${p.id===R.me?'me':''}">${esc(p.id)}</th>`).join('')}</tr></thead>
+    <table class="week"><thead><tr><th></th>${mates().map(({p}) => `<th class="${p.id===R.me?'me':''}">${esc(p.id)}</th>`).join('')}</tr></thead>
     <tbody>${rows}</tbody></table>${freshness()}`;
 }
 function teamView(){
@@ -2197,7 +2198,7 @@ function teamView(){
   const later = day && R.board_until && teamDate > R.board_until;
   let body = '<div class="dsum">No roster for this date in the sheet.</div>';
   if (day){
-    const rows = R.people.map((p,n) => ({p, i:info(teamDate, day[n])}));
+    const rows = mates().map(({p,k}) => ({p, i:info(teamDate, day[k])}));
     const order = r => r.i.kind==='work' ? (r.i.d ? mins(r.i.d.on) : 2000) : r.i.kind==='off' ? 3000 : 4000;
     rows.sort((a,b) => order(a) - order(b));
     const off = rows.filter(r => r.i.kind==='off').map(r => r.p.id);
@@ -3015,14 +3016,23 @@ function promptProfile(){
   else if (R && R.profiles && Object.keys(R.profiles).length && !R.me) openLogin();
 }
 
-/* HK Team is only offered to the drivers on the list published with the data. This hides the
-   tab; it does not lock the data. */
+/* The Team tab is only offered to a driver who is in a team, and lists that team. This hides the
+   rest; it does not lock the data. */
+const viewer = () => session ? session.who : R && R.me;    // the login decides, when there is one
 const teamOk = () => {
-  const who = session ? session.who : R && R.me;           // the login decides, when there is one
-  return !R || !R.hk_team || !who || R.hk_team.includes(who);
+  const who = viewer();
+  if (!R || !who) return true;
+  return R.teams ? !!R.teams[who] : !R.hk_team || R.hk_team.includes(who);
+};
+/* The viewer's team mates, each with their column k in R.days. */
+const mates = () => {
+  const mine = R.teams && R.teams[viewer()];
+  return R.people.map((p, k) => ({p, k})).filter(m => !mine || R.teams[m.p.id] === mine);
 };
 function paint(){
-  document.querySelector('.tabs [data-tab="team"]').hidden = !teamOk();
+  const teamTab = document.querySelector('.tabs [data-tab="team"]');
+  teamTab.hidden = !teamOk();
+  teamTab.textContent = R && R.teams && R.teams[viewer()] ? `${R.teams[viewer()]} Team` : 'HK Team';
   if (tab === 'team' && !teamOk()) return show('duty');
   promptProfile();
   if (tab === 'code') return;
