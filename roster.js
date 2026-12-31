@@ -319,9 +319,59 @@ function lookResult(){
   const mine = myDuty(lookDate);
   return found.map(i => versus(mine, i) + `<div style="margin-top:12px">${dutyCard(i)}</div>`).join('');
 }
+/* One duty as cards: summary, then first half, meal break and second half in one frame, then the
+   driving figures. The meal break is the driver's own: from leaving the tram to the start of the
+   second half, not the 30 minutes printed on the card. */
 function dutyCard(i){
-  return `<div class="drow"><div class="dhead"><span class="dcode${i.kind==='off'?' off':''}">${esc(i.code)}</span>${times(i)}</div>${grid(i)}</div>`;
+  const d = i.d, box = (body, cls) => `<div class="dc${cls?' '+cls:''}">${body}</div>`;
+  const cells = list => `<div class="dcells">${list.map(([k,v]) => `<div><span>${k}</span><b>${esc(v||'—')}</b></div>`).join('')}</div>`;
+  const special = !!d && /^Special card/.test(d.src);
+  const head = box(`<div class="dcname${i.kind==='off'?' off':''}">${esc(i.code)}${special?'<span class="chip">Special card</span>':''}</div>${
+    i.kind==='off' ? '<div class="dcoff">Off</div>' : ''}${
+    i.note ? `<div class="dcnote">${esc(i.note)}</div>` : ''}${
+    d ? cells([['Sign On',d.on],['Sign Off',d.off],['Paid',d.paid]]) : ''}${
+    d && d.warn ? `<div class="dwarn">${esc(d.warn)}</div>` : ''}`);
+  if (!d) return head;
+  const row = (title, from, to, side) => `<div class="dcsec"><div><span class="dct">${title}</span>
+    <div class="dcleg"><b>${esc(from||'—')}</b> &gt;&gt; <b>${esc(to||'—')}</b></div></div>${side}</div>`;
+  const half = (title, set, from, to) => !from && !to ? '' :
+    row(title, from, to, set ? `<div class="dcset"><small>SET</small>${esc(set)}</div>` : '');
+  let meal = '';
+  if (d.h1f && d.h2s){
+    /* minutes after sign-on, so a duty that runs past midnight still counts in order */
+    const on = mins(d.on), after = x => on===null || mins(x)===null ? null : (mins(x) - on + 1440) % 1440;
+    const a = after(d.h1f), b = after(d.h2s);
+    let side = '';
+    if (a!==null && b!==null && b>a){
+      const at = n => new Date(lookDate+'T00:00:00').getTime() + (on+n)*60000;
+      side = `<div class="dcset brk${breakState(at(a), at(b))}" data-s="${at(a)}" data-e="${at(b)}">${breakFace(at(a), at(b))}</div>`;
+    }
+    meal = row(`Meal break${d.mbLoc?` (${esc(d.mbLoc)})`:''}`, d.h1f, d.h2s, side);
+  }
+  const halves = half(d.h1f && d.h2s ? 'First half' : 'Driving', d.set1, d.h1s, d.h1f) + meal +
+    half('Second half', d.set2, d.h2s, d.h2f);
+  return head + (halves ? box(halves, 'one') : '') +
+    (d.drive || d.dt || d.ndt ? box(cells([['Driving %',d.drive],['Driving Time',d.dt],['Non-driving',d.ndt]]), 'last') : '') +
+    `<div class="dcsrc">${esc(d.src)}${d.printed?` · printed as ${esc(d.printed)}`:''}</div>`;
 }
+/* The break square: its length, or during the break the minutes left. */
+function breakFace(start, end){
+  const now = Date.now(), live = now >= start && now < end;
+  return `<small>${live?'LEFT':'MINS'}</small>${Math.ceil((end - (live?now:start)) / 60000)}`;
+}
+const breakState = (start, end) => { const now = Date.now();
+  return now < start || now >= end ? '' : end - now <= 5*60000 ? ' live soon' : ' live'; };
+/* Only the squares are redrawn, so an open edit box is left alone. */
+function tick(){
+  document.querySelectorAll('.dcset.brk').forEach(el => {
+    const start = +el.dataset.s, end = +el.dataset.e, now = Date.now(), live = now >= start && now < end;
+    el.classList.toggle('live', live);
+    el.classList.toggle('soon', live && end - now <= 5*60000);
+    el.innerHTML = breakFace(start, end);
+  });
+}
+setInterval(tick, 5000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tick(); });
 function myDuty(date){
   const k = R.people.findIndex(p => p.id === R.me);
   return info(date, R.days[date] && k >= 0 ? R.days[date][k] : '');

@@ -37,6 +37,33 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .dgrid span{display:block;font-size:11.5px;color:var(--mute);font-weight:600}
 .dgrid b{font-size:16px;font-variant-numeric:tabular-nums}
 .dsrc{padding:0 14px 12px;font-size:12.5px;color:var(--mute)}
+.dc{background:var(--card);border:2px solid #b98d2c;border-radius:14px;box-shadow:var(--shadow);
+  padding:13px 14px;margin-bottom:12px}
+.dc .dwarn{margin-top:10px}
+.dcname{font-weight:800;font-size:28px;overflow-wrap:anywhere}
+.dcname.off{color:var(--red)}
+.chip{display:inline-block;border:2px solid #b98d2c;border-radius:999px;font-size:12px;padding:2px 10px;
+  margin-left:8px;vertical-align:middle}
+.dcoff{color:var(--red);font-weight:800;font-size:22px}
+.dcnote{color:var(--mute);font-size:14px;margin-top:4px}
+.dcells{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+.dc.last .dcells{margin-top:0}
+.dcells div{background:var(--bg);border-radius:10px;text-align:center;padding:6px 4px}
+.dcells span{display:block;font-size:11.5px;color:var(--mute);font-weight:600}
+.dcells b{font-size:20px;font-variant-numeric:tabular-nums}
+.dc.one{padding:0 14px}
+.dcsec{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:13px 0}
+.dcsec+.dcsec{border-top:1px solid var(--line)}
+.dct{display:block;font-weight:800;font-size:15px;line-height:20px;color:var(--mute)}
+.dcleg{font-weight:800;font-size:22px;line-height:34px;white-space:nowrap}
+.dcleg b{font-size:25px;font-variant-numeric:tabular-nums}
+.dcset{flex:none;width:54px;height:54px;display:flex;flex-direction:column;justify-content:center;
+  align-items:center;background:#b98d2c;color:#111;border-radius:11px;font-weight:800;font-size:22px;line-height:1.05}
+.dcset small{display:block;font-size:9px;letter-spacing:1px}
+.dcset.brk{box-sizing:border-box;background:none;color:var(--ink);border:2px solid #b98d2c}
+.dcset.brk.live{background:#b98d2c;color:#111}
+.dcset.brk.soon{background:var(--red);border-color:var(--red);color:#fff}
+.dcsrc{margin:0 4px 6px;text-align:center;font-size:12.5px;color:var(--mute)}
 .dwarn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 13px;font-size:13.5px;margin-top:12px}
 .lock{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:16px;margin-top:14px}
 .lock button{width:100%;min-height:48px;margin-top:10px;border:0;border-radius:10px;background:var(--red);
