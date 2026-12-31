@@ -732,12 +732,14 @@ function eventList(){
   if (!coming) return '<div class="dsum">No event list yet.</div>';
   const t = today(), end = shift(t, 30);
   const list = coming.list.filter(e => e.date >= t), shownNow = later ? list : list.filter(e => e.date <= end);
-  let day = '';
-  const cards = shownNow.map(e => {
-    const head = e.date !== day ? `<h4 class="eday">${e.date===t?'Today · ':e.date===shift(t,1)?'Tomorrow · ':''}${esc(nice(day = e.date))}</h4>` : '';
-    return `${head}<div class="job event"><h3>${EVENT_ICON[e.kind]||''} ${esc(e.title)}</h3>
+  const part = (d, o) => new Date(d+'T12:00:00').toLocaleDateString('en-GB', o);
+  /* One card a day: the date down the left, that day's events beside it. */
+  const cards = [...new Set(shownNow.map(e => e.date))].map(d => {
+    const items = shownNow.filter(e => e.date === d).map(e => `<div class="eitem"><h3>${EVENT_ICON[e.kind]||''} ${esc(e.title)}</h3>
       <div class="jmeta">${esc(e.venue)}${e.when?' · '+esc(e.when):''}</div>
-      ${e.stop?`<div class="estop">🚊 <b>${esc(e.stop)}</b>${e.busy?' · '+esc(e.busy):''}</div>`:''}</div>`;
+      ${e.stop?`<div class="estop${/very busy/i.test(e.busy||'')?' hot':''}"><b>${esc(e.stop)}</b>${e.busy?`<span>${esc(e.busy)}</span>`:''}</div>`:''}</div>`).join('');
+    const soon = d===t ? 'Today' : d===shift(t,1) ? 'Tmrw' : part(d,{month:'short'});
+    return `<div class="eday${d===t?' now':''}" aria-label="${esc(nice(d))}"><div class="ewhen"><small>${part(d,{weekday:'short'})}</small><b>${part(d,{day:'numeric'})}</b><small>${soon}</small></div><div>${items}</div></div>`;
   }).join('');
   const read = new Date(coming.read);
   return `<div class="dsum">Big events · times can change, check with control</div>
@@ -746,17 +748,17 @@ function eventList(){
     ${!later && list.length > shownNow.length ? `<button type="button" class="infobtn iwide" data-act="later">Show later events (${list.length - shownNow.length})</button>` : ''}
     <div class="dfoot">Updated ${esc(read.toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))} · Premier League home games, AO Arena, and others added by hand. Co-op Live and cup games are not included. Busy times are estimates.</div>`;
 }
-/* Codes by area, one card each. A note written "label – code" is a second code with its own button. */
+/* Codes by area, a tile each; the whole tile copies. A note written "label – code" is a second
+   code and gets its own tile. */
 function codeList(){
   const items = infoList('codes');
-  const button = (place, code, label) => `<button type="button" class="code" data-copy="${esc(code)}" aria-label="Copy ${esc(place)} ${esc(label)} code">${esc(code)}</button>`;
-  const line = x => {
+  const tile = (place, code, label) => `<button type="button" class="ktile" data-copy="${esc(code)}" aria-label="Copy ${esc(place)} ${esc(label)} code"><span>${esc(place)}${label?`<small>${esc(label)}</small>`:''}</span><b>${esc(code)}</b></button>`;
+  const both = x => {
     const extra = /^(.+?)\s+[–-]\s+(\S+)$/.exec(x.note || '');
-    return `<div class="crow"><span class="cplace">${esc(x.place)}${x.note && !extra ? `<small>${esc(x.note)}</small>` : ''}</span>${button(x.place, x.code, '')}${
-      extra ? `<span class="csub">${esc(extra[1])}</span>${button(x.place, extra[2], extra[1])}` : ''}</div>`;
+    return extra ? tile(x.place, x.code, '') + tile(x.place, extra[2], extra[1]) : tile(x.place, x.code, x.note);
   };
   return [...new Set(items.map(x => x.area || 'Other'))].map(area =>
-    `<h4 class="carea">${esc(area)}</h4><div class="job cgroup">${items.filter(x => (x.area || 'Other') === area).map(line).join('')}</div>`).join('');
+    `<h4 class="carea">${esc(area)}</h4><div class="ktiles">${items.filter(x => (x.area || 'Other') === area).map(both).join('')}</div>`).join('');
 }
 /* ---------------------------------------------------------------- depot maps */
 let maps = null, mapsNote = '', mapsBusy = false;
@@ -1221,7 +1223,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.zoom){ const w = el.querySelector('.mwrap'); zoomMap(zoom * (b.dataset.zoom > 0 ? 1.3 : 1/1.3), w.clientWidth/2, w.clientHeight/2); }
     else if (b.dataset.act === 'later'){ later = true; paint(); }
     else if (b.dataset.copy){
-      const code = b.dataset.copy, done = ok => { b.textContent = ok ? 'Copied ✓' : code; setTimeout(() => { b.textContent = code; }, 1200); };
+      const code = b.dataset.copy, at = b.querySelector('b') || b, done = ok => { at.textContent = ok ? 'Copied ✓' : code; setTimeout(() => { at.textContent = code; }, 1200); };
       if (navigator.clipboard) navigator.clipboard.writeText(code).then(() => done(true), () => done(false));
     }
     else if (b.dataset.pick){ person = b.dataset.pick; openDays = {}; paint(); }
