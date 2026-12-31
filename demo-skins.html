@@ -76,7 +76,7 @@ table{width:100%;border-collapse:collapse;text-align:center;font-variant-numeric
 <nav id="nav"></nav>
 <script>
 /* Everything here is invented: names, duties, numbers, codes and the map. */
-let skin='a', state='before', tab='duty', sub={duty:'day',team:'day',info:'events'}, profile=false, found=true;
+let skin='a', state='before', tab='duty', sub={duty:'day',team:'day',info:'events'}, profile=false, found=true, layout=1;
 try{ skin=localStorage.getItem('demo-skin')||'a'; }catch(e){}
 const $=id=>document.getElementById(id);
 const logo=(s=34,ring='#d3232f',txt='5',size=52,ink=ring)=>`<svg width="${Math.round(s*.82)}" height="${s}" viewBox="0 0 82 100" style="flex:none"><path d="M36 6Q41 1 46 6L77 45Q80 50 77 55L46 94Q41 99 36 94L5 55Q2 50 5 45Z" fill="#fff" stroke="${ring}" stroke-width="9" stroke-linejoin="round"/><text x="41" y="${50+size*.35}" text-anchor="middle" font-size="${size}" font-weight="900" font-family="Arial" fill="${ink}">${txt}</text></svg>`;
@@ -119,9 +119,33 @@ function todayEvents(){
     ${e.during&&!off?'<div style="font-size:12px;font-weight:900;margin-top:5px" class="red">During your 2nd half</div>':''}</div></div>`).join('');
 }
 /* ---------- My Duty ---------- */
+/* ---------- A and C: three layouts each. Duty number and sign on/off lead; the countdown is a chip. ---------- */
+const STATS=[['Driving %','82.2'],['Driving Time','06:04'],['Non-driving','01:19']];
+const chip=()=>{const s=STATES[state];return `<span class="pill">${s.head} ${s.big}</span>`};
+const times=(px=46)=>`<div class="row sp" style="margin-top:6px;gap:4px"><div><div class="lab">Sign on</div><div style="font-size:${px}px;font-weight:900;line-height:1.05;letter-spacing:-1px">${DUTY.on}</div></div><div class="gold" style="font-size:22px">→</div><div style="text-align:right"><div class="lab">Sign off</div><div style="font-size:${px}px;font-weight:900;line-height:1.05;letter-spacing:-1px">${DUTY.off}</div></div></div>`;
+const hero=(extra='')=>`<div class="card hi"><div class="row sp"><div class="gold" style="font-size:34px;font-weight:900;letter-spacing:1px">${DUTY.no}</div>${chip()}</div>${times()}${extra}</div>`;
+const cells=(card=true)=>`<div class="${card?'card':''}" style="${card?'padding:10px;':'margin-top:12px;'}display:grid;grid-template-columns:repeat(3,1fr);gap:7px">${STATS.map(([l,v])=>`<div style="text-align:center;padding:9px 2px;border-radius:12px;background:var(--bg);border:1px solid var(--line)"><div class="mute" style="font-size:11.5px;font-weight:800">${l}</div><div style="font-size:21px;font-weight:900;margin-top:2px">${v}</div></div>`).join('')}</div>`;
+const halfRows=()=>`<div class="card" style="padding:6px 15px">${[['1st half','09:10 – 12:31','Trafford · Set 31',1],['Meal break','00:48','Victoria',2],['2nd half','13:19 – 16:02',"St Peter's Sq · Set 12",3]].map(([l,t,w,i],n)=>`<div class="row sp" style="padding:10px 0;${n?'border-top:1px solid var(--line)':''}"><div><div class="lab ${STATES[state].at===i?'gold':''}">${l}</div><div class="mute" style="font-size:12.5px;font-weight:700">${w}</div></div><b class="mono ${i===2?'gold':''}" style="font-size:19px">${t}</b></div>`).join('')}</div>`;
+const tiles=()=>`<div class="ktiles" style="margin-bottom:12px">${[['1st half','09:10','12:31','Set 31 · Trafford',1],['2nd half','13:19','16:02',"Set 12 · St Peter's",3]].map(([l,a,z,w,i])=>`<div class="card ${STATES[state].at===i?'hi':''}" style="padding:12px"><div class="lab">${l}</div><div class="mono" style="font-size:22px;font-weight:800;margin-top:5px">${a}<br>${z}</div><div class="mute" style="font-size:12px;font-weight:700;margin-top:4px">${w}</div></div>`).join('')}</div>`;
+const timeline=()=>{const now={before:-1,driving:1,meal:2}[state],ev=DUTY.events;return `<div class="card" style="padding:18px 14px 2px">${ev.map((e,i)=>`<div class="tl ${i<now?'done':''} ${i===now?'now':''} ${i===ev.length-1?'last':''}" style="padding-bottom:14px"><time class="${i===2?'gold':''}">${e[0]}</time><b class="${i===2?'gold':''}">${e[1]}</b><small>${e[2]}</small></div>`).join('')}</div>`};
+const ring=()=>`<div class="card row" style="gap:18px"><div style="width:104px;height:104px;border-radius:50%;background:conic-gradient(var(--gold) 0 82.2%,var(--line) 0);display:flex;align-items:center;justify-content:center;flex:none"><div style="width:80px;height:80px;border-radius:50%;background:${skin==='a'?'#101318':'#171b2c'};display:flex;align-items:center;justify-content:center;flex-direction:column"><b style="font-size:21px">82.2</b><span class="lab">%</span></div></div><div style="flex:1">${STATS.slice(1).map(([l,v],i)=>`<div class="row sp" style="padding:8px 0;${i?'border-top:1px solid var(--line)':''}"><span class="mute" style="font-weight:800;font-size:13px">${l}</span><b style="font-size:22px">${v}</b></div>`).join('')}</div></div>`;
+const split=()=>`<div style="margin-top:14px"><div style="display:flex;gap:3px;height:12px"><i style="flex:364;background:var(--gold);border-radius:6px"></i><i style="flex:79;background:var(--line);border-radius:6px"></i></div><div class="row sp" style="margin-top:6px;font-size:12.5px;font-weight:800"><span class="gold">Driving 06:04 · 82.2%</span><span class="mute">Non-driving 01:19</span></div></div>`;
+/* sign on to sign off as one line: the two halves and the break in their true proportions */
+const dayBar=()=>`<div class="card"><div style="display:flex;gap:3px;height:34px;font-size:11px;font-weight:900;color:#111"><i style="flex:15;border-radius:6px;background:var(--line)"></i><i style="flex:201;border-radius:8px;background:var(--gold);font-style:normal;display:flex;align-items:center;justify-content:center">SET 31</i><i style="flex:48;border-radius:8px;border:1.5px dashed var(--gold)"></i><i style="flex:163;border-radius:8px;background:var(--gold);font-style:normal;display:flex;align-items:center;justify-content:center">SET 12</i><i style="flex:16;border-radius:6px;background:var(--line)"></i></div><div class="row sp mono" style="font-size:11.5px;font-weight:800;margin-top:6px"><span>09:10</span><span class="gold">12:31 · meal · 13:19</span><span>16:02</span></div></div>`;
+function variant(){
+  if(skin==='a'){
+    if(layout===1) return hero(`<div class="lab" style="margin-top:8px;text-align:center">paid ${DUTY.paid}</div>`)+todayEvents()+halfRows()+cells();
+    if(layout===2) return hero(cells(false))+todayEvents()+halfRows();
+    return hero()+todayEvents()+tiles()+`<div class="card row sp" style="border-style:dashed;padding:12px 15px"><span class="lab">Meal break · Victoria</span><b class="mono gold">00:48</b></div>`+ring();
+  }
+  if(layout===1) return hero()+todayEvents()+timeline()+cells();
+  if(layout===2) return hero(split())+todayEvents()+timeline();
+  return hero()+dayBar()+todayEvents()+tiles()+cells();
+}
 function dutyDay(){
   const s=STATES[state], off=state==='off';
   const strip=dayStrip();
+  if(skin!=='b'&&!off) return strip+variant();
   if(skin==='a'){
     const prog={before:0,driving:33,meal:54,off:0}[state];
     const top=`<div class="card hi"><div class="row sp"><span class="lab">${s.head}</span><span class="lab gold">${off?'Rest day':DUTY.no}</span></div>
@@ -134,7 +158,7 @@ function dutyDay(){
   if(skin==='b'){
     const rows=[['08:55','Sign on · Trafford','',-1],['09:10','Take set 31','1st',1],['12:31','Relieved · Victoria','',9],['12:31','Meal break','48 min',2],['13:19','Take set 12','2nd',3],['16:02','Back to depot','',4],['16:18','Sign off','',5]];
     return strip+`<div class="card"><div class="row sp"><div><div class="lab">${s.head}</div><div style="font-size:50px;font-weight:900;line-height:1.1">${s.big}</div><div class="mute" style="font-weight:800;font-size:13px">${s.note}</div></div>${logo(58)}</div></div>
-     ${todayEvents()}${off?`<div class="card" style="text-align:center"><div class="red" style="font-size:54px;font-weight:900">RD</div><b>Rest day</b></div>`:`<div class="card"><div class="bar"><span>${DUTY.no} · ${DUTY.on}–${DUTY.off}</span><span style="color:#f4c14a">PAID ${DUTY.paid}</span></div>${rows.map(([t,n,x,i])=>`<div class="row" style="padding:11px 8px;margin:0 -15px;border-top:1px solid var(--line);${s.at===i?'background:#f0b93c':''}"><b class="mono" style="font-size:20px;min-width:72px;padding-left:6px">${t}</b><b>${n}</b><small style="margin-left:auto;font-weight:800;padding-right:6px">${s.at===i?'NOW':x}</small></div>`).join('')}</div>`}`;
+     ${todayEvents()}${off?`<div class="card" style="text-align:center"><div class="red" style="font-size:54px;font-weight:900">RD</div><b>Rest day</b></div>`:`<div class="card"><div class="bar"><span>${DUTY.no} · ${DUTY.on}–${DUTY.off}</span><span style="color:#f4c14a">PAID ${DUTY.paid}</span></div>${rows.map(([t,n,x,i])=>`<div class="row" style="padding:11px 8px;margin:0 -15px;border-top:1px solid var(--line);${s.at===i?'background:#f0b93c':''}"><b class="mono" style="font-size:20px;min-width:72px;padding-left:6px">${t}</b><b>${n}</b><small style="margin-left:auto;font-weight:800;padding-right:6px">${s.at===i?'NOW':x}</small></div>`).join('')}</div>${cells()}`}`;
   }
   const ev=DUTY.events, now={before:-1,driving:1,meal:2,off:null}[state];
   return strip+`<div class="card hi row sp"><div><div class="lab">${s.head}</div><div class="mono gold" style="font-size:36px;font-weight:700">${s.big}</div></div><div style="text-align:right;max-width:55%"><b>${off?'Rest day':DUTY.no}</b><div class="mute" style="font-size:12.5px;font-weight:700">${s.note}</div></div></div>
@@ -216,7 +240,7 @@ const ICON={duty:'<path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4"/>',team:'<circle 
 const TITLE={duty:'My Duty',team:'HK Team',codes:'Codes',info:'Info'};
 function paint(){
   document.body.className=skin;
-  $('ctl').innerHTML=`<div>${[['a','A · Cockpit'],['b','B · Signboard'],['c','C · Timeline']].map(([k,l])=>`<button data-skin="${k}" class="${k===skin?'on':''}">${l}</button>`).join('')}</div><div>${Object.entries(STATES).map(([k,s])=>`<button data-state="${k}" class="${k===state?'on':''}">${s.label}</button>`).join('')}</div>`;
+  $('ctl').innerHTML=`<div>${[['a','A · Cockpit'],['c','C · Timeline'],['b','B · Signboard']].map(([k,l])=>`<button data-skin="${k}" class="${k===skin?'on':''}">${l}</button>`).join('')}</div>${skin!=='b'?`<div>${[1,2,3].map(n=>`<button data-layout="${n}" class="${n===layout?'on':''}">My Duty ${skin.toUpperCase()}${n}</button>`).join('')}</div>`:''}<div>${Object.entries(STATES).map(([k,s])=>`<button data-state="${k}" class="${k===state?'on':''}">${s.label}</button>`).join('')}</div>`;
   let body;
   if(profile) body=me();
   else if(tab==='duty') body=seg([['day','Day'],['list','List']],sub.duty,'sub')+(sub.duty==='day'?dutyDay():dutyList());
@@ -231,6 +255,7 @@ document.addEventListener('click',e=>{
   const d=b.dataset;
   if(d.skin){skin=d.skin; try{localStorage.setItem('demo-skin',skin)}catch(x){}}
   else if(d.state) state=d.state;
+  else if(d.layout){layout=+d.layout; tab='duty'; sub.duty='day'; profile=false}
   else if(d.tab){tab=d.tab; profile=false; window.scrollTo(0,0)}
   else if(d.sub){sub[tab]=d.sub; window.scrollTo(0,0)}
   else if(d.me){profile=d.me==='1'; window.scrollTo(0,0)}
