@@ -245,7 +245,7 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 #profile .calbtns button{padding:0 4px;font-size:14px;white-space:nowrap;background:var(--bg)}
 #profile h4{margin:14px 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 #profile .calhint{margin:0 0 8px;font-size:13px;color:var(--mute)}
-.calprev{border-left:5px solid #1a73e8;background:var(--bg);border-radius:8px;padding:10px 12px;font-size:14px;overflow-wrap:anywhere}
+.calprev{border:2px solid #b98d2c;background:var(--bg);border-radius:8px;padding:10px 12px;font-size:14px;overflow-wrap:anywhere}
 .calprev>b{font-size:17px}
 .calprev .n{margin-top:8px}
 .calchip,.caltick{display:inline-flex;align-items:center;gap:6px;background:var(--bg);color:var(--ink);border:2px solid var(--line);font-weight:700;font-size:14px;cursor:pointer}
@@ -256,7 +256,7 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .caltick i{font-style:normal;width:18px;height:18px;line-height:18px;border-radius:5px;border:2px solid var(--line);color:#fff;font-size:12px;text-align:center;box-sizing:content-box}
 .caltick.on i{background:var(--red);border-color:var(--red)}
 #profile .mbtns button.calsave{background:var(--red);border-color:var(--red);color:#fff}
-.calmine{border-left:5px solid #1a73e8;background:var(--bg);border-radius:8px;padding:10px 8px 2px}
+.calmine{border:2px solid #b98d2c;background:var(--bg);border-radius:8px;padding:10px 8px 2px}
 .calmine .calchip{border-style:dashed;border-radius:10px}
 .calmine .calchip.on{border-style:solid}
 .calmove{display:flex;gap:8px;margin-top:8px}
@@ -266,3 +266,7 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .calsyms{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 .calsym{font-size:18px}
 .sheet .card{overscroll-behavior:contain}
+#profile .card.calpage{border:2px solid #b98d2c;border-bottom:0}
+.calx{position:sticky;top:0;z-index:2;display:block;margin:-10px -8px -30px auto;width:40px;height:40px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:800;font-size:16px;cursor:pointer}
+#profile input.caltext{margin-top:8px}
+#profile .calpage .mbtns{margin-top:10px}

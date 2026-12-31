@@ -520,8 +520,9 @@ function dutyEntry_(body, date, code, opt) {
   const span = (a, b) => a && b ? a + '>>' + b : '', sets = [c[3], c[5]].filter(Boolean).join('/');
   const part = {code: name, on: on, off: off, mbloc: c[4], paid: c[2], h1: span(c[6], c[7]), mb: span(c[7], c[8]),
     h2: span(c[8], c[9]), sets: sets ? 'Set ' + sets : ''};
-  const symbol = k => CAL_SYMBOLS.indexOf(k) >= 0;
-  const title = want.title.some(k => part[k]) ? calJoin(want.title.map(k => symbol(k) ? k : part[k])) : name;
+  const piece = k => k.indexOf('text:') === 0 ? k.slice(5) : CAL_SYMBOLS.indexOf(k) >= 0 ? k : part[k];
+  const own = k => part[k] || (k.indexOf('text:') === 0 && k.slice(5));      // more than symbols alone
+  const title = want.title.some(own) ? calJoin(want.title.map(piece)) : name;
   const has = k => want.notes.indexOf(k) >= 0, notes = [], left = [];
   const set = n => !n || !has('sets') ? '' : ' · set ' + n;
   if (v) {
@@ -668,8 +669,10 @@ function gcalJoin_(q) {
 function gcalOptions_(q) {
   assertWriter_();
   const pick = (list, all) => (Array.isArray(list) ? list : []).filter((k, i) => all.indexOf(k) >= 0 && list.indexOf(k) === i);
-  const title = (Array.isArray(q.title) ? q.title : []).filter((k, i) => CAL_SYMBOLS.indexOf(k) >= 0 ||
-    (CAL_PARTS.indexOf(k) >= 0 && q.title.indexOf(k) === i)).slice(0, 30);     // symbols may repeat
+  const tidy = k => String(k).indexOf('text:') === 0 ? 'text:' + String(k).slice(5).replace(/\s+/g, ' ').trim().slice(0, 40) : k;
+  const title = (Array.isArray(q.title) ? q.title : []).map(tidy).filter((k, i) => CAL_SYMBOLS.indexOf(k) >= 0 ||
+    (String(k).indexOf('text:') === 0 && k.length > 5) ||
+    (CAL_PARTS.indexOf(k) >= 0 && q.title.indexOf(k) === i)).slice(0, 30);     // symbols and texts may repeat
   prop_().setProperty('calopt_' + q.who, JSON.stringify({title: title, notes: pick(q.notes, CAL_NOTES)}));
   return gcalStatus_(q);
 }
