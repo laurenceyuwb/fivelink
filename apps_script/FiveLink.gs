@@ -39,6 +39,7 @@ function doPost(e) {
     else if (q.op === 'admin') out = admin_(q);
     else if (!logins_()[q.who] || q.token !== token_(q.who)) out = {error: 'Please log in again.', login: true};
     else if (q.op === 'seen') out = locked_(() => seen_(q));
+    else if (q.op === 'live') out = live_(q);
     else if (q.op === 'password') out = locked_(() => password_(q));
     else if (q.op === 'day') out = day_(q);
     else if (q.op === 'calendar') out = gcalStatus_(q);
@@ -67,6 +68,36 @@ function locked_(fn) {
 function assertWriter_() {
   if (Session.getEffectiveUser().getEmail().toLowerCase() !== WRITER)
     throw new Error('Nothing written: this script must be run by ' + WRITER + '.');
+}
+
+/* ---------- Live arrivals: a test, for the owner only ----------
+   TfGM issues no new API keys, so one stop's public departures page is read when somebody is
+   looking at it, and kept 30 seconds. If TfGM refuses, we say so and stop: no working round it. */
+const LIVE_PAGE = 'https://tfgm.com/travel-updates/live-departures/tram/';
+function live_(q) {
+  if (q.who !== OWNER) return {error: 'Not allowed.'};
+  const stop = String(q.stop || '');
+  if (!/^[a-z0-9-]{2,60}-tram$/.test(stop)) return {error: 'Unknown stop.'};
+  const cache = CacheService.getScriptCache(), kept = cache.get('live_' + stop);
+  if (kept) return JSON.parse(kept);
+  const r = UrlFetchApp.fetch(LIVE_PAGE + stop, {muteHttpExceptions: true});
+  const code = r.getResponseCode();
+  const out = code === 200 ? departures_(r.getContentText('UTF-8'))
+    : {error: code === 403 ? 'TfGM refused the request.' : 'TfGM answered ' + code + '.'};
+  if (!out.error) out.read = new Date().toISOString();
+  cache.put('live_' + stop, JSON.stringify(out), 30);
+  return out;
+}
+function departures_(html) {
+  const at = html.indexOf('aria-label="live departures"');
+  if (at < 0) return {error: 'The TfGM page has changed, so it cannot be read.'};
+  const text = s => s.replace(/<[^>]+>/g, '').replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(n)).replace(/&amp;/g, '&').trim();
+  const rows = html.slice(at, html.indexOf('</section>', at)).split('data-testid="departure-row"').slice(1).map(row => {
+    const to = /<h3[^>]*>([\s\S]*?)<\/h3>/.exec(row), p = row.match(/<p[^>]*>[\s\S]*?<\/p>/g) || [];
+    return to && p.length ? {to: text(to[1]), tram: p.length > 1 ? text(p[0]) : '', due: text(p[p.length - 1])} : null;
+  }).filter(Boolean);
+  return {rows: rows};
 }
 
 /* ---------- login ---------- */
