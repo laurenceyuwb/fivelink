@@ -43,6 +43,11 @@ function setupPublish() {
   if (NOTIFY.toLowerCase() !== WRITER) ss.addEditor(NOTIFY);
   ScriptApp.getProjectTriggers().filter(x => x.getHandlerFunction() === 'publish').forEach(x => ScriptApp.deleteTrigger(x));
   ScriptApp.newTrigger('publish').timeBased().everyMinutes(15).create();
+  /* triggers belong to whoever made them, so a new owner needs the Log's one again */
+  if (SpreadsheetApp.openById(TEAM_SHEET).getSheetByName(LOG)) {
+    ScriptApp.getProjectTriggers().filter(x => x.getHandlerFunction() === 'logEdited').forEach(x => ScriptApp.deleteTrigger(x));
+    ScriptApp.newTrigger('logEdited').forSpreadsheet(TEAM_SHEET).onEdit().create();
+  }
   DriveApp.getFileById(MY_SHEET).getLastUpdated();               // asks for the Drive permission now
   const gh = github_('get', '/git/ref/heads/data');              // ... and checks the GitHub token
   Logger.log(gh ? 'Ready. GitHub token works.' : 'GitHub token is missing or cannot see the repository.');
