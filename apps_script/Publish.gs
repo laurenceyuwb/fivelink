@@ -426,7 +426,7 @@ function cardFor_(body, date, duty) {
   body.base.forEach(b => { if (b.from <= date) ver = b; });
   return (ver && ver.cards[duty]) || null;
 }
-const calName_ = who => 'fivelink ' + who + ' Cal';
+const calName_ = who => 'fivelink ' + who + ' Work Schedule';
 const ICS_ZONE = ['BEGIN:VTIMEZONE', 'TZID:Europe/London',
   'BEGIN:DAYLIGHT', 'DTSTART:19700329T010000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'TZOFFSETFROM:+0000', 'TZOFFSETTO:+0100', 'END:DAYLIGHT',
   'BEGIN:STANDARD', 'DTSTART:19701025T020000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0000', 'END:STANDARD',
