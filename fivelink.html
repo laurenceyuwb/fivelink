@@ -272,34 +272,6 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .dgrid span{display:block;font-size:11.5px;color:var(--mute);font-weight:600}
 .dgrid b{font-size:16px;font-variant-numeric:tabular-nums}
 .dsrc{padding:0 14px 12px;font-size:12.5px;color:var(--mute)}
-.dc{background:var(--card);border:2px solid #b98d2c;border-radius:14px;box-shadow:var(--shadow);
-  padding:13px 14px;margin-bottom:12px}
-.dc .dwarn{margin-top:10px}
-.dcname{font-weight:800;font-size:28px;overflow-wrap:anywhere}
-.dcname.off{color:var(--red)}
-.chip{display:inline-block;border:2px solid #b98d2c;border-radius:999px;font-size:12px;padding:2px 10px;
-  margin-left:8px;vertical-align:middle}
-.dcoff{color:var(--red);font-weight:800;font-size:22px}
-.dcnote{color:var(--mute);font-size:14px;margin-top:4px}
-.dcells{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
-.dc.last .dcells{margin-top:0}
-.dcells div{background:var(--bg);border-radius:10px;text-align:center;padding:6px 4px}
-.dcells span{display:block;font-size:11.5px;color:var(--mute);font-weight:600}
-.dcells b{font-size:20px;font-variant-numeric:tabular-nums}
-.dct{display:block;font-weight:800;color:var(--mute);margin-bottom:6px}
-.dctop{display:flex;justify-content:space-between;align-items:center}
-.dcset{background:#b98d2c;color:#111;border-radius:11px;text-align:center;min-width:54px;padding:4px 8px;
-  font-weight:800;font-size:22px;line-height:1.1}
-.dcset small{display:block;font-size:9px;letter-spacing:1px}
-.dcleg{margin-top:4px}
-.dcleg b{display:inline-block;min-width:66px;font-size:19px;font-variant-numeric:tabular-nums}
-.dcrow{display:grid;grid-template-columns:66px 22px 1fr;align-items:center}
-.dcrow b{font-size:19px;font-variant-numeric:tabular-nums}
-.dcdot{width:12px;height:12px;border-radius:50%;background:#b98d2c;margin-left:3px}
-.dcrow.mid{min-height:46px}
-.dcline{align-self:stretch;margin-left:8px;border-left:2px dashed #b98d2c}
-.dcbreak{display:inline-block;background:var(--bg);border-radius:10px;padding:5px 12px;font-size:14.5px;font-weight:700}
-.dcsrc{margin:0 4px 6px;text-align:center;font-size:12.5px;color:var(--mute)}
 .dwarn{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 13px;font-size:13.5px;margin-top:12px}
 .lock{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:16px;margin-top:14px}
 .lock button{width:100%;min-height:48px;margin-top:10px;border:0;border-radius:10px;background:var(--red);
@@ -2190,31 +2162,8 @@ function lookResult(){
   const mine = myDuty(lookDate);
   return found.map(i => versus(mine, i) + `<div style="margin-top:12px">${dutyCard(i)}</div>`).join('');
 }
-/* One duty as cards: summary, first half, meal break, second half, driving figures. */
 function dutyCard(i){
-  const d = i.d, box = (body, cls) => `<div class="dc${cls?' '+cls:''}">${body}</div>`;
-  const cells = list => `<div class="dcells">${list.map(([k,v]) => `<div><span>${k}</span><b>${esc(v||'—')}</b></div>`).join('')}</div>`;
-  const special = !!d && /^Special card/.test(d.src);
-  const head = box(`<div class="dcname${i.kind==='off'?' off':''}">${esc(i.code)}${special?'<span class="chip">Special card</span>':''}</div>${
-    i.kind==='off' ? '<div class="dcoff">Off</div>' : ''}${
-    i.note ? `<div class="dcnote">${esc(i.note)}</div>` : ''}${
-    d ? cells([['Sign On',d.on],['Sign Off',d.off],['Paid',d.paid]]) : ''}${
-    d && d.warn ? `<div class="dwarn">${esc(d.warn)}</div>` : ''}`);
-  if (!d) return head;
-  const half = (title, set, from, to) => !from && !to ? '' : box(`<div class="dctop"><span class="dct">${title}</span>${
-    set ? `<div class="dcset"><small>SET</small>${esc(set)}</div>` : ''}</div>
-    <div class="dcleg"><b>${esc(from||'—')}</b>Start</div><div class="dcleg"><b>${esc(to||'—')}</b>Finish</div>`);
-  const both = d.h1f && d.h2s, at = (d.mbLoc||'').split('>').map(x => x.trim()).filter(Boolean);
-  /* the break itself is what the duty spans but does not pay */
-  const [on, off, paid] = [d.on, d.off, d.paid].map(mins);
-  const rest = on===null || off===null || paid===null ? 0 : (off - on + 1440) % 1440 - paid;
-  const stop = (time, place) => `<div class="dcrow"><b>${esc(time)}</b><i class="dcdot"></i><span>${esc(place||'')}</span></div>`;
-  const meal = !both ? '' : box(`<div class="dct">Meal break${d.mbLoc?` (${esc(d.mbLoc)})`:''}</div>${
-    stop(d.h1f, at[0])}<div class="dcrow mid"><span></span><i class="dcline"></i><span>${
-    rest>0 && rest<=90 ? `<span class="dcbreak">Break ${hm(rest)}</span>` : ''}</span></div>${stop(d.h2s, at[at.length-1])}`);
-  return head + half(both?'First half':'Driving', d.set1, d.h1s, d.h1f) + meal + half('Second half', d.set2, d.h2s, d.h2f) +
-    (d.drive || d.dt || d.ndt ? box(cells([['Driving %',d.drive],['Driving Time',d.dt],['Non-driving',d.ndt]]), 'last') : '') +
-    `<div class="dcsrc">${esc(d.src)}${d.printed?` · printed as ${esc(d.printed)}`:''}</div>`;
+  return `<div class="drow"><div class="dhead"><span class="dcode${i.kind==='off'?' off':''}">${esc(i.code)}</span>${times(i)}</div>${grid(i)}</div>`;
 }
 function myDuty(date){
   const k = R.people.findIndex(p => p.id === R.me);
