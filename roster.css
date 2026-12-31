@@ -307,3 +307,4 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .ktile small{display:block;font-size:12.5px;font-weight:700;color:var(--mute)}
 .ktile b{font:900 25px/1.2 ui-monospace,Menlo,monospace;letter-spacing:1px;color:#b98d2c;white-space:nowrap}
 #view-info .dbar{border:2px solid #b98d2c;border-radius:20px}
+#view-info .dbar .dmode button.on{background:#b98d2c;color:#111}
