@@ -701,7 +701,7 @@ function jobsView(){
   const left = d => Math.round((new Date(d+'T12:00:00') - new Date(t+'T12:00:00')) / 864e5);
   const cards = list.map(x => {
     const n = left(x.deadline), who = (/\((.+)\)/.exec(x.company)||[])[1] || x.company;
-    return `<div class="job"><div class="jtags"><span>${esc(who)}</span>${x.new?'<span class="new">New</span>':''}</div>
+    return `<div class="job"><div class="jtags"><span>${esc(who)}</span>${x.new && j.scanned===t?'<span class="new">New</span>':''}</div>
       <h3>${esc(x.title)}</h3>
       <div class="jmeta">${esc(x.location)} · ${esc(x.salary)}</div>
       <div class="jmeta">Closes <b>${esc(nice(x.deadline))}</b> · ${n===0?'today':n===1?'tomorrow':n+' days left'}</div>
