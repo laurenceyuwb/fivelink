@@ -270,3 +270,5 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .calx{position:sticky;top:0;z-index:2;display:block;margin:-10px -8px -30px auto;width:40px;height:40px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:800;font-size:16px;cursor:pointer}
 #profile input.caltext{margin-top:8px}
 #profile .calpage .mbtns{margin-top:10px}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(84px + env(safe-area-inset-bottom));z-index:80;max-width:520px;margin:0 auto;
+  background:var(--card);color:var(--ink);border:2px solid #b98d2c;border-radius:12px;padding:13px 14px;font-weight:700;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.35)}

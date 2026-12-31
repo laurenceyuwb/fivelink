@@ -836,6 +836,12 @@ function infoView(){
 }
 /* ---------------------------------------------------------------- profile */
 let asking = null;          // {who} while the profile sheet is open
+/* A line that says something was done, then goes. */
+function toast(text){
+  const old = document.querySelector('.toast'); if (old) old.remove();
+  const el = document.createElement('div'); el.className = 'toast'; el.setAttribute('role','status'); el.textContent = text;
+  document.body.append(el); setTimeout(() => el.remove(), 4000);
+}
 /* While the sheet is up the page behind it is pinned, or a swipe past its end drags the page. */
 let pinned = null;
 function pinPage(on){
@@ -974,9 +980,7 @@ function calOptions(c){
     <h4>Notes (inside the entry)</h4><div>${ticks}</div>
     <button type="button" class="chpw" data-p="calhelp">How to see it on your phone</button>
     ${c.error ? `<div class="dwarn">${esc(c.error)}</div>` : ''}
-    ${c.saved ? '<p class="calhint">Saved. Your calendar changes within about 30 minutes.</p>' : ''}
-    <div class="mbtns">${c.saved ? '<button type="button" class="calsave" data-p="close">Done</button>'
-      : `<button type="button" data-p="back">Back</button><button type="button" class="calsave" data-p="calsave" ${c.busy?'disabled':''}>${c.busy?'Saving…':'Save'}</button>`}</div>`;
+    <div class="mbtns"><button type="button" data-p="back">Back</button><button type="button" class="calsave" data-p="calsave" ${c.busy?'disabled':''}>${c.busy?'Saving…':'Save'}</button></div>`;
 }
 function calBody(c){
   const back = '<button type="button" data-p="back">Back</button>';
@@ -1008,7 +1012,8 @@ async function calCall(op, extra){
   else {
     calKeep(out);
     if (op === 'calendarLeave') asking = {who:null};
-    else Object.assign(c, {email:out.email, name:out.name, saved:op === 'calendarOptions'});
+    else if (op === 'calendarOptions'){ asking = null; toast('Saved – your calendar updates within about 30 minutes.'); }
+    else Object.assign(c, {email:out.email, name:out.name});
   }
   paintProfile();
 }
@@ -1091,7 +1096,7 @@ $('profile').addEventListener('click', e => {
       const where = at == null ? c.title.length : at + 1;
       c.title.splice(where, 0, b.dataset.add); if (at != null || isText(b.dataset.add)) c.at = where;
     }
-    c.saved = false; paintProfile();
+    paintProfile();
     if (b.dataset.add === 'text:'){                   // straight to the keyboard
       const input = $('profile').querySelector('.caltext');
       if (input){ input.focus(); input.scrollIntoView({block:'center'}); }
@@ -1109,8 +1114,6 @@ $('profile').addEventListener('input', e => {
   c.title[c.at] = 'text:' + e.target.value;
   box.querySelector(`[data-at="${c.at}"]`).textContent = e.target.value || 'Text';
   box.querySelector('.calprev').outerHTML = calPreview(c);
-  if (c.saved){ c.saved = false; const at = e.target.selectionStart; paintProfile();
-    const again = box.querySelector('.caltext'); again.focus(); again.setSelectionRange(at, at); }
 });
 $('profile').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('caltext')) e.target.blur(); });
 $('profile').addEventListener('submit', async e => {
