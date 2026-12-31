@@ -241,3 +241,18 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .wknav button{aspect-ratio:1;min-height:0;padding:0;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
 .wknav small{font-size:10px}
 .wknav b{font-size:16px;line-height:1.15}
+#profile .calbtns{margin-top:16px}
+#profile .calbtns button{padding:0 4px;font-size:14px;white-space:nowrap;background:var(--bg)}
+#profile h4{margin:14px 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
+#profile .calhint{margin:0 0 8px;font-size:13px;color:var(--mute)}
+.calprev{border-left:5px solid #1a73e8;background:var(--bg);border-radius:8px;padding:10px 12px;font-size:14px;overflow-wrap:anywhere}
+.calprev>b{font-size:17px}
+.calprev .n{margin-top:8px}
+.calchip,.caltick{display:inline-flex;align-items:center;gap:6px;background:var(--bg);color:var(--ink);border:2px solid var(--line);font-weight:700;font-size:14px;cursor:pointer}
+.calchip{border-radius:999px;padding:6px 12px;margin:0 6px 8px 0;min-height:36px}
+.calchip.on{border-color:var(--red)}
+.calchip i{font-style:normal;background:var(--red);color:#fff;border-radius:50%;width:18px;height:18px;font-size:11px;line-height:18px;text-align:center}
+.caltick{width:48%;vertical-align:top;text-align:left;line-height:1.2;margin:0 1% 8px;border-radius:10px;padding:8px 10px;min-height:42px}
+.caltick i{font-style:normal;width:18px;height:18px;line-height:18px;border-radius:5px;border:2px solid var(--line);color:#fff;font-size:12px;text-align:center;box-sizing:content-box}
+.caltick.on i{background:var(--red);border-color:var(--red)}
+#profile .mbtns button.calsave{background:var(--red);border-color:var(--red);color:#fff}

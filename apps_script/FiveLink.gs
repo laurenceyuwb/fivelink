@@ -44,6 +44,7 @@ function doPost(e) {
     else if (q.op === 'calendar') out = gcalStatus_(q);
     else if (q.op === 'calendarJoin') out = locked_(() => gcalJoin_(q));
     else if (q.op === 'calendarLeave') out = locked_(() => gcalLeave_(q));
+    else if (q.op === 'calendarOptions') out = locked_(() => gcalOptions_(q));
     else if (q.op === 'save') out = locked_(() => save_(q));
     else if (q.op === 'range') out = range_(q);
     else if (q.op === 'saveMany') out = locked_(() => ({results: apply_(q.who, (q.items || []).slice(0, 400))}));

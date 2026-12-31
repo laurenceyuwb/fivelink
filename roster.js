@@ -837,8 +837,13 @@ function paintProfile(error){
   const who = asking.who;
   const list = R ? R.people.map(p => p.id) : names;
   const choosing = !API && R && R.profiles && !R.me;          // without a login, a first choice cannot be skipped
-  const change = API && session && R && !who
-    ? '<button type="button" class="chpw" data-p="gcal">Add my duties to Google Calendar</button><button type="button" class="chpw" data-p="change">Change my password</button>' : '';
+  const signed = API && session && R;
+  const kept = signed ? calKept() : null;
+  const calendar = kept && kept.email
+    ? '<div class="mbtns calbtns"><button type="button" data-p="calstop">Unlink calendar</button><button type="button" data-p="calopt">Customise calendar</button></div>'
+    : '<button type="button" class="chpw" data-p="gcal">Add my duties to Google Calendar</button>';
+  const change = signed && !who
+    ? calendar + '<button type="button" class="chpw" data-p="change">Change my password</button>' : '';
   const foot = who || asking.change || asking.done || asking.cal ? '' : `${change}<div class="mbtns pfoot">${choosing ? '' : '<button type="button" data-p="close">Cancel</button>'}${
     R ? '<button type="button" data-p="logout">Logout</button>' : ''}</div>`;
   let body;
@@ -857,16 +862,79 @@ function paintProfile(error){
       ${error?`<div class="dwarn">${esc(error)}</div>`:''}
       <div class="mbtns"><button type="button" data-p="back">Back</button><button type="submit" ${asking.busy?'disabled':''}>${
         asking.busy?'Checking…':API?'Log in':'Switch'}</button></div></form>`;
-  else body = `<p>${R && R.me && (!API || session)?`You are <b>${esc(R.me)}</b>. Tap another name to switch.`:'Who are you?'}</p>
+  else if (signed) body = `<p>You are <b>${esc(session.who)}</b>. To change driver, log out and log in again.</p>`;
+  else body = `<p>${R && R.me && !API?`You are <b>${esc(R.me)}</b>. Tap another name to switch.`:'Who are you?'}</p>
       ${error?`<div class="dwarn">${esc(error)}</div>`:''}
       <div class="plist">${list.map(id => `<button data-who="${esc(id)}" class="${R && id===R.me?'on':''}">${esc(id)}</button>`).join('')}</div>`;
-  box.innerHTML = `<div class="card"><h3>Profile</h3>${body}${foot}</div>`;
+  const was = box.firstElementChild ? box.firstElementChild.scrollTop : 0;
+  const title = asking.cal && asking.cal.page === 'opt' ? 'Calendar display' : 'Profile';
+  box.innerHTML = `<div class="card"><h3>${title}</h3>${body}${foot}</div>`;
+  box.firstElementChild.scrollTop = was;
 }
 /* Google Calendar: the driver gives an address, the script shares their own calendar with it. */
+const calKept = () => {
+  const k = JSON.parse(store.get('fivelink-cal') || 'null');
+  return k && session && k.who === session.who ? k : null;
+};
+const calKeep = out => store.set('fivelink-cal', JSON.stringify({who:session.who, email:out.email, name:out.name, opt:out.opt}));
+/* Ask the script quietly, so the sheet shows the right buttons. */
+async function calStatus(){
+  let out;
+  try{ out = await call({op:'calendar', who:session.who, token:session.token}); }
+  catch(e){ return; }
+  if (out.login) return expired();
+  if (out.error) return;
+  calKeep(out);
+  if (asking && !asking.who && !asking.cal && !asking.change && !asking.done) paintProfile();
+}
+const CAL_PARTS = [['code','Duty code'],['on','Sign on'],['off','Sign off'],['mbloc','Meal location'],['paid','Paid hours'],
+  ['h1','First half'],['mb','Meal break'],['h2','Second half'],['sets','Set numbers']];
+const CAL_NOTES = ['paid','h1','mb','h2','sets','mbloc'];
+/* The next duty with a card, to show what the choice looks like (made-up times if there is none). */
+function calSample(){
+  const k = R.people.findIndex(p => p.id === session.who);
+  for (const date of Object.keys(R.days).filter(d => d >= today()).sort()){
+    const i = info(date, R.days[date][k]);
+    if (i.d && i.d.h1f) return {code:i.code, date, d:i.d};
+  }
+  return {code:'QR0000', date:today(), d:{on:'06:00', off:'14:00', paid:'07:30', set1:'1', mbLoc:'VIC > QRD', set2:'2',
+    h1s:'06:15', h1f:'10:00', h2s:'11:00', h2f:'13:55'}};
+}
+/* The same wording as dutyEntry_ in apps_script/Publish.gs. */
+function calPreview(c){
+  const s = calSample(), d = s.d, has = k => c.notes.includes(k);
+  const span = (a, b) => a && b ? `${a}>>${b}` : '', sets = [d.set1, d.set2].filter(Boolean).join('/');
+  const part = {code:s.code, on:d.on, off:d.off, mbloc:d.mbLoc, paid:d.paid, h1:span(d.h1s, d.h1f), mb:span(d.h1f, d.h2s),
+    h2:span(d.h2s, d.h2f), sets:sets ? `Set ${sets}` : ''};
+  const set = n => !n || !has('sets') ? '' : ` · set ${n}`, notes = [], left = [];
+  if (has('paid') && d.paid) notes.push(`Paid ${d.paid}`);
+  if (has('h1') && d.h1f) notes.push(`First half ${d.h1s} >> ${d.h1f}${set(d.set1)}`); else if (d.set1) left.push(d.set1);
+  if (has('mb') && d.h1f && d.h2s) notes.push(`Meal break ${d.h1f} >> ${d.h2s}${has('mbloc') && d.mbLoc ? ` (${d.mbLoc})` : ''}`);
+  else if (has('mbloc') && d.mbLoc) notes.push(`Meal location ${d.mbLoc}`);
+  if (has('h2') && d.h2s) notes.push(`Second half ${d.h2s} >> ${d.h2f}${set(d.set2)}`); else if (d.set2) left.push(d.set2);
+  if (has('sets') && left.length) notes.push(`Set ${left.join(' / ')}`);
+  const day = new Date(s.date + 'T12:00:00').toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short'});
+  return `<div class="calprev"><b>${esc(c.title.map(k => part[k]).filter(Boolean).join(' ') || s.code)}</b>
+    <div>${esc(day)} · ${esc(d.on)} – ${esc(d.off)}</div>${notes.length ? `<div class="n">${notes.map(esc).join('<br>')}</div>` : ''}</div>`;
+}
+function calOptions(c){
+  const chips = CAL_PARTS.map(([k, l]) => { const n = c.title.indexOf(k) + 1;
+    return `<button type="button" class="calchip${n?' on':''}" data-part="${k}" aria-pressed="${!!n}">${n?`<i>${n}</i>`:''}${l}</button>`; }).join('');
+  const ticks = CAL_NOTES.map(k => `<button type="button" class="caltick${c.notes.includes(k)?' on':''}" data-note="${k}" aria-pressed="${c.notes.includes(k)}"><i>${
+    c.notes.includes(k)?'✓':''}</i>${CAL_PARTS.find(p => p[0] === k)[1]}</button>`).join('');
+  return `<h4>Preview</h4>${calPreview(c)}
+    <h4>Title</h4><p class="calhint">Tap in the order you want. A space goes between each.</p><div>${chips}</div>
+    <h4>Notes (inside the entry)</h4><div>${ticks}</div>
+    <button type="button" class="chpw" data-p="calhelp">How to see it on your phone</button>
+    ${c.error ? `<div class="dwarn">${esc(c.error)}</div>` : ''}
+    ${c.saved ? '<p class="calhint">Saved. Your calendar changes within about 30 minutes.</p>' : ''}
+    <div class="mbtns"><button type="button" data-p="back">Back</button><button type="button" class="calsave" data-p="calsave" ${c.busy?'disabled':''}>${c.busy?'Saving…':'Save'}</button></div>`;
+}
 function calBody(c){
   const back = '<button type="button" data-p="back">Back</button>';
   const err = c.error ? `<div class="dwarn">${esc(c.error)}</div>` : '';
   if (c.loading) return `<p>Checking…</p><div class="mbtns">${back}</div>`;
+  if (c.page === 'opt') return calOptions(c);
   if (c.email) return `<p><b>${esc(c.name)}</b> is shared with <b>${esc(c.email)}</b>.</p>
     <ol class="calhelp"><li>Open the email from Google at that address and tap <b>Add this calendar</b>.</li>
     <li><b>${esc(c.name)}</b> appears under <b>Other calendars</b>. Duties fill in within about 30 minutes.</li>
@@ -874,7 +942,7 @@ function calBody(c){
       Then open <a href="https://calendar.google.com/calendar/syncselect" target="_blank" rel="noopener noreferrer">calendar.google.com/calendar/syncselect</a>,
       tick <b>${esc(c.name)}</b> and Save.</li>
     <li><b>Android:</b> Google Calendar app → ☰ → tick <b>${esc(c.name)}</b>.</li></ol>
-    ${err}<div class="mbtns">${back}<button type="button" data-p="calstop" ${c.busy?'disabled':''}>Stop sharing</button></div>`;
+    ${err}<div class="mbtns">${back}</div>`;
   return `<form><p>Your Google account email. Your duties are shared to it as a calendar you can read.</p>
     <input type="email" name="email" value="${esc(c.typed||'')}" placeholder="name@gmail.com" aria-label="Email" autocapitalize="off" autocorrect="off" autocomplete="email">
     ${err}<div class="mbtns">${back}<button type="submit" ${c.busy?'disabled':''}>${c.busy?'Sharing…':'Submit'}</button></div></form>`;
@@ -889,11 +957,16 @@ async function calCall(op, extra){
   if (out.login) return expired();
   c.busy = c.loading = false;
   if (out.error) c.error = out.error === 'Unknown request.' ? 'Calendars are not switched on yet.' : out.error;
-  else Object.assign(c, {email:out.email, name:out.name});
+  else {
+    calKeep(out);
+    if (op === 'calendarLeave') asking = {who:null};
+    else Object.assign(c, {email:out.email, name:out.name, saved:op === 'calendarOptions'});
+  }
   paintProfile();
 }
 async function openLogin(){
   asking = {who:null}; paintProfile();
+  if (API && session && R) calStatus();
   if (!API || R) return;
   try{ const out = await call({op:'names'}); names = out.names || names; store.set('fivelink-names', JSON.stringify(names)); }
   catch(e){ if (!names.length) return paintProfile('Connect to the internet to log in.'); }
@@ -943,13 +1016,28 @@ $('profile').addEventListener('click', e => {
   else if (b.dataset.p === 'logout'){
     if (Object.values(queue).some(q => Object.keys(q).length) && !confirm('Changes not yet sent will be lost. Log out?')) return;
     /* forget everything private on this phone, then start again from the lock screen */
-    ['pass','roster','me','session','pending','queue','range','mine-conf','mine','mine-at'].forEach(k => store.del('fivelink-' + k));
+    ['pass','roster','me','session','pending','queue','range','mine-conf','mine','mine-at','cal'].forEach(k => store.del('fivelink-' + k));
     location.reload();
   }
   else if (b.dataset.p === 'back'){ asking = {who:null}; paintProfile(); }
   else if (b.dataset.p === 'change'){ asking = {who:null, change:true}; paintProfile(); }
   else if (b.dataset.p === 'gcal'){ asking = {who:null, cal:{loading:true}}; calCall('calendar'); }
-  else if (b.dataset.p === 'calstop') calCall('calendarLeave');
+  else if (b.dataset.p === 'calstop'){
+    const k = calKept();
+    if (!k || !confirm(`Stop sharing your duty calendar with ${k.email}?`)) return;
+    asking = {who:null, cal:{email:k.email, name:k.name}}; calCall('calendarLeave');
+  }
+  else if (b.dataset.p === 'calopt'){
+    const k = calKept(), opt = k.opt || {title:['code'], notes:CAL_NOTES};
+    asking = {who:null, cal:{page:'opt', email:k.email, name:k.name, title:[...opt.title], notes:[...opt.notes]}}; paintProfile();
+  }
+  else if (b.dataset.p === 'calhelp'){ asking.cal.page = ''; paintProfile(); }
+  else if (b.dataset.p === 'calsave') calCall('calendarOptions', {title:asking.cal.title, notes:asking.cal.notes});
+  else if (b.dataset.part || b.dataset.note){
+    const c = asking.cal, key = b.dataset.part ? 'title' : 'notes', v = b.dataset.part || b.dataset.note;
+    c[key] = c[key].includes(v) ? c[key].filter(x => x !== v) : [...c[key], v];
+    c.saved = false; paintProfile();
+  }
   else if (b.dataset.who){
     if (R && b.dataset.who === R.me && (!API || session)){ asking = null; paintProfile(); }
     else { asking = {who:b.dataset.who}; paintProfile(); }

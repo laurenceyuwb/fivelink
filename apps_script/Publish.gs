@@ -431,25 +431,42 @@ const ICS_ZONE = ['BEGIN:VTIMEZONE', 'TZID:Europe/London',
   'BEGIN:DAYLIGHT', 'DTSTART:19700329T010000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'TZOFFSETFROM:+0000', 'TZOFFSETTO:+0100', 'END:DAYLIGHT',
   'BEGIN:STANDARD', 'DTSTART:19701025T020000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0000', 'END:STANDARD',
   'END:VTIMEZONE'];
+/* What a driver wants to see, chosen in the app: the parts of the title in their order, and the
+   lines inside the entry. */
+const CAL_PARTS = ['code', 'on', 'off', 'mbloc', 'paid', 'h1', 'mb', 'h2', 'sets'];
+const CAL_NOTES = ['paid', 'h1', 'mb', 'h2', 'sets', 'mbloc'];
+function calOpt_(who) {
+  const kept = JSON.parse(prop_().getProperty('calopt_' + who) || 'null');
+  return kept || {title: ['code'], notes: CAL_NOTES};
+}
+const calOpts_ = () => drivers_().reduce((all, who) => { all[who] = calOpt_(who); return all; }, {});
 /* One day of one driver as a calendar entry, or null for a day off. */
-function dutyEntry_(body, date, code) {
+function dutyEntry_(body, date, code, opt) {
   if (!code || ['RD', 'ARD', 'AL', 'SL'].indexOf(code) >= 0) return null;     // days off stay empty
   const spare = /^(SP|SB)\d*_(\d\d)(\d\d)>(\d\d)(\d\d)$/.exec(code);
-  let on = '', off = '', title = code;
-  const notes = [];
+  let on = '', off = '', name = code, v = null;
   if (spare) {
-    title = code.split('_')[0];
+    name = code.split('_')[0];
     on = spare[2] + ':' + spare[3];
     off = spare[4] + ':' + spare[5];
   } else {
-    const v = cardFor_(body, date, code);
-    if (v) {
-      on = v[0]; off = v[1];
-      if (v[2]) notes.push('Paid ' + v[2]);
-      if (v[7]) notes.push('First half ' + v[6] + ' >> ' + v[7] + (v[3] ? ' · set ' + v[3] : ''));
-      if (v[7] && v[8]) notes.push('Meal break ' + v[7] + ' >> ' + v[8] + (v[4] ? ' (' + v[4] + ')' : ''));
-      if (v[8]) notes.push('Second half ' + v[8] + ' >> ' + v[9] + (v[5] ? ' · set ' + v[5] : ''));
-    }
+    v = cardFor_(body, date, code);
+    if (v) { on = v[0]; off = v[1]; }
+  }
+  const want = opt || {title: ['code'], notes: CAL_NOTES}, c = v || [];
+  const span = (a, b) => a && b ? a + '>>' + b : '', sets = [c[3], c[5]].filter(Boolean).join('/');
+  const part = {code: name, on: on, off: off, mbloc: c[4], paid: c[2], h1: span(c[6], c[7]), mb: span(c[7], c[8]),
+    h2: span(c[8], c[9]), sets: sets ? 'Set ' + sets : ''};
+  const title = want.title.map(k => part[k]).filter(Boolean).join(' ') || name;
+  const has = k => want.notes.indexOf(k) >= 0, notes = [], left = [];
+  const set = n => !n || !has('sets') ? '' : ' · set ' + n;
+  if (v) {
+    if (has('paid') && v[2]) notes.push('Paid ' + v[2]);
+    if (has('h1') && v[7]) notes.push('First half ' + v[6] + ' >> ' + v[7] + set(v[3])); else if (v[3]) left.push(v[3]);
+    if (has('mb') && v[7] && v[8]) notes.push('Meal break ' + v[7] + ' >> ' + v[8] + (has('mbloc') && v[4] ? ' (' + v[4] + ')' : ''));
+    else if (has('mbloc') && v[4]) notes.push('Meal location ' + v[4]);
+    if (has('h2') && v[8]) notes.push('Second half ' + v[8] + ' >> ' + v[9] + set(v[5])); else if (v[5]) left.push(v[5]);
+    if (has('sets') && left.length) notes.push('Set ' + left.join(' / '));
   }
   if (date > body.board_until) notes.push('Base roster – may change');
   const timed = /^\d\d:\d\d$/.test(on) && /^\d\d:\d\d$/.test(off);
@@ -457,8 +474,8 @@ function dutyEntry_(body, date, code) {
     start: timed ? date + 'T' + on + ':00' : date,
     end: timed ? (off <= on ? shift_(date, 1) : date) + 'T' + off + ':00' : shift_(date, 1)};
 }
-function icsEvent_(body, who, date, code, stamp) {
-  const e = dutyEntry_(body, date, code);
+function icsEvent_(body, who, date, code, stamp, opt) {
+  const e = dutyEntry_(body, date, code, opt);
   if (!e) return [];
   const flat = v => v.replace(/[-:]/g, ''), text = v => String(v).replace(/[\\;,]/g, '\\$&').replace(/\n/g, '\\n');
   const kind = e.start.length > 10 ? ';TZID=Europe/London:' : ';VALUE=DATE:';
@@ -467,14 +484,14 @@ function icsEvent_(body, who, date, code, stamp) {
     .concat(e.notes ? ['DESCRIPTION:' + text(e.notes)] : [], ['END:VEVENT']);
 }
 /* Every day the sheet holds; days past the notice board (base roster) say they may change. */
-function feeds_(body) {
+function feeds_(body, opts) {
   const out = {}, stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, ''), from = shift_(today_(), -90);
   const dates = Object.keys(body.days).filter(d => d >= from).sort();
   body.people.forEach((p, k) => {
     let lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FiveLink//Duties//EN', 'METHOD:PUBLISH',
       'X-WR-CALNAME:' + calName_(p.id), 'X-WR-TIMEZONE:Europe/London',
       'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'].concat(ICS_ZONE);
-    dates.forEach(d => { lines = lines.concat(icsEvent_(body, p.id, d, String(body.days[d][k] || '').trim(), stamp)); });
+    dates.forEach(d => { lines = lines.concat(icsEvent_(body, p.id, d, String(body.days[d][k] || '').trim(), stamp, (opts || {})[p.id])); });
     out[p.id] = lines.concat('END:VCALENDAR', '').join('\r\n');
   });
   return out;
@@ -503,12 +520,12 @@ function publish() {
    Needs the "Google Calendar API" service (editor: Services +). Without it nothing here runs. */
 const calendarOn_ = () => typeof Calendar !== 'undefined';
 const WANT_DAYS_BACK = 14;
-function wanted_(body) {
+function wanted_(body, opts) {
   const out = {}, from = shift_(today_(), -WANT_DAYS_BACK);
   body.people.forEach((p, k) => {
     out[p.id] = {};
     Object.keys(body.days).filter(d => d >= from).forEach(d => {
-      const e = dutyEntry_(body, d, String(body.days[d][k] || '').trim());
+      const e = dutyEntry_(body, d, String(body.days[d][k] || '').trim(), (opts || {})[p.id]);
       if (e) out[p.id][d] = [e.title, e.start, e.end, e.notes];
     });
   });
@@ -559,7 +576,8 @@ function syncCalendars_(budget) {
   return written + ' calendar entries written' + (left ? ', ' + left + ' to go' : '');
 }
 function gcalStatus_(q) {
-  return {email: prop_().getProperty('calmail_' + q.who) || '', name: calName_(q.who), available: calendarOn_()};
+  return {email: prop_().getProperty('calmail_' + q.who) || '', name: calName_(q.who), available: calendarOn_(),
+    opt: calOpt_(q.who)};
 }
 function gcalUnshare_(cal, email) {
   try { Calendar.Acl.remove(cal, 'user:' + email); } catch (err) { if (!/not found/i.test(err.message)) throw err; }
@@ -580,6 +598,13 @@ function gcalJoin_(q) {
   try { Calendar.Acl.insert({role: 'reader', scope: {type: 'user', value: email}}, cal); }
   catch (err) { console.warn('share ' + q.who + ': ' + err.message); return {error: 'Google would not share with that address. It must be a Google account.'}; }
   props.setProperty('calmail_' + q.who, email);
+  return gcalStatus_(q);
+}
+/* Kept now, written to the calendar by the next publish. */
+function gcalOptions_(q) {
+  assertWriter_();
+  const pick = (list, all) => (Array.isArray(list) ? list : []).filter((k, i) => all.indexOf(k) >= 0 && list.indexOf(k) === i);
+  prop_().setProperty('calopt_' + q.who, JSON.stringify({title: pick(q.title, CAL_PARTS), notes: pick(q.notes, CAL_NOTES)}));
   return gcalStatus_(q);
 }
 function gcalLeave_(q) {
@@ -606,7 +631,7 @@ function publish_(force) {
     const duties = ['Roster Duty', 'Manual', 'Log'].map(n => team_ss.getSheetByName(n))
       .map(tab => tab ? tab.getDataRange().getDisplayValues() : null);
     const own = hash([info, records_(ss, 'Events'), branch, PUB_SALT, PUB_KEY, HK_TEAM, source_(), duties,
-      ss.getSheetByName('Lines') ? plan_(ss) : null]);
+      ss.getSheetByName('Lines') ? plan_(ss) : null, calOpts_()]);
     const age = (started - (state.published || 0)) / 3600000;
     /* the card tabs are slow to read: skip it all while nothing has changed */
     const touched = DriveApp.getFileById(MY_SHEET).getLastUpdated().getTime() > (state.read || 0);
@@ -621,8 +646,8 @@ function publish_(force) {
     const body = {me: OWNER, people: team.people, days: team.days, base: cards.base, special: cards.special,
       board_until: shift_(today_(), 20 - monday), hk_team: HK_TEAM, profiles: {}, info: info};
     const vacancies = jobs_(ss), coming = events_(ss);
-    try { cachePut_(ss, 'ics', feeds_(body)); } catch (err) { console.warn('calendars not built: ' + err.message); }
-    try { cachePut_(ss, 'gwant', wanted_(body)); } catch (err) { console.warn('calendar days not built: ' + err.message); }
+    try { cachePut_(ss, 'ics', feeds_(body, calOpts_())); } catch (err) { console.warn('calendars not built: ' + err.message); }
+    try { cachePut_(ss, 'gwant', wanted_(body, calOpts_())); } catch (err) { console.warn('calendar days not built: ' + err.message); }
     const digest = hash([body, vacancies, coming.list, coming.failed, PUB_KEY, branch]);
     const changed = digest !== state.digest;
     if (force || changed || age >= 12) {
