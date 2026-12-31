@@ -480,7 +480,7 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 #profile .calbtns button{padding:0 4px;font-size:14px;white-space:nowrap;background:var(--bg)}
 #profile h4{margin:14px 0 8px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--mute)}
 #profile .calhint{margin:0 0 8px;font-size:13px;color:var(--mute)}
-.calprev{border-left:5px solid #1a73e8;background:var(--bg);border-radius:8px;padding:10px 12px;font-size:14px;overflow-wrap:anywhere}
+.calprev{border:2px solid #b98d2c;background:var(--bg);border-radius:8px;padding:10px 12px;font-size:14px;overflow-wrap:anywhere}
 .calprev>b{font-size:17px}
 .calprev .n{margin-top:8px}
 .calchip,.caltick{display:inline-flex;align-items:center;gap:6px;background:var(--bg);color:var(--ink);border:2px solid var(--line);font-weight:700;font-size:14px;cursor:pointer}
@@ -491,7 +491,7 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .caltick i{font-style:normal;width:18px;height:18px;line-height:18px;border-radius:5px;border:2px solid var(--line);color:#fff;font-size:12px;text-align:center;box-sizing:content-box}
 .caltick.on i{background:var(--red);border-color:var(--red)}
 #profile .mbtns button.calsave{background:var(--red);border-color:var(--red);color:#fff}
-.calmine{border-left:5px solid #1a73e8;background:var(--bg);border-radius:8px;padding:10px 8px 2px}
+.calmine{border:2px solid #b98d2c;background:var(--bg);border-radius:8px;padding:10px 8px 2px}
 .calmine .calchip{border-style:dashed;border-radius:10px}
 .calmine .calchip.on{border-style:solid}
 .calmove{display:flex;gap:8px;margin-top:8px}
@@ -501,6 +501,10 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .calsyms{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
 .calsym{font-size:18px}
 .sheet .card{overscroll-behavior:contain}
+#profile .card.calpage{border:2px solid #b98d2c;border-bottom:0}
+.calx{position:sticky;top:0;z-index:2;display:block;margin:-10px -8px -30px auto;width:40px;height:40px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:800;font-size:16px;cursor:pointer}
+#profile input.caltext{margin-top:8px}
+#profile .calpage .mbtns{margin-top:10px}
 
 </style>
 </head>
@@ -2788,7 +2792,8 @@ function paintProfile(error){
       <div class="plist">${list.map(id => `<button data-who="${esc(id)}" class="${R && id===R.me?'on':''}">${esc(id)}</button>`).join('')}</div>`;
   const was = box.firstElementChild ? box.firstElementChild.scrollTop : 0;
   const title = asking.cal && asking.cal.page === 'opt' ? 'Calendar display' : 'Profile';
-  box.innerHTML = `<div class="card"><h3>${title}</h3>${body}${foot}</div>`;
+  const shut = title === 'Profile' ? '' : '<button type="button" class="calx" data-p="close" aria-label="Close">✕</button>';
+  box.innerHTML = `<div class="card${shut ? ' calpage' : ''}">${shut}<h3>${title}</h3>${body}${foot}</div>`;
   box.firstElementChild.scrollTop = was;
 }
 /* Google Calendar: the driver gives an address, the script shares their own calendar with it. */
@@ -2831,6 +2836,9 @@ function calJoin(items) {
   });
   return out;
 }
+/* A box of the driver's own words is kept as "text:…". */
+const isText = k => k.startsWith('text:');
+const textOf = k => isText(k) ? k.slice(5) : '';
 /* The next duty with a card, to show what the choice looks like (made-up times if there is none). */
 function calSample(){
   const k = R.people.findIndex(p => p.id === session.who);
@@ -2855,13 +2863,15 @@ function calPreview(c){
   if (has('h2') && d.h2s) notes.push(`Second half ${d.h2s} >> ${d.h2f}${set(d.set2)}`); else if (d.set2) left.push(d.set2);
   if (has('sets') && left.length) notes.push(`Set ${left.join(' / ')}`);
   const day = new Date(s.date + 'T12:00:00').toLocaleDateString('en-GB', {weekday:'short', day:'numeric', month:'short'});
-  return `<div class="calprev"><b>${esc(c.title.some(k => part[k]) ? calJoin(c.title.map(k => CAL_SYMBOLS.includes(k) ? k : part[k])) : s.code)}</b>
+  return `<div class="calprev"><b>${esc(c.title.some(k => part[k] || textOf(k)) ? calJoin(c.title.map(k => isText(k) ? textOf(k) : CAL_SYMBOLS.includes(k) ? k : part[k])) : s.code)}</b>
     <div>${esc(day)} · ${esc(d.on)} – ${esc(d.off)}</div>${notes.length ? `<div class="n">${notes.map(esc).join('<br>')}</div>` : ''}</div>`;
 }
 function calOptions(c){
-  const label = k => CAL_SYMBOLS.includes(k) ? esc(k) : CAL_PARTS.find(p => p[0] === k)[1];
+  const label = k => isText(k) ? esc(textOf(k) || 'Text') : CAL_SYMBOLS.includes(k) ? esc(k) : CAL_PARTS.find(p => p[0] === k)[1];
+  const typing = c.at != null && isText(c.title[c.at])
+    ? `<input type="text" class="caltext" maxlength="40" value="${esc(textOf(c.title[c.at]))}" placeholder="Type anything" aria-label="Your text" enterkeyhint="done">` : '';
   const mine = c.title.map((k, i) => `<button type="button" class="calchip${c.at===i?' on':''}" data-at="${i}">${label(k)}</button>`).join('');
-  const tools = c.at == null ? '' : `<div class="calmove"><button type="button" data-move="-1" ${c.at?'':'disabled'}>◀ Move</button><button
+  const tools = c.at == null ? '' : `${typing}<div class="calmove"><button type="button" data-move="-1" ${c.at?'':'disabled'}>◀ Move</button><button
     type="button" data-move="1" ${c.at < c.title.length - 1?'':'disabled'}>Move ▶</button><button type="button" data-drop="1">✕ Remove</button></div>`;
   const words = CAL_PARTS.filter(([k]) => !c.title.includes(k))
     .map(([k, l]) => `<button type="button" class="calchip" data-add="${k}">＋ ${l}</button>`).join('');
@@ -2870,12 +2880,13 @@ function calOptions(c){
     c.notes.includes(k)?'✓':''}</i>${CAL_PARTS.find(p => p[0] === k)[1]}</button>`).join('');
   return `<h4>Preview</h4>${calPreview(c)}
     <h4>Your title</h4><p class="calhint">Tap a box to move or remove it.</p><div class="calmine">${mine || '<p class="calhint">Empty – shows the duty code.</p>'}</div>${tools}
-    <h4>Add</h4><div>${words}</div><div class="calsyms">${symbols}</div>
+    <h4>Add</h4><div><button type="button" class="calchip" data-add="text:">＋ Text</button>${words}</div><div class="calsyms">${symbols}</div>
     <h4>Notes (inside the entry)</h4><div>${ticks}</div>
     <button type="button" class="chpw" data-p="calhelp">How to see it on your phone</button>
     ${c.error ? `<div class="dwarn">${esc(c.error)}</div>` : ''}
     ${c.saved ? '<p class="calhint">Saved. Your calendar changes within about 30 minutes.</p>' : ''}
-    <div class="mbtns"><button type="button" data-p="back">Back</button><button type="button" class="calsave" data-p="calsave" ${c.busy?'disabled':''}>${c.busy?'Saving…':'Save'}</button></div>`;
+    <div class="mbtns">${c.saved ? '<button type="button" class="calsave" data-p="close">Done</button>'
+      : `<button type="button" data-p="back">Back</button><button type="button" class="calsave" data-p="calsave" ${c.busy?'disabled':''}>${c.busy?'Saving…':'Save'}</button>`}</div>`;
 }
 function calBody(c){
   const back = '<button type="button" data-p="back">Back</button>';
@@ -2988,15 +2999,30 @@ $('profile').addEventListener('click', e => {
     else if (b.dataset.move){ const to = at + +b.dataset.move; [c.title[at], c.title[to]] = [c.title[to], c.title[at]]; c.at = to; }
     else if (c.title.length < 30){                      // after the chosen box, or at the end
       const where = at == null ? c.title.length : at + 1;
-      c.title.splice(where, 0, b.dataset.add); if (at != null) c.at = where;
+      c.title.splice(where, 0, b.dataset.add); if (at != null || isText(b.dataset.add)) c.at = where;
     }
     c.saved = false; paintProfile();
+    if (b.dataset.add === 'text:'){                   // straight to the keyboard
+      const input = $('profile').querySelector('.caltext');
+      if (input){ input.focus(); input.scrollIntoView({block:'center'}); }
+    }
   }
   else if (b.dataset.who){
     if (R && b.dataset.who === R.me && (!API || session)){ asking = null; paintProfile(); }
     else { asking = {who:b.dataset.who}; paintProfile(); }
   }
 });
+/* Typing changes the box and the preview in place: repainting would close the keyboard. */
+$('profile').addEventListener('input', e => {
+  if (!e.target.classList.contains('caltext')) return;
+  const c = asking.cal, box = $('profile');
+  c.title[c.at] = 'text:' + e.target.value;
+  box.querySelector(`[data-at="${c.at}"]`).textContent = e.target.value || 'Text';
+  box.querySelector('.calprev').outerHTML = calPreview(c);
+  if (c.saved){ c.saved = false; const at = e.target.selectionStart; paintProfile();
+    const again = box.querySelector('.caltext'); again.focus(); again.setSelectionRange(at, at); }
+});
+$('profile').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.classList.contains('caltext')) e.target.blur(); });
 $('profile').addEventListener('submit', async e => {
   e.preventDefault();
   if (asking.change) return changePassword(e.target);
