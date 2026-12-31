@@ -443,6 +443,10 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mine tr.now>:first-child::after{left:0;border-left-width:7px;border-radius:14px 0 0 14px}
 .mine tr.now>:last-child::after{right:0;border-radius:0 14px 14px 0}
 .mine th:first-child{padding-left:9px}
+#profile .calhelp{padding-left:20px;font-size:14.5px;line-height:1.55}
+#profile .calhelp li{margin-bottom:8px}
+#profile .calhelp a{color:inherit;overflow-wrap:anywhere}
+#profile .chpw+.chpw{margin-top:8px}
 #profile .chpw{width:100%;min-height:46px;margin-top:16px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--ink);font-weight:800;cursor:pointer}
 .tabs button{padding:0 2px}
 .eday{margin:16px 4px 8px;font-size:15px}
@@ -2715,13 +2719,14 @@ function paintProfile(error){
   const list = R ? R.people.map(p => p.id) : names;
   const choosing = !API && R && R.profiles && !R.me;          // without a login, a first choice cannot be skipped
   const change = API && session && R && !who
-    ? '<button type="button" class="chpw" data-p="change">Change my password</button>' : '';
-  const foot = who || asking.change || asking.done ? '' : `${change}<div class="mbtns pfoot">${choosing ? '' : '<button type="button" data-p="close">Cancel</button>'}${
+    ? '<button type="button" class="chpw" data-p="gcal">Add my duties to Google Calendar</button><button type="button" class="chpw" data-p="change">Change my password</button>' : '';
+  const foot = who || asking.change || asking.done || asking.cal ? '' : `${change}<div class="mbtns pfoot">${choosing ? '' : '<button type="button" data-p="close">Cancel</button>'}${
     R ? '<button type="button" data-p="logout">Logout</button>' : ''}</div>`;
   let body;
   const field = (name, label, auto) => `<input type="password" name="${name}" placeholder="${label}" aria-label="${label}"
     autocapitalize="off" autocorrect="off" autocomplete="${auto}">`;
-  if (asking.done) body = `<p>Password changed for <b>${esc(session.who)}</b>.</p><div class="mbtns"><button type="button" data-p="close">Done</button></div>`;
+  if (asking.cal) body = calBody(asking.cal);
+  else if (asking.done) body = `<p>Password changed for <b>${esc(session.who)}</b>.</p><div class="mbtns"><button type="button" data-p="close">Done</button></div>`;
   else if (asking.change) body = `<form><p>New password for <b>${esc(session.who)}</b> (6 characters or more)</p>
       ${field('current','Current password','current-password')}${field('next','New password','new-password')}${field('again','New password again','new-password')}
       ${error?`<div class="dwarn">${esc(error)}</div>`:''}
@@ -2737,6 +2742,36 @@ function paintProfile(error){
       ${error?`<div class="dwarn">${esc(error)}</div>`:''}
       <div class="plist">${list.map(id => `<button data-who="${esc(id)}" class="${R && id===R.me?'on':''}">${esc(id)}</button>`).join('')}</div>`;
   box.innerHTML = `<div class="card"><h3>Profile</h3>${body}${foot}</div>`;
+}
+/* Google Calendar: the driver gives an address, the script shares their own calendar with it. */
+function calBody(c){
+  const back = '<button type="button" data-p="back">Back</button>';
+  const err = c.error ? `<div class="dwarn">${esc(c.error)}</div>` : '';
+  if (c.loading) return `<p>Checking…</p><div class="mbtns">${back}</div>`;
+  if (c.email) return `<p><b>${esc(c.name)}</b> is shared with <b>${esc(c.email)}</b>.</p>
+    <ol class="calhelp"><li>Open the email from Google at that address and tap <b>Add this calendar</b>.</li>
+    <li><b>${esc(c.name)}</b> appears under <b>Other calendars</b>. Duties fill in within about 30 minutes.</li>
+    <li><b>iPhone (Apple Calendar):</b> Settings → Apps → Calendar → Calendar Accounts → Add Account → Google.
+      Then open <a href="https://calendar.google.com/calendar/syncselect" target="_blank" rel="noopener noreferrer">calendar.google.com/calendar/syncselect</a>,
+      tick <b>${esc(c.name)}</b> and Save.</li>
+    <li><b>Android:</b> Google Calendar app → ☰ → tick <b>${esc(c.name)}</b>.</li></ol>
+    ${err}<div class="mbtns">${back}<button type="button" data-p="calstop" ${c.busy?'disabled':''}>Stop sharing</button></div>`;
+  return `<form><p>Your Google account email. Your duties are shared to it as a calendar you can read.</p>
+    <input type="email" name="email" value="${esc(c.typed||'')}" placeholder="name@gmail.com" aria-label="Email" autocapitalize="off" autocorrect="off" autocomplete="email">
+    ${err}<div class="mbtns">${back}<button type="submit" ${c.busy?'disabled':''}>${c.busy?'Sharing…':'Submit'}</button></div></form>`;
+}
+async function calCall(op, extra){
+  const c = asking.cal;
+  c.busy = true; c.error = ''; paintProfile();
+  let out;
+  try{ out = await call({op, who:session.who, token:session.token, ...extra}); }
+  catch(e){ out = {error:'No signal – try again.'}; }
+  if (!asking || asking.cal !== c) return;
+  if (out.login) return expired();
+  c.busy = c.loading = false;
+  if (out.error) c.error = out.error === 'Unknown request.' ? 'Calendars are not switched on yet.' : out.error;
+  else Object.assign(c, {email:out.email, name:out.name});
+  paintProfile();
 }
 async function openLogin(){
   asking = {who:null}; paintProfile();
@@ -2794,6 +2829,8 @@ $('profile').addEventListener('click', e => {
   }
   else if (b.dataset.p === 'back'){ asking = {who:null}; paintProfile(); }
   else if (b.dataset.p === 'change'){ asking = {who:null, change:true}; paintProfile(); }
+  else if (b.dataset.p === 'gcal'){ asking = {who:null, cal:{loading:true}}; calCall('calendar'); }
+  else if (b.dataset.p === 'calstop') calCall('calendarLeave');
   else if (b.dataset.who){
     if (R && b.dataset.who === R.me && (!API || session)){ asking = null; paintProfile(); }
     else { asking = {who:b.dataset.who}; paintProfile(); }
@@ -2802,6 +2839,7 @@ $('profile').addEventListener('click', e => {
 $('profile').addEventListener('submit', async e => {
   e.preventDefault();
   if (asking.change) return changePassword(e.target);
+  if (asking.cal){ asking.cal.typed = e.target.elements.email.value.trim(); return calCall('calendarJoin', {email:asking.cal.typed}); }
   const who = asking.who, typed = e.target.querySelector('input').value.trim().toLowerCase();
   if (API) return logIn(who, typed);
   if (await sha(typed) !== R.profiles[who]) return paintProfile('Wrong password.');
