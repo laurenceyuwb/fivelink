@@ -132,15 +132,19 @@ const ring=()=>`<div class="card row" style="gap:18px"><div style="width:104px;h
 const split=()=>`<div style="margin-top:14px"><div style="display:flex;gap:3px;height:12px"><i style="flex:364;background:var(--gold);border-radius:6px"></i><i style="flex:79;background:var(--line);border-radius:6px"></i></div><div class="row sp" style="margin-top:6px;font-size:12.5px;font-weight:800"><span class="gold">Driving 06:04 · 82.2%</span><span class="mute">Non-driving 01:19</span></div></div>`;
 /* sign on to sign off as one line: the two halves and the break in their true proportions */
 const dayBar=()=>`<div class="card"><div style="display:flex;gap:3px;height:34px;font-size:11px;font-weight:900;color:#111"><i style="flex:15;border-radius:6px;background:var(--line)"></i><i style="flex:201;border-radius:8px;background:var(--gold);font-style:normal;display:flex;align-items:center;justify-content:center">SET 31</i><i style="flex:48;border-radius:8px;border:1.5px dashed var(--gold)"></i><i style="flex:163;border-radius:8px;background:var(--gold);font-style:normal;display:flex;align-items:center;justify-content:center">SET 12</i><i style="flex:16;border-radius:6px;background:var(--line)"></i></div><div class="row sp mono" style="font-size:11.5px;font-weight:800;margin-top:6px"><span>09:10</span><span class="gold">12:31 · meal · 13:19</span><span>16:02</span></div></div>`;
+/* today's major events come after the whole duty card */
 function variant(){
+  return dutyCard()+todayEvents();
+}
+function dutyCard(){
   if(skin==='a'){
-    if(layout===1) return hero(`<div class="lab" style="margin-top:8px;text-align:center">paid ${DUTY.paid}</div>`)+todayEvents()+halfRows()+cells();
-    if(layout===2) return hero(cells(false))+todayEvents()+halfRows();
-    return hero()+todayEvents()+tiles()+`<div class="card row sp" style="border-style:dashed;padding:12px 15px"><span class="lab">Meal break · Victoria</span><b class="mono gold">00:48</b></div>`+ring();
+    if(layout===1) return hero(`<div class="lab" style="margin-top:8px;text-align:center">paid ${DUTY.paid}</div>`)+halfRows()+cells();
+    if(layout===2) return hero(cells(false))+halfRows();
+    return hero()+tiles()+`<div class="card row sp" style="border-style:dashed;padding:12px 15px"><span class="lab">Meal break · Victoria</span><b class="mono gold">00:48</b></div>`+ring();
   }
-  if(layout===1) return hero()+todayEvents()+timeline()+cells();
-  if(layout===2) return hero(split())+todayEvents()+timeline();
-  return hero()+dayBar()+todayEvents()+tiles()+cells();
+  if(layout===1) return hero()+timeline()+cells();
+  if(layout===2) return hero(split())+timeline();
+  return hero()+dayBar()+tiles()+cells();
 }
 function dutyDay(){
   const s=STATES[state], off=state==='off';
@@ -153,16 +157,16 @@ function dutyDay(){
       ${off?'':`<div class="row sp" style="margin-top:10px;font-weight:800;font-size:17px"><span>${DUTY.on}</span><span class="lab">paid ${DUTY.paid}</span><span>${DUTY.off}</span></div>
       <div style="position:relative;height:10px;margin-top:8px"><div style="display:flex;gap:3px"><b style="flex:45;height:10px;border-radius:5px;background:#e0ab3a55"></b><b style="flex:11;height:10px;border-radius:5px;border:1px dashed var(--gold)"></b><b style="flex:41;height:10px;border-radius:5px;background:#e0ab3a55"></b></div><div style="position:absolute;left:0;top:0;height:10px;width:${prog}%;background:var(--gold);border-radius:5px"></div></div>`}</div>`;
     const half=(l,a,b,p,i)=>`<div class="card ${s.at===i?'hi':''}"><span class="lab">${l}</span><div class="mono" style="font-size:23px;margin-top:5px">${a} → ${b}</div><div class="mute" style="font-size:13px;margin-top:3px">${p}</div></div>`;
-    return strip+top+todayEvents()+(off?'':half('1st half','09:10','12:31','Trafford Depot · Set 31',1)+`<div class="card ${s.at===2?'hi':''} row sp" style="border-style:dashed"><span class="lab">Meal break · Victoria</span><b class="mono gold">00:48</b></div>`+half('2nd half','13:19','16:02',"St Peter's Square · Set 12",3));
+    return strip+top+(off?'':half('1st half','09:10','12:31','Trafford Depot · Set 31',1)+`<div class="card ${s.at===2?'hi':''} row sp" style="border-style:dashed"><span class="lab">Meal break · Victoria</span><b class="mono gold">00:48</b></div>`+half('2nd half','13:19','16:02',"St Peter's Square · Set 12",3))+todayEvents();
   }
   if(skin==='b'){
     const rows=[['08:55','Sign on · Trafford','',-1],['09:10','Take set 31','1st',1],['12:31','Relieved · Victoria','',9],['12:31','Meal break','48 min',2],['13:19','Take set 12','2nd',3],['16:02','Back to depot','',4],['16:18','Sign off','',5]];
     return strip+`<div class="card"><div class="row sp"><div><div class="lab">${s.head}</div><div style="font-size:50px;font-weight:900;line-height:1.1">${s.big}</div><div class="mute" style="font-weight:800;font-size:13px">${s.note}</div></div>${logo(58)}</div></div>
-     ${todayEvents()}${off?`<div class="card" style="text-align:center"><div class="red" style="font-size:54px;font-weight:900">RD</div><b>Rest day</b></div>`:`<div class="card"><div class="bar"><span>${DUTY.no} · ${DUTY.on}–${DUTY.off}</span><span style="color:#f4c14a">PAID ${DUTY.paid}</span></div>${rows.map(([t,n,x,i])=>`<div class="row" style="padding:11px 8px;margin:0 -15px;border-top:1px solid var(--line);${s.at===i?'background:#f0b93c':''}"><b class="mono" style="font-size:20px;min-width:72px;padding-left:6px">${t}</b><b>${n}</b><small style="margin-left:auto;font-weight:800;padding-right:6px">${s.at===i?'NOW':x}</small></div>`).join('')}</div>${cells()}`}`;
+     ${off?`<div class="card" style="text-align:center"><div class="red" style="font-size:54px;font-weight:900">RD</div><b>Rest day</b></div>`:`<div class="card"><div class="bar"><span>${DUTY.no} · ${DUTY.on}–${DUTY.off}</span><span style="color:#f4c14a">PAID ${DUTY.paid}</span></div>${rows.map(([t,n,x,i])=>`<div class="row" style="padding:11px 8px;margin:0 -15px;border-top:1px solid var(--line);${s.at===i?'background:#f0b93c':''}"><b class="mono" style="font-size:20px;min-width:72px;padding-left:6px">${t}</b><b>${n}</b><small style="margin-left:auto;font-weight:800;padding-right:6px">${s.at===i?'NOW':x}</small></div>`).join('')}</div>${cells()}`}${todayEvents()}`;
   }
   const ev=DUTY.events, now={before:-1,driving:1,meal:2,off:null}[state];
   return strip+`<div class="card hi row sp"><div><div class="lab">${s.head}</div><div class="mono gold" style="font-size:36px;font-weight:700">${s.big}</div></div><div style="text-align:right;max-width:55%"><b>${off?'Rest day':DUTY.no}</b><div class="mute" style="font-size:12.5px;font-weight:700">${s.note}</div></div></div>
-   ${todayEvents()}${off?'<div class="card" style="text-align:center;padding:34px"><div style="font-size:44px">☕</div><b style="font-size:22px">Enjoy your day off</b></div>':`<div class="card" style="padding:20px 14px 4px">${ev.map((e,i)=>`<div class="tl ${i<now?'done':''} ${i===now?'now':''} ${i===ev.length-1?'last':''}"><time class="${i===2?'gold':''}">${e[0]}</time>${i===2?`<div style="border:1.5px dashed var(--gold);border-radius:14px;padding:9px 12px"><b class="gold">${e[1]}</b><small>${e[2]}</small></div>`:`<b>${e[1]}</b><small>${e[2]}</small>`}</div>`).join('')}</div>`}`;
+   ${off?'<div class="card" style="text-align:center;padding:34px"><div style="font-size:44px">☕</div><b style="font-size:22px">Enjoy your day off</b></div>':`<div class="card" style="padding:20px 14px 4px">${ev.map((e,i)=>`<div class="tl ${i<now?'done':''} ${i===now?'now':''} ${i===ev.length-1?'last':''}"><time class="${i===2?'gold':''}">${e[0]}</time>${i===2?`<div style="border:1.5px dashed var(--gold);border-radius:14px;padding:9px 12px"><b class="gold">${e[1]}</b><small>${e[2]}</small></div>`:`<b>${e[1]}</b><small>${e[2]}</small>`}</div>`).join('')}</div>`}${todayEvents()}`;
 }
 function dutyList(){
   const rows=WEEK.map((r,i)=>{const d=r[4];return `<tr style="${i===TODAY?'background:#e0ab3a26':''}"><th class="${i===4||i===6?'red':''}" style="font-size:13px">${DAYS[i]} ${DATES[i]}</th>${d?`<td>${d[0]}</td><td>${d[1]}</td><td>${d[2]}</td>`:'<td class="red">RD</td><td></td><td></td>'}</tr>`}).join('');
