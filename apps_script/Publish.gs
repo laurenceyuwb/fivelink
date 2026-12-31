@@ -426,6 +426,7 @@ function cardFor_(body, date, duty) {
   body.base.forEach(b => { if (b.from <= date) ver = b; });
   return (ver && ver.cards[duty]) || null;
 }
+const calName_ = who => 'fivelink ' + who + ' Cal';
 const ICS_ZONE = ['BEGIN:VTIMEZONE', 'TZID:Europe/London',
   'BEGIN:DAYLIGHT', 'DTSTART:19700329T010000', 'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU', 'TZOFFSETFROM:+0000', 'TZOFFSETTO:+0100', 'END:DAYLIGHT',
   'BEGIN:STANDARD', 'DTSTART:19701025T020000', 'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU', 'TZOFFSETFROM:+0100', 'TZOFFSETTO:+0000', 'END:STANDARD',
@@ -471,7 +472,7 @@ function feeds_(body) {
   const dates = Object.keys(body.days).filter(d => d >= from).sort();
   body.people.forEach((p, k) => {
     let lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//FiveLink//Duties//EN', 'METHOD:PUBLISH',
-      'X-WR-CALNAME:fivelink' + p.id, 'X-WR-TIMEZONE:Europe/London',
+      'X-WR-CALNAME:' + calName_(p.id), 'X-WR-TIMEZONE:Europe/London',
       'REFRESH-INTERVAL;VALUE=DURATION:PT1H', 'X-PUBLISHED-TTL:PT1H'].concat(ICS_ZONE);
     dates.forEach(d => { lines = lines.concat(icsEvent_(body, p.id, d, String(body.days[d][k] || '').trim(), stamp)); });
     out[p.id] = lines.concat('END:VCALENDAR', '').join('\r\n');
@@ -558,7 +559,7 @@ function syncCalendars_(budget) {
   return written + ' calendar entries written' + (left ? ', ' + left + ' to go' : '');
 }
 function gcalStatus_(q) {
-  return {email: prop_().getProperty('calmail_' + q.who) || '', name: 'fivelink' + q.who, available: calendarOn_()};
+  return {email: prop_().getProperty('calmail_' + q.who) || '', name: calName_(q.who), available: calendarOn_()};
 }
 function gcalUnshare_(cal, email) {
   try { Calendar.Acl.remove(cal, 'user:' + email); } catch (err) { if (!/not found/i.test(err.message)) throw err; }
@@ -571,9 +572,9 @@ function gcalJoin_(q) {
   if (!calendarOn_()) return {error: 'Calendars are not switched on yet.'};
   let cal = props.getProperty('cal_' + q.who);
   if (!cal) {
-    cal = Calendar.Calendars.insert({summary: 'fivelink' + q.who, timeZone: 'Europe/London'}).id;
+    cal = Calendar.Calendars.insert({summary: calName_(q.who), timeZone: 'Europe/London'}).id;
     props.setProperty('cal_' + q.who, cal);
-  }
+  } else Calendar.Calendars.patch({summary: calName_(q.who)}, cal);
   const old = props.getProperty('calmail_' + q.who);
   if (old && old !== email) gcalUnshare_(cal, old);
   try { Calendar.Acl.insert({role: 'reader', scope: {type: 'user', value: email}}, cal); }
