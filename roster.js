@@ -829,10 +829,21 @@ function infoView(){
   if (infoPage === 'jobs') return bar + jobsView();          // public: no login needed
   if (!R) return bar + lockView();
   if (infoPage === 'maps'){ loadMaps(); return bar + mapsView(); }
-  const rows = infoPage === 'codes' ? codeList() : infoList(infoPage).map(x => `<div class="job"><h3>${esc(x.name)}</h3><div class="jmeta">${esc(x.number)}</div>
-        <a class="call" href="tel:${esc(x.number.replace(/[^\d+]/g,''))}">📞 Call ${esc(x.name)}</a></div>`).join('');
-  return `${bar}<div class="dsum">${infoPage==='contacts'?'Tap Call to dial':'Tap a code to copy it'}</div>
-    ${rows || '<div class="dsum">Nothing here yet.</div>'}`;
+  if (infoPage === 'contacts') return bar + contactList();
+  return `${bar}<div class="dsum">Tap a code to copy it</div>
+    ${codeList() || '<div class="dsum">Nothing here yet.</div>'}`;
+}
+/* The first contact gets the full width, the rest sit two by two; the whole tile dials.
+   A leading depot code ("TRD Driver Supervisor") is the tile's heading. */
+const PHONE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1z"/></svg>';
+function contactList(){
+  const tiles = infoList('contacts').map(x => {
+    const dial = String(x.number).replace(/[^\d+]/g,''), part = String(x.name).match(/^([A-Z0-9]{2,4})\s+(.+)$/);
+    const shown = /^0161\d{7}$/.test(dial) ? `${dial.slice(0,4)} ${dial.slice(4,7)} ${dial.slice(7)}` : x.number;
+    return `<a class="ctile" href="tel:${esc(dial)}" aria-label="Call ${esc(x.name)}"><b>${esc(part ? part[1] : x.name)}</b>${
+      part ? `<span>${esc(part[2])}</span>` : ''}<small>${esc(shown)}</small><i>${PHONE}</i></a>`;
+  }).join('');
+  return tiles ? `<div class="ctiles">${tiles}</div>` : '<div class="dsum">Nothing here yet.</div>';
 }
 /* ---------------------------------------------------------------- profile */
 let asking = null;          // {who} while the profile sheet is open
