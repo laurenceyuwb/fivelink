@@ -311,7 +311,7 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mdtimes div:last-child{text-align:right}
 .mdtimes span{display:block;font-size:11.5px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--mute)}
 .mdtimes b{display:block;font-size:30px;font-weight:900;line-height:1.05;letter-spacing:-1px;font-variant-numeric:tabular-nums}
-.mdtimes i{font-style:normal;font-size:22px;color:var(--goldink);padding-bottom:10px}
+.mdtimes i{font-style:normal;font-size:36px;font-weight:900;-webkit-text-stroke:1.4px var(--goldink);line-height:1;color:var(--goldink);padding-bottom:4px}
 .mdline{list-style:none;padding:14px 14px 4px}
 .mdline li{position:relative;display:flex;gap:26px;min-height:56px;padding-bottom:12px}
 .mdline li.has{padding-right:64px}
