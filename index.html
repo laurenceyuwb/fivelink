@@ -2662,7 +2662,7 @@ function dutyCard(i, own, date){
   const day_ = d && d.legs && isOwner() ? d.legs : null;
   const drives = day_ ? day_.filter(x => x[0] === 'drive') : [];
   const outs = drives.filter(x => x[8]).length, ins = drives.filter(x => x[9]).length;
-  const moves = (outs ? `<span class="mdmove">Tram out ×${outs}</span>` : '') + (ins ? `<span class="mdmove park">Park ×${ins}</span>` : '');
+  const moves = (outs ? `<span class="mdmove">Tram out ×${outs}</span>` : '') + (ins ? `<span class="mdmove park">Stabling ×${ins}</span>` : '');
   const hero = `<div class="mdcard mdhero">
     <div class="mdtop"><div class="mdno${i.kind==='off'?' off':''}">${esc(name)}</div>${own ? editPen(lookDate) + cmpBtn() : ''}${soon}</div>
     ${moves ? `<div class="mdmoves">${moves}</div>` : ''}
@@ -2703,8 +2703,8 @@ function dutyCard(i, own, date){
       /* beside the time: what to do; under it, in small: where */
       return node(t1, out ? 'Take tram out' : from ? `Relieve ${esc(from)}` : 'Take over',
           [placeName(p1), out && `Leave by ${out}`], set(no), 'drv')
-        + node(t2, into ? 'Park tram' : to ? `Relieved by ${esc(to)}` : 'Hand over', [placeName(p2), into && `In by ${into}`],
-          into ? '<div class="dcset park"><small>PARK</small>P</div>' : '', into ? 'park' : '');
+        + node(t2, into ? 'Stabling' : to ? `Relieved by ${esc(to)}` : 'Hand over', [placeName(p2), into && `In by ${into}`],
+          into ? '<div class="dcset park"><small>STABLE</small>S</div>' : '', into ? 'park' : '');
     };
     const half = (items, word) => {
       const first = items.findIndex(x => x[0] === 'drive');
