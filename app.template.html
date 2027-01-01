@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#c0272d">
+<meta name="theme-color" content="#0e1222">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
@@ -239,16 +239,14 @@ footer .disc{background:var(--warn-bg);color:var(--warn);border-radius:10px;padd
 <body>
 
 <header>
-  <svg viewBox="0 0 100 100" aria-hidden="true">
-    <path d="M50 14 L86 50 L50 86 L14 50 Z" fill="none" stroke="#fff"
-          stroke-width="9" stroke-linejoin="round"/>
-    <text x="50" y="70" font-family="Helvetica,Arial" font-size="52" font-weight="700"
-          fill="#fff" text-anchor="middle">5</text>
+  <svg class="esr" viewBox="0 0 82 100" aria-hidden="true">
+    <path d="M36 6Q41 1 46 6L77 45Q80 50 77 55L46 94Q41 99 36 94L5 55Q2 50 5 45Z" fill="#fff" stroke="#d3232f" stroke-width="9" stroke-linejoin="round"/>
+    <text x="41" y="68" text-anchor="middle" font-size="52" font-weight="900" font-family="Arial" fill="#d3232f">5</text>
   </svg>
-  <div class="t">FiveLink</div>
+  <div class="t"><span id="htitle">FiveLink</span><small id="hsub"></small></div>
   <button class="tbtn" id="tbtn" onclick="cycleTheme()" title="Day / night">☀︎</button>
   <button class="ibtn" id="meBtn" onclick="openProfile()" aria-label="Profile" title="Profile">
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
   </button>
 </header>
 
@@ -440,10 +438,10 @@ footer .disc{background:var(--warn-bg);color:var(--warn);border-radius:10px;padd
 </div>
 
 <nav class="tabs">
-  <button data-tab="duty">My Duty</button>
-  <button data-tab="team">HK Team</button>
-  <button data-tab="code">Codes</button>
-  <button data-tab="info">Info</button>
+  <button data-tab="duty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v15H4zM4 10h16M8 3v4M16 3v4"/></svg><span>My Duty</span></button>
+  <button data-tab="team"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="3.5"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M16 6a3 3 0 010 6M18 14c2 1 3 3 3 6"/></svg><span>HK Team</span></button>
+  <button data-tab="code"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h2M14 12h2M8 16h2M14 16h2"/></svg><span>Codes</span></button>
+  <button data-tab="info"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Info</span></button>
 </nav>
 
 <!-- station picker -->
@@ -1543,7 +1541,7 @@ function applyTheme(t){
   const dark = t === 'dark' ||
     (t === 'auto' && window.matchMedia('(prefers-color-scheme:dark)').matches);
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', dark ? '#96181f' : '#c0272d');
+  if (meta) meta.setAttribute('content', dark ? '#0e1222' : '#f2f3f5');
 }
 function cycleTheme(){
   const next = THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length];

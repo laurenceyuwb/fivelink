@@ -1203,10 +1203,20 @@ const mates = () => {
   const mine = R.teams && R.teams[viewer()];
   return R.people.map((p, k) => ({p, k})).filter(m => !mine || R.teams[m.p.id] === mine);
 };
+/* the page's name and today's date, beside the 5 board */
+function heading(){
+  $('htitle').textContent = document.querySelector(`.tabs [data-tab="${tab}"] span`).textContent;
+  /* the profile button shows whose app this is, as in the design; the silhouette before log-in */
+  const me = $('meBtn');
+  if (!me.dataset.icon) me.dataset.icon = me.innerHTML;
+  me.innerHTML = session ? esc(session.who) : me.dataset.icon;
+  $('hsub').textContent = new Date().toLocaleDateString('en-GB',{weekday:'short', day:'numeric', month:'short'});
+}
 function paint(){
   const teamTab = document.querySelector('.tabs [data-tab="team"]');
   teamTab.hidden = !teamOk();
-  teamTab.textContent = R && R.teams && R.teams[viewer()] ? `${R.teams[viewer()]} Team` : 'HK Team';
+  teamTab.querySelector('span').textContent = R && R.teams && R.teams[viewer()] ? `${R.teams[viewer()]} Team` : 'HK Team';
+  heading();
   if (tab === 'team' && !teamOk()) return show('duty');
   promptProfile();
   if (tab === 'code') return;
@@ -1233,7 +1243,6 @@ function show(name){
   later = false;
   store.set('fivelink-tab', tab);
   ['duty','team','code','info'].forEach(n => $('view-'+n).hidden = n !== tab);
-  document.body.classList.toggle('onduty', tab === 'duty');
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   window.scrollTo(0,0);
   paint();

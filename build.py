@@ -730,8 +730,8 @@ manifest = {
     "scope": ".",
     "display": "standalone",
     "orientation": "portrait",
-    "background_color": "#ffffff",
-    "theme_color": "#c0272d",
+    "background_color": "#0e1222",
+    "theme_color": "#0e1222",
     "icons": [
         {"src": "icon-192.png", "sizes": "192x192", "type": "image/png",
          "purpose": "any"},
