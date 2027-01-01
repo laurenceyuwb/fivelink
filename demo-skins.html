@@ -31,8 +31,8 @@ nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;st
 table{width:100%;border-collapse:collapse;text-align:center;font-variant-numeric:tabular-nums}
 .list td,.list th{padding:11px 2px;border-bottom:1px solid var(--line);font-size:14px;font-weight:800}
 .list th{font-size:11px;color:var(--mute);letter-spacing:1px}
-.days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:12px}
-.days button{aspect-ratio:.85;font-weight:900;font-size:17px;line-height:1.1;background:var(--card)}.days small{display:block;font-size:10px;color:var(--mute)}
+.days{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin-bottom:12px}.days .wk{color:var(--mute);font-size:19px}
+.days button{padding:0;aspect-ratio:.8;font-weight:900;font-size:17px;line-height:1.1;background:var(--card)}.days small{display:block;font-size:10px;color:var(--mute)}
 .ktiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ktiles .card{margin:0}.ktiles b{display:block;font-size:24px;margin-top:8px;color:var(--gold)}
 .btn{display:block;width:100%;min-height:48px;margin-top:10px;font-weight:800}
 .pill{font-size:11px;font-weight:900;padding:3px 9px;border-radius:99px;border:1.5px solid var(--gold);color:var(--gold)}
@@ -60,7 +60,7 @@ table{width:100%;border-collapse:collapse;text-align:center;font-variant-numeric
 .c{background:radial-gradient(500px 360px at 90% 0,#f2bd4b2b,transparent),radial-gradient(420px 420px at 0 70%,#d3232f24,transparent),#0b1020;background-attachment:fixed;min-height:100vh}
 .c .card{border:1px solid var(--line);border-radius:24px}.c .hi{border-color:#f2bd4b88;box-shadow:0 0 34px #f2bd4b24}
 .c .seg{background:var(--card);border-radius:99px}.c .seg button{border-radius:99px}.c .seg .on{background:#fff;color:#0b1020}
-.c .days button{border-radius:99px;aspect-ratio:.7}.c .days .on{background:#fff;color:#0b1020}
+.c .days button{border-radius:11px}.c .days .on{background:#fff;color:#0b1020}
 .c .btn{border:1px solid var(--line);border-radius:99px;background:var(--card)}
 .c nav{background:#0b1020ee;border-top:1px solid var(--line)}.c nav .on{color:var(--gold)}.c nav .on svg{filter:drop-shadow(0 0 6px #f2bd4b)}
 
@@ -105,7 +105,8 @@ const span=(a,z)=>{let x=mins(a),y=mins(z);if(y<=x)y+=1440;return [x,y]};
 const kind=a=>mins(a)<600?'E':mins(a)<900?'D':'L';
 
 const seg=(list,cur,key)=>`<div class="seg">${list.map(([k,l])=>`<button data-${key}="${k}" class="${k===cur?'on':''}">${l}</button>`).join('')}</div>`;
-const dayStrip=()=>`<div class="days">${DAYS.map((d,i)=>`<button class="${i===TODAY?'on':''}"><small>${d}</small>${DATES[i]}</button>`).join('')}</div>`;
+const wk=(a,label)=>`<button class="wk" aria-label="${label}"><small>Wk</small>${a}</button>`;
+const dayStrip=()=>`<div class="days">${wk('‹','Previous week')}${DAYS.map((d,i)=>`<button class="${i===TODAY?'on':''}"><small>${d}</small>${DATES[i]}</button>`).join('')}${wk('›','Next week')}</div>`;
 /* a bar on a 04:00 to 04:00 line */
 const gbar=(a,z,text,h=28)=>{const [x,y]=span(a,z);return `<div style="position:relative;flex:1;height:${h}px"><div style="position:absolute;left:${Math.max(0,(x-240)/14.4)}%;width:${(y-x)/14.4}%;height:${h}px;border-radius:9px;background:linear-gradient(90deg,#f2bd4b,#d98e1f);color:#111;font-size:10.5px;font-weight:900;display:flex;align-items:center;justify-content:center;white-space:nowrap">${text}</div></div>`};
 
