@@ -484,7 +484,7 @@ function dutyCard(i, own, date){
     const depotName = DEPOT_OF[i.code.slice(0,2)] || '';
     const node = (time, title, subs, side, cls) => step(time, title, subs.filter(Boolean).map(esc).join('<br>'), side, cls);
     const at = d.legs.findIndex(x => x[0] === 'break'), cut = at < 0 ? d.legs.length : at;
-    const ride = x => node(x[1], 'Travel as passenger', [`${placeName(x[2])} → ${placeName(x[4])} ${x[3]}`], '', 'ride');
+    const ride = x => node(x[1], 'Travel as passenger', [`${placeName(x[2])} → ${placeName(x[4])}`], '', 'ride');
     const drive = x => {
       const [, no, t1, p1, t2, p2, from, to, out, into] = x;
       /* beside the time: what to do; under it, in small: where */
