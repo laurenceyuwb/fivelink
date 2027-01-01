@@ -6,7 +6,7 @@ unless --gsheet; run it again on every new PDF.
     $PY tools/card_locations.py "All Day baseline since 20260914.pdf"            # -> card_output/<name>.xlsx
     $PY tools/card_locations.py "<pdf>" --gsheet --set-name "Roster since 20260914"   # also tab "Card Locations"
 
-The workbook keeps duty_card_parser.py's two sheets (roster, Set-Duty) and adds "Locations".
+The workbook keeps duty_card_parser.py's two sheets (roster, Set-Duty) and adds a third: the roster sheet again with the places after "Second Half Finish".
 Station codes come from data/Station.csv; IB / OB is the card's own I/B / O/B.
 Needs duty_card_parser.py (LBCScheduler, or beside this file) and poppler's pdftotext.
 """
@@ -172,20 +172,29 @@ def extract(pdf, set_name):
     return rows, summary, unknown
 
 
+# the columns the third sheet puts after "Second Half Finish" (times already there aren't repeated)
+EXTRA = ['Sign On At', '1H Start At', '1H Take Over Time', '1H Take Over At', '1H Finish At', 'MB Finish Time',
+         'MB Finish At', '2H Start At', '2H Hand Over Time', '2H Hand Over At', '2H Finish At']
+
+
 def workbook(path, set_name, summary, rows):
+    """Sheets 1 and 2 as duty_card_parser writes them; sheet 3 is sheet 1 with the places after
+    "Second Half Finish", ready to paste over the live baseline tab."""
     P.export_to_excel(summary, str(path), set_name)
     import openpyxl
     from openpyxl.styles import Font
     wb = openpyxl.load_workbook(path)
-    ws = wb.create_sheet('Locations')
-    ws.append(HEAD)
-    for r in rows:
-        ws.append(r)
-    ws.freeze_panes = 'F2'
-    for i, h in enumerate(HEAD, 1):
-        cell = ws.cell(row=1, column=i)
+    first = [list(r) for r in wb.worksheets[0].values]
+    cut = first[0].index('Second Half Finish') + 1
+    places = {r[HEAD.index('Duty')]: [r[HEAD.index(h)] for h in EXTRA] for r in rows}
+    ws = wb.create_sheet((set_name[:24] + ' places'))
+    ws.append(first[0][:cut] + EXTRA + first[0][cut:])
+    for r in first[1:]:
+        ws.append(r[:cut] + places[r[0]] + r[cut:])
+    ws.freeze_panes = 'B2'
+    for cell in ws[1]:
         cell.font = Font(bold=True)
-        ws.column_dimensions[cell.column_letter].width = max(10, len(h) + 2)
+        ws.column_dimensions[cell.column_letter].width = max(9, len(cell.value) + 2)
     wb.save(path)
 
 

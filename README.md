@@ -263,7 +263,7 @@ is still on the phone).
 ## Duty card places (station and IB/OB for each half)
 
 `tools/card_locations.py` reads a duty card PDF (free, repeatable) and writes `card_output/<name>.xlsx`
-(roster, Set-Duty, Locations); `--gsheet` also puts the Locations rows in tab `Card Locations` of the
+(roster, Set-Duty, and the roster again with the places after "Second Half Finish"); `--gsheet` also puts the Locations rows in tab `Card Locations` of the
 roster sheet, replacing only that card set. It uses LBCScheduler's `duty_card_parser.py` and its Python:
 
     ~/Projects/LBCScheduler/venv/bin/python tools/card_locations.py "<cards>.pdf" --set-name "Roster since 20270104" --gsheet
