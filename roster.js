@@ -608,7 +608,7 @@ const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2
    the form it opens sits under that line. */
 /* Beside the edit pencil: a pair of scales, opening the comparison page. */
 function cmpBtn(){
-  return `<button type="button" class="editpen" data-act="compare" aria-label="Compare with another duty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7a3 2.4 0 0 0 6 0zM19 7l-3 7a3 2.4 0 0 0 6 0z"/></svg></button>`;
+  return `<button type="button" class="editpen" data-act="compare" aria-label="Compare with another duty" ${lookDate >= openDay() ? '' : 'disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7a3 2.4 0 0 0 6 0zM19 7l-3 7a3 2.4 0 0 0 6 0z"/></svg></button>`;
 }
 function compareView(){
   return `<div class="cmptop"><div class="cmphead"><button type="button" data-act="cback" aria-label="Back to My Duty">‹</button><h3>Compare · ${esc(nice(lookDate))}</h3></div>
