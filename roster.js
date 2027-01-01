@@ -20,7 +20,7 @@ let msg = '', tab = store.get('fivelink-tab') || 'duty';
 let teamDate = today(), lookDate = today(), lookDuty = '';
 let seenToday = today(), open = {}, mode = store.get('fivelink-team') || 'day';
 let person = null, openDays = {};          // Team > Driver: whose week, and which days are unfolded
-let listMode = store.get('fivelink-duty-view') === 'list', editing = null, bulk = null, comparing = false, swap = null;
+let listMode = store.get('fivelink-duty-view') === 'list', editing = null, bulk = null, comparing = false, swap = null, timeline = store.get('fivelink-duty-view') === 'time';
 let session = JSON.parse(store.get('fivelink-session') || 'null');      // {who, token}
 let names = JSON.parse(store.get('fivelink-names') || '[]');
 let jobs = JSON.parse(store.get('fivelink-jobs') || 'null');
@@ -226,9 +226,9 @@ function modeBar(){
 const monday = d => shift(d, -((new Date(d+'T12:00:00').getDay()+6)%7));
 const short = (d,o) => new Date(d+'T12:00:00').toLocaleDateString('en-GB',o);
 /* The seven days around teamDate, and the controls to move between weeks (Week and Driver). */
-function weekDates(){ return [0,1,2,3,4,5,6].map(n => shift(monday(teamDate),n)); }
-function weekBar(){
-  const dates = weekDates(), start = dates[0], t = today();
+function weekDates(d = teamDate){ return [0,1,2,3,4,5,6].map(n => shift(monday(d),n)); }
+function weekBar(d){
+  const dates = weekDates(d), start = dates[0], t = today();
   const step = (to,l,label,off) => `<button type="button" data-date="${to}" class="wstep" aria-label="${label}" ${off?'disabled':''}>${l}</button>`;
   return `<div class="wrange">${step(shift(start,-7),'‹','Previous week', start <= firstDay())}
     <button type="button" data-date="${t}" class="wlabel" title="This week">${short(start,{day:'numeric',month:'short'})} – ${short(dates[6],{day:'numeric',month:'short'})}</button>
@@ -301,7 +301,7 @@ function teamView(){
 const PLACES = {VIC:'Victoria', QRD:'Queens Road', TRD:'Trafford', DCF:'Deansgate-Castlefield', PIC:'Piccadilly'};
 const clock = m => `${String(Math.floor(m/60)%24).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
 const after = (t, from) => { const m = mins(t); return m === null ? null : m < from ? m + 1440 : m; };
-function dayChart(rows){
+function axis(rows){
   const bars = rows.map(r => {
     const d = r.i.kind==='work' && r.i.d;
     const a = d ? mins(d.on) : null;
@@ -313,18 +313,25 @@ function dayChart(rows){
   const at = m => ((m - lo) / (hi - lo) * 100).toFixed(2);
   const marks = [];
   for (let m = 240; m <= hi; m += 240) if (m >= lo) marks.push(`<span style="left:${at(m)}%">${clock(m).slice(0,2)}</span>`);
+  const uh = [360, 1320];                                     // unsocial hours: before 06:00, after 22:00
+  marks.splice(1, 0, ...uh.map(m => `<span class="uh" style="left:${at(m)}%">${clock(m).slice(0,2)}</span>`));   // not first or last: those hug the edges
+  return {bars, lo, hi, at, marks:marks.join(''), uh:uh.map(m => `<i class="uhl" style="left:${at(m)}%"></i>`).join('')};
+}
+const gbar = (b, at) => `<span class="gbar" style="left:${at(b.a)}%;width:${(at(b.z) - at(b.a)).toFixed(2)}%"><b>${esc(b.i.code.split('_')[0])}</b><small>${esc(b.d.on)}–${esc(b.d.off)}</small></span>`;
+function dayChart(rows){
+  const {bars, lo, hi, at, marks, uh} = axis(rows);
   const line = b => {
     const {p, i} = b;
     const inside = b.a !== null && b.z !== null
-      ? `<span class="gbar" style="left:${at(b.a)}%;width:${(at(b.z) - at(b.a)).toFixed(2)}%"><b>${esc(i.code.split('_')[0])}</b><small>${esc(b.d.on)}–${esc(b.d.off)}</small></span>`
+      ? gbar(b, at)
       : `<span class="gnone${i.kind==='off'?' off':''}">${i.kind==='off' ? 'Rest day' : i.kind==='none' ? '—' : esc(i.code) + (i.tbc ? ' · TBC' : ' · no times')}</span>`;
     return `<button class="grow${p.id===R.me?' me':''}" data-person="${esc(p.id)}" aria-expanded="${!!open[p.id]}">
-      <b class="gwho">${esc(p.id)}</b><span class="gtrack">${inside}<i class="gnl"></i></span></button>${
+      <b class="gwho">${esc(p.id)}</b><span class="gtrack">${inside}${uh}<i class="gnl"></i></span></button>${
       open[p.id] && i.kind==='work' ? `<div class="gmore">${grid(i)}</div>` : ''}`;
   };
   const order = [...bars].sort((a,b) => (a.i.kind==='off') - (b.i.kind==='off'));      // rest days sink to the bottom
   const meet = together(bars), chart = `<div class="gantt" data-date="${teamDate}" data-lo="${lo}" data-hi="${hi}">
-    <div class="ghours">${marks.join('')}</div>
+    <div class="ghours">${marks}</div>
     <div class="grows">${order.map(line).join('')}<i class="gnow" hidden><small></small></i></div>
   </div>`;
   return meet.mine ? meet.html + chart : chart + meet.html;      // first if I am in it
@@ -541,8 +548,9 @@ function weekNav(d){
       <input type="date" value="${d}" min="${firstDay()}" aria-label="Pick a date"></span></div>`;
 }
 function dutyBar(){
-  const b = (v,l) => `<button data-view="${v}" class="${(v==='list')===listMode?'on':''}">${l}</button>`;
-  return `<div class="dmode">${b('day','Day')}${b('list','List')}</div>`;
+  const now = listMode ? 'list' : timeline ? 'time' : 'day';
+  const b = (v,l) => `<button data-view="${v}" class="${v===now?'on':''}">${l}</button>`;
+  return `<div class="dmode">${b('day','Day')}${b('list','List')}${b('time','Timeline')}</div>`;
 }
 /* Who may change what: the duty until 03:00 the next morning; the owner's OT tick up to a week back. */
 function editable(date){
@@ -876,12 +884,32 @@ function listView(){
     <table class="mine${e?' bulk':''}"><thead><tr>${cols}</tr></thead><tbody>${rows}</tbody></table>
     ${foot}${freshness()}`;
 }
+/* My own week as bars: time across, one row a day. */
+function timelineView(){
+  const dates = weekDates(lookDate);
+  const now = new Date().getHours() < 4 ? shift(today(), -1) : today();      // a late duty is still running
+  const rows = dates.map(date => ({date, i:myDuty(date)}));
+  const {bars, lo, hi, at, marks, uh} = axis(rows);
+  const line = b => {
+    const {date:d, i} = b, o = new Date(d+'T12:00:00');
+    const inside = b.a !== null && b.z !== null ? gbar(b, at)
+      : `<span class="gnone${i.kind==='off'?' off':''}">${i.kind==='off' && i.code==='RD' ? 'Rest day' : i.kind==='none' ? '—' : esc(i.code) + (i.tbc ? ' · TBC' : i.kind==='off' ? '' : ' · no times')}</span>`;
+    return `<button type="button" class="grow${d===today()?' today':''}${d===now?' nowrow':''}${redDay(d)?' hol':''}" data-go="${d}" aria-label="${esc(nice(d))}">
+      <b class="gwho">${o.toLocaleDateString('en-GB',{weekday:'short'})} ${o.getDate()}</b><span class="gtrack">${inside}${uh}<i class="gnl"></i></span></button>`;
+  };
+  return `<div class="dbar">${dutyBar()}${weekBar(lookDate)}</div>${queueNote()}
+    <div class="gantt tl" data-date="${dates.includes(now) ? now : ''}" data-lo="${lo}" data-hi="${hi}">
+      <div class="ghours">${marks}</div>
+      <div class="grows">${bars.map(line).join('')}<i class="gnow" hidden><small></small></i></div>
+    </div>${freshness()}`;
+}
 function toToday(){
   const hit = $('view-duty').querySelector(`[data-go="${today()}"],[data-row="${today()}"]`);
   if (hit) hit.scrollIntoView({block:'center'});
 }
 function dutyView(){
   if (listMode) return listView();
+  if (timeline) return timelineView();
   if (comparing) return compareView();
   const mine = myDuty(lookDate);
   return `<div class="dbar">${dutyBar()}${weekNav(lookDate)}</div>${swapNote()}${queueNote()}
@@ -1415,10 +1443,10 @@ document.querySelector('.tabs').addEventListener('click', e => {
 ['duty','team','info'].forEach(n => {
   const el = $('view-'+n);
   el.addEventListener('click', e => {
-    const go = e.target.closest('tr[data-go]');
+    const go = e.target.closest('[data-go]');
     /* phones open the calendar on tap; a desktop browser has to be asked */
     if (e.target.type === 'date'){ try{ e.target.showPicker(); }catch(err){} return; }
-    if (go){ lookDate = go.dataset.go; listMode = false; store.set('fivelink-duty-view', 'day'); paint(); window.scrollTo(0,0); return; }
+    if (go){ lookDate = go.dataset.go; listMode = timeline = false; store.set('fivelink-duty-view', 'day'); paint(); window.scrollTo(0,0); return; }
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'login') openLogin();
     else if (b.dataset.act === 'edit') startEdit();
@@ -1439,7 +1467,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.act === 'qdrop') settle(b.dataset.q, false);
     else if (b.dataset.act === 'bsave') saveBulk();
     else if (b.dataset.act === 'bcancel'){ bulk = null; msg = ''; paint(); toToday(); }
-    else if (b.dataset.view){ listMode = b.dataset.view === 'list'; editing = bulk = null; store.set('fivelink-duty-view', b.dataset.view); window.scrollTo(0,0); paint(); if (listMode) toToday(); }
+    else if (b.dataset.view){ listMode = b.dataset.view === 'list'; timeline = b.dataset.view === 'time'; editing = bulk = null; store.set('fivelink-duty-view', b.dataset.view); window.scrollTo(0,0); paint(); if (listMode) toToday(); }
     else if (b.dataset.info){ infoPage = b.dataset.info; store.set('fivelink-info-page', infoPage); paint(); window.scrollTo(0,0); if (infoPage === 'jobs') loadJobs(); }
     else if (b.dataset.depot){ depot = b.dataset.depot; store.set('fivelink-depot', depot); paint(); }
     else if (b.dataset.zoom){ const w = el.querySelector('.mwrap'); zoomMap(zoom * (b.dataset.zoom > 0 ? 1.3 : 1/1.3), w.clientWidth/2, w.clientHeight/2); }

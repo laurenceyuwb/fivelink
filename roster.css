@@ -490,3 +490,19 @@ header .ibtn{font-size:14px}
 #swapBtn{flex:none;min-width:92px;border:0;border-radius:12px;background:var(--gold);color:#111;font:inherit;font-size:17px;font-weight:900;cursor:pointer}
 #swapBtn:disabled{opacity:.35;cursor:default}
 .swapped{background:var(--card);border:1.5px solid var(--gold);border-radius:14px;padding:10px 14px;margin:10px 0;font-weight:700}
+/* My Duty timeline: the same bars, a row a day; the line only on today's */
+.gantt.tl{--who:52px}
+.tl .gwho{font-size:13px}
+.tl .grow.hol .gwho{color:var(--red)}
+.tl .grow.today{background:color-mix(in srgb,var(--ink) 10%,transparent)}
+.tl .grow.today .gwho{color:var(--goldink)}
+.tl .gnow,.tl .grow:not(.nowrow) .gnl{display:none}
+/* unsocial hours, 06:00 and 22:00: violet dots; the time now is a solid line so the two differ */
+.uhl{position:absolute;top:-7px;bottom:-7px;margin-left:-1px;border-left:2px dotted #7c3aed;pointer-events:none;z-index:2}
+.ghours span.uh{color:#7c3aed;font-weight:900;transform:translateX(-50%)}
+:root[data-theme="dark"] .uhl{border-color:#b79cff}
+:root[data-theme="dark"] .ghours span.uh{color:#b79cff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .uhl{border-color:#b79cff}:root:not([data-theme="light"]) .ghours span.uh{color:#b79cff}}
+.gnl{border-left-style:solid}
+.gnone{z-index:3;background:var(--card);padding:1px 4px;margin-left:-4px;border-radius:5px}   /* the dots stop at the words */
+.tl .grow.today .gnone{background:color-mix(in srgb,var(--ink) 10%,var(--card))}
