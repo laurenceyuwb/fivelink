@@ -159,7 +159,14 @@ function dutyCard(){
   if(layout===2) return hero(split())+timeline();
   return hero()+dayBar()+tiles()+cells();
 }
+/* what the live app also has on My Duty: Today, the calendar, another duty's look-up, the sync line */
+const todayRow=()=>`<div style="display:flex;gap:8px;margin:0 0 12px"><button style="flex:1;height:42px;border-radius:12px;border:1.5px solid var(--line);font-weight:900;font-size:15px">Today</button><button aria-label="Pick a date" style="width:52px;height:42px;border-radius:12px;border:1.5px solid var(--line);display:flex;align-items:center;justify-content:center;padding:0"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4M8 14h.01M12 14h.01M16 14h.01M8 17h.01M12 17h.01"/></svg></button></div>`;
+const lookUp=()=>`<div class="card"><div class="lab" style="margin-bottom:8px">Search another duty</div><div class="mute" style="border:1.5px solid var(--line);border-radius:12px;padding:12px 14px;font-weight:800;font-size:16px">e.g. TD5028 or 5028</div></div><div class="mute" style="text-align:center;font-size:11.5px;font-weight:700;padding:0 14px 8px">Synced 2 Jan, 06:30 · read automatically from photos, so check the paper roster if in doubt</div>`;
 function dutyDay(){
+  const strip=dayStrip();
+  return dutyBody().replace(strip,strip+todayRow())+lookUp();
+}
+function dutyBody(){
   const s=STATES[state], off=state==='off';
   const strip=dayStrip();
   if(skin!=='b'&&!off) return strip+variant();
