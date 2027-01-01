@@ -3774,7 +3774,8 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.card){ cardNo = b.dataset.card; paint(); window.scrollTo(0,0); }
     else if (b.dataset.act === 'clist'){ cardNo = ''; paint(); }
     else if (b.dataset.act === 'cprev' || b.dataset.act === 'cnext' || b.dataset.act === 'crand'){
-      const all = cardList(), n = all.length, k = all.indexOf(cardNo);
+      /* from an open card they step through the whole set, not just what was searched for */
+      const all = cardNo ? Object.keys(cardSet().cards).sort() : cardList(), n = all.length, k = all.indexOf(cardNo);
       if (n) cardNo = all[b.dataset.act === 'crand' ? Math.floor(Math.random()*n) : (k + (b.dataset.act === 'cnext' ? 1 : n - 1)) % n];
       b.blur(); paint(); window.scrollTo(0,0);
     }
