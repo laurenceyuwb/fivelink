@@ -259,14 +259,13 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .ctile:first-child small{font-size:18px}
 /* Week: one gold frame round my whole column and one round today's whole row. The pieces reach
    across the 2px gaps between cells; the column uses ::before and the row ::after, so they can cross. */
-.week tbody th,.week tbody td{position:relative}
-.week .me::before,.week tr.now>*::after{content:'';position:absolute;z-index:1;pointer-events:none;border:0 solid var(--gold)}
-.week .me::before{inset:-2px -1px;border-left-width:2.5px;border-right-width:2.5px}
-.week thead th.me::before{top:0;border-top-width:2.5px;border-radius:10px 10px 0 0}
-.week tbody tr:last-child td.me::before{bottom:-1px;border-bottom-width:2.5px;border-radius:0 0 10px 10px}
-.week tr.now>*::after{inset:-1px -2px;border-top-width:2.5px;border-bottom-width:2.5px}
-.week tr.now>:first-child::after{left:-1px;border-left-width:2.5px;border-radius:10px 0 0 10px}
-.week tr.now>:last-child::after{right:-1px;border-right-width:2.5px;border-radius:0 10px 10px 0}
+/* Team Week: one card; my column and today's row are marked by their background only. */
+.week{background:var(--card);border:1px solid var(--line);border-radius:18px;border-spacing:3px}
+.week td,.week tbody th{background:transparent;border-radius:12px}
+.week tbody td.me{background:color-mix(in srgb,var(--gold) 13%,transparent)}
+.week tbody tr.now>*{background:color-mix(in srgb,var(--ink) 12%,transparent)}
+.week tbody tr.now>td.me{background:color-mix(in srgb,var(--gold) 28%,transparent)}
+.week tbody tr.now th,.week tbody tr.now th small{color:var(--goldink)}
 /* events: a card a day */
 .eday{display:grid;grid-template-columns:62px minmax(0,1fr);gap:12px;margin-bottom:12px;padding:14px 14px 14px 8px;border-radius:20px;
   background:var(--card);box-shadow:var(--shadow);border:1px solid var(--line)}
@@ -414,3 +413,40 @@ header .ibtn{font-size:14px}
 /* the five Info sub-tabs share the row equally */
 #view-info>.dbar:first-child .dmode:first-child{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
 #view-info>.dbar:first-child .dmode:first-child button{padding:0;font-size:clamp(11px,3.4vw,13.5px);min-height:46px;line-height:1.2}
+
+/* Team Day as a bar chart */
+.gantt{--who:38px;background:var(--card);border:1px solid var(--line);border-radius:18px;padding:8px 8px 6px;margin:10px 0}
+.ghours{position:relative;height:16px;margin-left:var(--who);font:600 10px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mute)}
+.ghours span{position:absolute;transform:translateX(-50%)}
+.ghours span:first-child{transform:none}
+.ghours span:last-child{transform:translateX(-100%)}
+.grows{position:relative;padding-top:2px}
+.grow{display:flex;align-items:center;width:100%;min-height:52px;padding:0;border:0;border-top:1px solid var(--line);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.gwho{flex:none;width:var(--who);font-size:14px;font-weight:900}
+.grow.me .gwho{color:var(--goldink)}
+.gtrack{position:relative;flex:1;height:38px}
+.gbar{position:absolute;top:0;height:38px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:10px;background:linear-gradient(90deg,#f2bd4b,#e0992a);color:#111;line-height:1.15;white-space:nowrap}
+.gbar b{font-size:12px;font-weight:900}
+.gbar small{font-size:clamp(9px,2.6vw,10.5px);font-weight:800;letter-spacing:-.2px}
+.gnone{position:absolute;left:0;top:10px;font-size:12px;font-weight:800;color:var(--mute)}
+.gnone.off{color:var(--red)}
+.gmore{padding-bottom:8px}
+/* the time now: cyan, so that it shows on the gold bars and on both themes */
+.gnow{--now:#0891b2;position:absolute;top:0;bottom:0;left:calc(var(--who) + (100% - var(--who))*var(--f,0));border-left:2px dashed var(--now);margin-left:-1px;pointer-events:none;z-index:2}
+.gnow[hidden]{display:none}
+.gnow small{position:absolute;top:-18px;left:0;transform:translateX(-50%);padding:1px 5px;border-radius:6px;background:var(--now);color:#fff;font:800 10px ui-monospace,SFMono-Regular,Menlo,monospace;font-style:normal}
+:root[data-theme="dark"] .gnow{--now:#35d0e8}
+:root[data-theme="dark"] .gnow small{color:#06222a}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .gnow{--now:#35d0e8}:root:not([data-theme="light"]) .gnow small{color:#06222a}}
+.gsame{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin:10px 0}
+.gsame h4{margin:0 0 4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.gsame p{margin:6px 0 0;font-size:14px;font-weight:700}
+.gsame .gnote{font-size:11px;font-weight:600;color:var(--mute)}
+.gmeet{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.gtime{font:800 15px ui-monospace,SFMono-Regular,Menlo,monospace}
+.gplace{font-weight:900;color:var(--goldink)}
+.gpeople{display:flex;flex-wrap:wrap;gap:6px;width:100%}
+.gpeople em{font-style:normal;font-weight:900;font-size:13px;padding:3px 10px;border:1px solid var(--line);border-radius:999px}
+.gpeople em.me{border-color:var(--gold);color:var(--goldink)}
+.gpeople small{font-weight:700;color:var(--mute)}
+@media (max-width:360px){.week{border-spacing:2px}.week tbody td button span{font-size:9.5px;letter-spacing:-.3px}}

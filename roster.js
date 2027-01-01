@@ -291,22 +291,86 @@ function teamView(){
   const day = R.days[teamDate];
   const later = day && R.board_until && teamDate > R.board_until;
   let body = '<div class="dsum">No roster for this date in the sheet.</div>';
-  if (day){
-    const rows = mates().map(({p,k}) => ({p, i:info(teamDate, day[k])}));
-    const order = r => r.i.kind==='work' ? (r.i.d ? mins(r.i.d.on) : 2000) : r.i.kind==='off' ? 3000 : 4000;
-    rows.sort((a,b) => order(a) - order(b));
-    const off = rows.filter(r => r.i.kind==='off').map(r => r.p.id);
-    body = (later ?
-      '<div class="dwarn" style="margin:0 0 10px">Beyond the notice board: these come from the base roster and may change.</div>' : '') + `<div class="dsum">Working <b class="w">${rows.filter(r=>r.i.kind==='work').length}</b>${
-      off.length?` · Off <b class="x">${esc(off.join(', '))}</b>`:''}</div>` +
-      rows.map(({p,i}) => `<div class="drow${p.id===R.me?' me':''}">
-        <button class="dhead" data-person="${esc(p.id)}" aria-expanded="${!!open[p.id]}">
-          <span class="who">${esc(p.id)}</span>
-          <span class="dcode${i.kind==='off'?' off':''}">${esc(i.code)}</span>${times(i)}</button>
-        ${open[p.id] && i.kind==='work' ? grid(i) : ''}</div>`).join('');
-  }
+  if (day) body = (later ?
+    '<div class="dwarn" style="margin:0 0 10px">Beyond the notice board: these come from the base roster and may change.</div>' : '') +
+    dayChart(mates().map(({p,k}) => ({p, i:info(teamDate, day[k])})));
   return `<div class="dbar">${modeBar()}${weekNav(teamDate)}</div>${body}${freshness()}`;
 }
+/* Team Day: one bar a driver on a 04:00 to 04:00 line (wider if a duty starts earlier or ends later),
+   a dashed line at the time now, and the meal breaks that put drivers in the same place. */
+const PLACES = {VIC:'Victoria', QRD:'Queens Road', TRD:'Trafford', DCF:'Deansgate-Castlefield', PIC:'Piccadilly'};
+const clock = m => `${String(Math.floor(m/60)%24).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
+const after = (t, from) => { const m = mins(t); return m === null ? null : m < from ? m + 1440 : m; };
+function dayChart(rows){
+  const bars = rows.map(r => {
+    const d = r.i.kind==='work' && r.i.d;
+    const a = d ? mins(d.on) : null;
+    return {...r, d, a, z: a === null ? null : after(d.off, a + 1)};
+  });
+  const timed = bars.filter(b => b.a !== null && b.z !== null);
+  const lo = Math.min(240, ...timed.map(b => Math.floor(b.a/60)*60));
+  const hi = Math.max(1680, ...timed.map(b => Math.ceil(b.z/60)*60));
+  const at = m => ((m - lo) / (hi - lo) * 100).toFixed(2);
+  const marks = [];
+  for (let m = 240; m <= hi; m += 240) if (m >= lo) marks.push(`<span style="left:${at(m)}%">${clock(m).slice(0,2)}</span>`);
+  const line = b => {
+    const {p, i} = b;
+    const inside = b.a !== null && b.z !== null
+      ? `<span class="gbar" style="left:${at(b.a)}%;width:${(at(b.z) - at(b.a)).toFixed(2)}%"><b>${esc(i.code.split('_')[0])}</b><small>${esc(b.d.on)}–${esc(b.d.off)}</small></span>`
+      : `<span class="gnone${i.kind==='off'?' off':''}">${i.kind==='off' ? 'Rest day' : i.kind==='none' ? '—' : esc(i.code) + (i.tbc ? ' · TBC' : ' · no times')}</span>`;
+    return `<button class="grow${p.id===R.me?' me':''}" data-person="${esc(p.id)}" aria-expanded="${!!open[p.id]}">
+      <b class="gwho">${esc(p.id)}</b><span class="gtrack">${inside}</span></button>${
+      open[p.id] && i.kind==='work' ? `<div class="gmore">${grid(i)}</div>` : ''}`;
+  };
+  return `<div class="gantt" data-date="${teamDate}" data-lo="${lo}" data-hi="${hi}">
+    <div class="ghours">${marks.join('')}</div>
+    <div class="grows">${bars.map(line).join('')}<i class="gnow" hidden><small></small></i></div>
+  </div>${together(bars)}`;
+}
+/* Who is on a meal break at the same place at the same time. A break written "VIC > QRD" counts at both. */
+function together(bars){
+  const spots = {};
+  bars.forEach(b => {
+    const d = b.d;
+    if (!d || !d.h1f || !d.h2s || !d.mbLoc) return;
+    const from = after(d.h1f, b.a), to = after(d.h2s, from);
+    if (from === null || to === null) return;
+    d.mbLoc.split('>').map(x => x.trim()).filter(Boolean).forEach(place =>
+      (spots[place] = spots[place] || []).push({who:b.p.id, from, to, via: d.mbLoc.includes('>') ? d.mbLoc : ''}));
+  });
+  const found = [];
+  Object.entries(spots).forEach(([place, list]) => {
+    const edges = [...new Set(list.flatMap(x => [x.from, x.to]))].sort((a,b) => a - b);
+    let last = null;
+    for (let n = 0; n + 1 < edges.length; n++){
+      const here = list.filter(x => x.from <= edges[n] && x.to >= edges[n+1]);
+      if (here.length < 2){ last = null; continue; }
+      const key = here.map(x => x.who).join();
+      if (last && last.key === key) last.to = edges[n+1];
+      else found.push(last = {key, place, from:edges[n], to:edges[n+1], here});
+    }
+  });
+  found.sort((a,b) => a.from - b.from);
+  return `<div class="gsame"><h4>Same place, same time</h4>${found.length ? found.map(f => `<div class="gmeet">
+      <b class="gtime">${clock(f.from)} – ${clock(f.to)}</b><span class="gplace">${esc(PLACES[f.place] || f.place)}</span>
+      <span class="gpeople">${f.here.map(x => `<em class="${x.who===R.me?'me':''}">${esc(x.who)}${x.via?` <small>${esc(x.via)}</small>`:''}</em>`).join('')}</span></div>`).join('')
+    : '<p>No meal breaks overlap at the same place.</p>'}<p class="gnote">Meal breaks only.</p></div>`;
+}
+/* The dashed line, moved without redrawing the page. */
+function placeNow(){
+  const g = document.querySelector('.gantt');
+  if (!g) return;
+  const line = g.querySelector('.gnow'), now = new Date(), t = today();
+  let m = now.getHours()*60 + now.getMinutes();
+  if (g.dataset.date === shift(t, -1)) m += 1440; else if (g.dataset.date !== t) m = -1;
+  const lo = +g.dataset.lo, hi = +g.dataset.hi;
+  line.hidden = m < lo || m > hi;
+  if (line.hidden) return;
+  line.style.setProperty('--f', (m - lo) / (hi - lo));
+  line.firstChild.textContent = clock(m);
+}
+setInterval(placeNow, 15000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) placeNow(); });
 function lookResult(){
   let q = lookDuty.toUpperCase().replace(/\s+/g,'');
   if (!q) return '';
@@ -1235,6 +1299,7 @@ function paint(){
     return void (depot !== 'net' && loadMaps());
   el.innerHTML = tab === 'info' ? infoView() : !R ? lockView() : tab === 'team' ? teamView() : dutyView();
   if (tab === 'info') fitMap();
+  placeNow();
   const net = tab === 'info' && infoPage === 'map' && depot === 'net' && el.querySelector('.mwrap');   // opens on the city centre
   if (net){ net.scrollLeft = (net.scrollWidth - net.clientWidth) / 2; net.scrollTop = (net.scrollHeight - net.clientHeight) / 2; }
 }
