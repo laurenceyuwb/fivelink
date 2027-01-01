@@ -567,10 +567,13 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 :root{--park:#2f7fd6}
 /* the card's day: each half on a shaded band, so that nothing crosses the line (the band's clear
    border takes up its own width and padding, so the times stay in line) */
-.mdline.legs li.mdhalf{display:block;min-height:0;margin:0 -8px 10px;border:2px solid transparent;border-radius:14px;padding:8px 6px 0;background:rgba(233,185,73,.16)}
+.mdline.legs li.mdhalf{display:block;min-height:0;margin:0 -8px 10px;border:2px solid transparent;border-radius:14px;padding:8px 6px 0;background:rgba(233,185,73,.09)}
 .mdline.legs li.mdhalf:before{display:none}
-.mdline.legs li.mdhalf:after{left:66px;top:-4px;width:2px;height:40px;border:0;border-radius:0;background:var(--line)}
+.mdline.legs li.mdhalf:after{left:66px;top:-4px;width:2px;height:40px;border:0;border-radius:0;background:var(--rail)}
 .mdline.legs ol{list-style:none;margin:0;padding:0}
+/* the plain stretches of the line have to show on the band as well */
+:root{--rail:#737b9c}
+.mdline.legs li:before{background:var(--rail)}
 .mdhalfhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px;padding:0 6px 0 80px}
 .mdhalfhead b{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--goldink)}
 .mdhalfhead span{font-size:12px;font-weight:800;color:var(--mute)}
