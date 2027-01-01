@@ -319,7 +319,7 @@ function dayChart(rows){
       ? `<span class="gbar" style="left:${at(b.a)}%;width:${(at(b.z) - at(b.a)).toFixed(2)}%"><b>${esc(i.code.split('_')[0])}</b><small>${esc(b.d.on)}–${esc(b.d.off)}</small></span>`
       : `<span class="gnone${i.kind==='off'?' off':''}">${i.kind==='off' ? 'Rest day' : i.kind==='none' ? '—' : esc(i.code) + (i.tbc ? ' · TBC' : ' · no times')}</span>`;
     return `<button class="grow${p.id===R.me?' me':''}" data-person="${esc(p.id)}" aria-expanded="${!!open[p.id]}">
-      <b class="gwho">${esc(p.id)}</b><span class="gtrack">${inside}</span></button>${
+      <b class="gwho">${esc(p.id)}</b><span class="gtrack">${inside}<i class="gnl"></i></span></button>${
       open[p.id] && i.kind==='work' ? `<div class="gmore">${grid(i)}</div>` : ''}`;
   };
   return `<div class="gantt" data-date="${teamDate}" data-lo="${lo}" data-hi="${hi}">
@@ -365,8 +365,9 @@ function placeNow(){
   if (g.dataset.date === shift(t, -1)) m += 1440; else if (g.dataset.date !== t) m = -1;
   const lo = +g.dataset.lo, hi = +g.dataset.hi;
   line.hidden = m < lo || m > hi;
+  g.classList.toggle('live', !line.hidden);
   if (line.hidden) return;
-  line.style.setProperty('--f', (m - lo) / (hi - lo));
+  g.style.setProperty('--f', (m - lo) / (hi - lo));
   line.firstChild.textContent = clock(m);
 }
 setInterval(placeNow, 15000);

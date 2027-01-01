@@ -432,7 +432,7 @@ header .ibtn{font-size:14px}
 .gnone.off{color:var(--red)}
 .gmore{padding-bottom:8px}
 /* the time now: cyan, so that it shows on the gold bars and on both themes */
-.gnow{--now:#0891b2;position:absolute;top:0;bottom:0;left:calc(var(--who) + (100% - var(--who))*var(--f,0));border-left:2px dashed var(--now);margin-left:-1px;pointer-events:none;z-index:2}
+.gnow{--now:#0891b2;position:absolute;top:0;bottom:0;left:calc(var(--who) + (100% - var(--who))*var(--f,0));pointer-events:none;z-index:2}
 .gnow[hidden]{display:none}
 .gnow small{position:absolute;top:-18px;left:0;transform:translateX(-50%);padding:1px 5px;border-radius:6px;background:var(--now);color:#fff;font:800 10px ui-monospace,SFMono-Regular,Menlo,monospace;font-style:normal}
 :root[data-theme="dark"] .gnow{--now:#35d0e8}
@@ -455,3 +455,9 @@ header .ibtn{font-size:14px}
 .wstep{width:40px;height:34px;border:2px solid var(--gold);border-radius:999px;background:none;color:var(--goldink);font-family:inherit;font-size:18px;font-weight:900;line-height:1;cursor:pointer}
 .wstep:disabled{opacity:.3;cursor:default}
 .wlabel{border:0;background:none;color:var(--ink);font:inherit;font-size:20px;font-weight:900;padding:6px 12px;cursor:pointer}
+/* the time-now line passes behind the words on a bar */
+.gbar b,.gbar small{position:relative;z-index:3;text-shadow:0 0 3px #edad3a,0 0 3px #edad3a,0 0 2px #edad3a}
+.gnl{display:none;position:absolute;top:-7px;bottom:-7px;left:calc(var(--f,0)*100%);margin-left:-1px;border-left:2px dashed #0891b2;pointer-events:none;z-index:2}
+.gantt.live .gnl{display:block}
+:root[data-theme="dark"] .gnl{border-color:#35d0e8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .gnl{border-color:#35d0e8}}
