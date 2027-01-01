@@ -720,6 +720,12 @@ header .ibtn{font-size:14px}
 .mdtop .editpen{width:38px;height:38px}
 .mdtop .mdno{letter-spacing:0}
 .mdtop .mdchip{padding:3px 7px;font-size:12px}
+.swaprow{display:flex;gap:10px;align-items:stretch}
+.swaprow input{flex:1;min-width:0;width:auto;margin:0}
+#swapBtn{flex:none;min-width:92px;border:0;border-radius:12px;background:var(--gold);color:#111;font:inherit;font-size:17px;font-weight:900;cursor:pointer}
+#swapBtn:disabled{opacity:.35;cursor:default}
+.swapped{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1.5px solid var(--gold);border-radius:14px;padding:10px 14px;margin:10px 0;font-weight:700}
+.swapped button{border:1.5px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:inherit;font-weight:900;padding:8px 14px;cursor:pointer}
 
 </style>
 </head>
@@ -2140,10 +2146,10 @@ const store = {
 };
 let R = null, blob = store.get('fivelink-roster'), pass = store.get('fivelink-pass');
 let msg = '', tab = store.get('fivelink-tab') || 'duty';
-let teamDate = today(), lookDate = today(), lookDuty = store.get('fivelink-duty') || '';
+let teamDate = today(), lookDate = today(), lookDuty = '';
 let seenToday = today(), open = {}, mode = store.get('fivelink-team') || 'day';
 let person = null, openDays = {};          // Team > Driver: whose week, and which days are unfolded
-let listMode = store.get('fivelink-duty-view') === 'list', editing = null, bulk = null, comparing = false;
+let listMode = store.get('fivelink-duty-view') === 'list', editing = null, bulk = null, comparing = false, swap = null;
 let session = JSON.parse(store.get('fivelink-session') || 'null');      // {who, token}
 let names = JSON.parse(store.get('fivelink-names') || '[]');
 let jobs = JSON.parse(store.get('fivelink-jobs') || 'null');
@@ -2681,9 +2687,56 @@ function compareView(){
   return `<div class="cmphead"><button type="button" data-act="cback" aria-label="Back to My Duty">‹</button><h3>Compare · ${esc(nice(lookDate))}</h3></div>
     <div class="dbar">${weekNav(lookDate)}</div>
     <div class="dbar"><label for="dutyNo">THEIR DUTY NUMBER</label>
-    <input id="dutyNo" value="${esc(lookDuty)}" placeholder="e.g. TD5028 or 5028" autocapitalize="characters"
-      autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
+    <div class="swaprow"><input id="dutyNo" value="${esc(lookDuty)}" placeholder="${esc(store.get('fivelink-duty') || 'e.g. TD5028')}" autocapitalize="characters"
+      autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">${
+    editable(lookDate) && editable(lookDate).duty ? `<button type="button" id="swapBtn" data-act="swap" ${swapTarget() && !(swap && swap.busy) ? '' : 'disabled'}>${swap && swap.busy ? 'Saving…' : 'Swap'}</button>` : ''}</div></div>
+    ${swapNote()}
     <div id="lookOut">${lookResult()}</div>${freshness()}`;
+}
+/* Swap: take the duty typed on the compare page as my own for that day, with one tap and an Undo. */
+const rawDuty = date => { const k = R.people.findIndex(p => p.id === R.me); return ((R.days[date] && R.days[date][k]) || '').trim(); };
+function swapTarget(){
+  const can = editable(lookDate), q = lookDuty.toUpperCase().replace(/\s+/g,'');
+  if (!can || !can.duty || !q) return '';
+  const found = (/^\d{4}$/.test(q) ? ['TD'+q,'QR'+q] : [q]).filter(c => { const i = info(lookDate, c, true); return i.d || i.kind==='off'; });
+  return found.length === 1 && found[0] !== rawDuty(lookDate) ? found[0] : '';
+}
+function swapNote(){
+  const w = swap;
+  if (!w || w.date !== lookDate || w.busy) return '';
+  if (w.error) return `<div class="dwarn">${esc(w.error)}</div>`;
+  return `<div class="swapped"><span><b>${esc(w.from || '—')} → ${esc(w.to)}</b>${w.queued ? ' · waiting for signal' : ' · saved'}</span>${
+    w.from ? '<button type="button" data-act="unswap">Undo</button>' : ''}</div>`;
+}
+async function doSwap(to, date){
+  if (!to || (swap && swap.busy) || !canBulk()) return;
+  const from = rawDuty(date), c = waiting()[date];
+  const done = more => { swap = {date, from, to, ...more}; lookDuty = ''; paint(); };
+  const later = () => {                          // no signal: as with the pencil, it waits on the phone
+    const v = offlineDay(date);
+    if (!v){ swap = {date, error:'Could not reach the sheet – nothing was changed.'}; return paint(); }
+    enqueue(date, to, v.was, v.ot, v.wasOt); done({queued:true});
+  };
+  if (c && !c.problem){ later(); return flush(); }
+  swap = {date, busy:true}; paint();
+  let now;
+  try{ now = await call({op:'day', who:session.who, token:session.token, date}, 8000); }
+  catch(e){ return later(); }
+  if (now.login){ swap = null; return expired(); }
+  if (now.error){ swap = {date, error:now.error}; return paint(); }
+  if ((now.duty || '').trim() !== from){         // not what was compared: show it, change nothing
+    keep(date, now.duty);
+    swap = {date, error:`The sheet now says ${now.duty || 'nothing'} – nothing was changed. Check and try again.`};
+    return paint();
+  }
+  try{
+    const out = await call({op:'save', who:session.who, token:session.token, date, duty:to, was:now.duty, ot:now.ot});
+    if (out.login){ swap = null; return expired(); }
+    if (out.error){ swap = {date, error:out.error}; return paint(); }
+    noteSaved(date, out.duty, out.ot); keep(date, out.duty); dequeue(date);
+    msg = out.team === 'ok' ? '' : 'Saved to your own sheet. ' + out.team;
+    done({to:out.duty});
+  }catch(e){ enqueue(date, to, now.duty, now.ot, now.ot); done({queued:true}); }
 }
 function editPen(date){
   if (!canBulk() || (editing && editing.date === date)) return '';
@@ -3495,7 +3548,15 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.act === 'edit') startEdit();
     else if (b.dataset.act === 'cancel'){ editing = null; paint(); }
     else if (b.dataset.act === 'today') toToday();
-    else if (b.dataset.act === 'compare' || b.dataset.act === 'cback'){ comparing = b.dataset.act === 'compare'; editing = null; paint(); window.scrollTo(0,0); }
+    else if (b.dataset.act === 'compare' || b.dataset.act === 'cback'){
+      comparing = b.dataset.act === 'compare'; editing = swap = null; lookDuty = ''; b.blur(); paint(); window.scrollTo(0,0);
+      if (comparing && $('dutyNo')) $('dutyNo').focus({preventScroll:true});     // inside the tap, so the keyboard opens
+    }
+    else if (b.dataset.act === 'swap' || b.dataset.act === 'unswap'){
+      const to = b.dataset.act === 'swap' ? swapTarget() : swap && swap.from, date = b.dataset.act === 'swap' ? lookDate : swap && swap.date;
+      if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur();
+      doSwap(to, date);
+    }
     else if (b.dataset.act === 'bulk') startBulk();
     else if (b.dataset.act === 'send') flush();
     else if (b.dataset.act === 'qmine') settle(b.dataset.q, true);
@@ -3539,8 +3600,9 @@ document.querySelector('.tabs').addEventListener('click', e => {
       return;
     }
     if (e.target.id !== 'dutyNo') return;
-    lookDuty = e.target.value; store.set('fivelink-duty', lookDuty);
+    lookDuty = e.target.value; if (lookDuty.trim()) store.set('fivelink-duty', lookDuty);
     $('lookOut').innerHTML = lookResult();
+    if ($('swapBtn')) $('swapBtn').disabled = !swapTarget();
   });
   el.addEventListener('keydown', e => { if (e.key==='Enter' && e.target.id==='dutyNo') e.target.blur(); });
   el.addEventListener('submit', e => {
