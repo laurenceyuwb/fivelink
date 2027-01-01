@@ -10,6 +10,9 @@ const HK_TEAM = __HK_TEAM__;
 const CARD_COLS = ['Sign On', 'Sign Off', 'Paid Time', '1st Set', 'MB Location', '2nd Set',
   'First Half Start', 'First Half Finish', 'Second Half Start', 'Second Half Finish',
   'Driving %', 'Type', 'FHNDT', 'SHNDT', 'FHDT', 'SHDT', 'TDT', 'TNDT'];
+/* where each part of a duty starts and ends: only the card tables made from the PDF have these */
+const PLACE_COLS = ['Sign On At', '1H Start At', '1H Take Over Time', '1H Take Over At', '1H Finish At',
+  'MB Finish Time', 'MB Finish At', '2H Start At', '2H Hand Over Time', '2H Hand Over At', '2H Finish At'];
 const DATA_TABS = {
   Contacts: ['name', 'number'],
   Codes: ['area', 'place', 'code', 'note'],
@@ -207,7 +210,8 @@ function readCards_() {
     const from = iso_(row[0], tz), name = String(row[1]).trim();
     if (!from) return;
     const rows = table_(list.ss, name), h = header_(rows[0], ['Duty'].concat(CARD_COLS)), cards = {};
-    rows.slice(1).forEach(r => { if (r[h.Duty]) cards[r[h.Duty]] = cardRow_(h, r); });
+    const places = r => PLACE_COLS.some(c => c in h) ? PLACE_COLS.map(c => r[h[c]] || '') : [];
+    rows.slice(1).forEach(r => { if (r[h.Duty]) cards[r[h.Duty]] = cardRow_(h, r).concat(places(r)); });
     if (Object.keys(cards).length < 100) throw new Error('Base tab "' + name + '": only ' + Object.keys(cards).length + ' cards.');
     base.push({from: from, cards: cards});
   });

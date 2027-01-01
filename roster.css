@@ -325,9 +325,20 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mdline b{display:block;font-size:16px;line-height:21px}
 .mdline small{display:block;font-size:13px;font-weight:700;color:var(--mute)}
 .mdline .meal time,.mdline .meal b{color:var(--goldink)}
+.mdline em{display:block;font-style:normal;font-size:14.5px;font-weight:800;line-height:19px}
+.cardsets{margin:10px 0 0}
+.cardbar{display:flex;gap:6px;margin:10px 0 0}
+.cardbar input{flex:1;min-width:0;min-height:42px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:0 12px;font-size:16px;font-weight:800}
+.cardbar button,.cardgrid button{min-height:42px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font-weight:800;font-size:14px;padding:0 12px}
+.cardbar.nav button{flex:1;padding:0 2px}
+.cardgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.cardgrid button{padding:0;font-variant-numeric:tabular-nums}
+.cardraw div{display:flex;justify-content:space-between;gap:10px;padding:4px 0;font-size:14px}
+.cardraw div+div{border-top:1px solid var(--line)}
+.cardraw span{color:var(--mute);font-weight:700}
 .mdline .dcset{position:absolute;right:0;top:-5px;width:54px;height:52px}
-#view-duty .dcset{background:var(--gold)}
-#view-duty .dcset.brk{background:none;border-color:var(--gold)}
+#view-duty .dcset,#view-info .mdline .dcset{background:var(--gold)}
+#view-duty .dcset.brk,#view-info .mdline .dcset.brk{background:none;border-color:var(--gold)}
 #view-duty .dcset.brk.live{background:var(--gold)}
 #view-duty .dcset.brk.soon{background:var(--red);border-color:var(--red)}
 .mdstats{display:flex;align-items:center;gap:14px;padding:9px 14px}
@@ -411,7 +422,8 @@ header .ibtn{font-size:14px}
 #view-info .mpick{margin:12px 0 0;background:var(--card)}
 #view-info .mpick button{min-height:46px;padding:0 2px;font-size:13px;line-height:1.2}
 /* the five Info sub-tabs share the row equally */
-#view-info>.dbar:first-child .dmode:first-child{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+#view-info>.dbar:first-child .dmode:first-child{display:grid;grid-template-columns:repeat(var(--tabs,5),minmax(0,1fr));gap:2px}
+#view-info>.dbar:first-child .dmode:first-child[style] button{font-size:clamp(10px,3vw,13px)}
 #view-info>.dbar:first-child .dmode:first-child button{padding:0;font-size:clamp(11px,3.4vw,13.5px);min-height:46px;line-height:1.2}
 
 /* Team Day as a bar chart */

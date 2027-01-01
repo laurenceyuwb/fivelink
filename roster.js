@@ -143,14 +143,16 @@ async function unlock(password, typed){
 }
 
 /* ---------------------------------------------------------- duty look-up */
+/* A card's row as published: CARD_COLS, then for baseline cards PLACE_COLS (Publish.gs). */
+const pack = (v, src, printed, warn) => ({on:v[0], off:v[1], paid:v[2], set1:v[3], mbLoc:v[4], set2:v[5],
+  h1s:v[6], h1f:v[7], h2s:v[8], h2f:v[9], drive:v[10], type:v[11], dt:v[16], ndt:v[17],
+  at: v[19] ? {s1:v[19], takeT:v[20], takeAt:v[21], end1:v[22], mbT:v[23], mbAt:v[24], s2:v[25], handT:v[26], handAt:v[27], end2:v[28]} : null,
+  src, printed, warn});
 /* Same rule as columns C–J of the roster sheet. */
 function card(date, duty){
   const m = /^(TD|QR)(\d{4})$/.exec(duty);
   if (!m) return null;
   const board = +m[2][0], sp = R.special[`${date}|${m[1]}${m[2].slice(1)}`];
-  const pack = (v, src, printed, warn) => ({on:v[0], off:v[1], paid:v[2], set1:v[3], mbLoc:v[4], set2:v[5],
-    h1s:v[6], h1f:v[7], h2s:v[8], h2f:v[9], drive:v[10], type:v[11], dt:v[16], ndt:v[17],
-    src, printed, warn});
   if (sp && (board >= 5 || sp[0])){
     const how = sp[0]==='manual' ? 'entered by hand' : sp[0] ? 'card ' + sp[0] : 'read by OCR';
     return pack(sp.slice(2), `Special card (${how})`, sp[1] !== duty ? sp[1] : '',
@@ -421,11 +423,17 @@ function lookResult(){
    leaving the tram to the start of the second half, not the 30 minutes printed on the card.
    `own` is my duty for the day looked at: it carries the pen and the countdown. */
 const DEPOT_OF = {TD:'Trafford Depot', QR:'Queens Road Depot'};
-function dutyCard(i, own){
+/* 'VIC OB' on the card tables is shown as 'Victoria OB'; IB / OB / CP is the platform. */
+function placeName(p){
+  const m = /^(.*?)((?: IB| OB)?(?: CP)?)$/.exec(p || '');
+  return m && m[1] ? ({TRD:DEPOT_OF.TD, QRD:DEPOT_OF.QR}[m[1]] || nameOf(m[1])) + m[2] : '';
+}
+function dutyCard(i, own, date){
+  const day = date || lookDate;
   const d = i.d, special = !!d && /^Special card/.test(d.src);
   /* minutes after sign-on, so a duty that runs past midnight still counts in order */
   const on = d ? mins(d.on) : null, after = x => on===null || mins(x)===null ? null : (mins(x) - on + 1440) % 1440;
-  const clock = n => new Date(lookDate+'T00:00:00').getTime() + (on+n)*60000;
+  const clock = n => new Date(day+'T00:00:00').getTime() + (on+n)*60000;
   const end = d ? after(d.off) : null;
   let soon = '';
   if (own && on!==null && end!==null){
@@ -446,7 +454,15 @@ function dutyCard(i, own){
   const step = (time, title, sub, side, cls) => `<li class="${cls||''}${side?' has':''}"><time>${esc(time||'—')}</time>
     <div><b>${title}</b>${sub?`<small>${sub}</small>`:''}</div>${side||''}</li>`;
   const set = v => v ? `<div class="dcset"><small>SET</small>${esc(v)}</div>` : '';
-  const half = (title, no, from, to) => !from && !to ? '' : step(from, title, `Until ${esc(to||'—')}`, set(no));
+  const at = d.at, where = t => t ? `<em>${esc(t)}</em>` : '';
+  const spot = (word, place, time) => where(placeName(place) && `${word}${placeName(place)}${time ? ` ${time}` : ''}`);
+  const until = (to, place) => `Until ${esc(to||'—')}${placeName(place) ? ` · ${esc(placeName(place))}` : ''}`;
+  const half = (title, no, from, to, sub) => !from && !to ? '' : step(from, title, sub, set(no));
+  /* the station where the tram is taken over; riding out to it, or handing it over early, is said too */
+  const first = () => !at ? until(d.h1f) : (at.takeT && at.takeT !== d.h1s
+    ? spot('Leave ', at.s1) + spot('Take over ', at.takeAt, at.takeT) : spot('', at.takeAt)) + until(d.h1f, d.h2s ? '' : at.end2);
+  const second = () => !at ? until(d.h2f) : spot('', at.s2) +
+    (at.handT && at.handT !== d.h2f ? spot('Hand over ', at.handAt, at.handT) : '') + until(d.h2f, at.end2);
   let timeline = '';
   if (legs){
     let meal = '';
@@ -454,12 +470,14 @@ function dutyCard(i, own){
       const a = after(d.h1f), b = after(d.h2s);
       const side = a!==null && b!==null && b>a
         ? `<div class="dcset brk${breakState(clock(a), clock(b))}" data-s="${clock(a)}" data-e="${clock(b)}">${breakFace(clock(a), clock(b))}</div>` : '';
-      meal = step(d.h1f, `Meal break${d.mbLoc?` (${esc(d.mbLoc)})`:''}`, `Until ${esc(d.h2s)}`, side, 'meal');
+      const back = !at ? until(d.h2s) : at.mbT && at.mbT !== d.h2s
+        ? until(d.h2s) + spot('Leave ', at.mbAt, at.mbT) : until(d.h2s, at.mbAt);
+      meal = step(d.h1f, `Meal break${!at && d.mbLoc?` (${esc(d.mbLoc)})`:''}`, (at ? spot('', at.end1) : '') + back, side, 'meal');
     }
     const depotName = DEPOT_OF[i.code.slice(0,2)] || '';
     timeline = `<ol class="mdcard mdline">${step(d.on, 'Sign on', depotName)}${
-      half(d.h1f && d.h2s ? 'First half' : 'Driving', d.set1, d.h1s, d.h1f)}${meal}${
-      half('Second half', d.set2, d.h2s, d.h2f)}${step(d.off, 'Sign off', '')}</ol>`;
+      half(d.h1f && d.h2s ? 'First half' : 'Driving', d.set1, d.h1s, d.h1f, first())}${meal}${
+      half('Second half', d.set2, d.h2s, d.h2f, second())}${step(d.off, 'Sign off', '')}</ol>`;
   }
   const pc = parseFloat(d.drive);
   const figure = (k,v) => `<div><span>${k}</span><b>${esc(v||'—')}</b></div>`;
@@ -1108,15 +1126,47 @@ function pinched(e){
 }
 ['touchstart','touchmove'].forEach(n => $('view-info').addEventListener(n, pinched, {passive:false}));
 ['touchend','touchcancel'].forEach(n => $('view-info').addEventListener(n, () => { pinch = null; }));
+/* Owner only: every baseline card as the app received it, to check the extraction against the PDF. */
+const CARD_FIELDS = [['Type',11],['Sign On',0],['Sign On At',18],['1st Set',3],['First Half Start',6],['1H Start At',19],
+  ['1H Take Over Time',20],['1H Take Over At',21],['First Half Finish',7],['1H Finish At',22],['MB Location',4],['MB Finish Time',23],
+  ['MB Finish At',24],['2nd Set',5],['Second Half Start',8],['2H Start At',25],['2H Hand Over Time',26],['2H Hand Over At',27],
+  ['Second Half Finish',9],['2H Finish At',28],['Sign Off',1],['Paid Time',2],['FHNDT',12],['SHNDT',13],['FHDT',14],['SHDT',15],
+  ['TDT',16],['TNDT',17],['Driving %',10]];
+let cardFrom = '', cardNo = '', cardFind = '';
+const isOwner = () => !!R && R.me === R.owner;
+/* the set in force today, unless another was picked */
+function cardSet(){
+  const now = R.base.filter(b => b.from <= today()).pop() || R.base[0];
+  return R.base.find(b => b.from === cardFrom) || now;
+}
+const cardList = () => { const q = cardFind.toUpperCase().replace(/\s+/g,''); return Object.keys(cardSet().cards).sort().filter(n => n.includes(q)); };
+function cardGrid(){
+  const list = cardList();
+  return `<div class="dsum">${list.length} cards</div><div class="cardgrid">${list.map(n => `<button type="button" data-card="${esc(n)}">${esc(n)}</button>`).join('')}</div>`;
+}
+function cardsView(){
+  const set = cardSet(), v = set.cards[cardNo];
+  const btn = (act, label) => `<button type="button" data-act="${act}">${label}</button>`;
+  if (!v){
+    const sets = R.base.map(b => `<button type="button" data-cset="${b.from}" class="${b === set ? 'on' : ''}">From ${esc(nice(b.from).replace(/^\S+ /,''))}</button>`).join('');
+    return `<div class="dmode cardsets">${sets}</div><div class="cardbar"><input id="cardFind" type="search" inputmode="numeric" placeholder="Duty number" value="${esc(cardFind)}" autocomplete="off">${btn('crand','Random')}</div><div id="cardGrid">${cardGrid()}</div>`;
+  }
+  const rows = CARD_FIELDS.map(([k,i]) => `<div><span>${k}</span><b>${esc(v[i] || '—')}</b></div>`).join('');
+  return `<div class="cardbar nav">${btn('clist','‹ List')}${btn('cprev','‹ Prev')}${btn('cnext','Next ›')}${btn('crand','Random')}</div>${
+    dutyCard({code:cardNo, kind:'work', d:pack(v, `Baseline card from ${nice(set.from)}`, '', '')}, false, '2000-01-01')}<div class="mdcard cardraw">${rows}</div>`;
+}
 function infoView(){
   if (infoPage === 'maps' || infoPage === 'net') infoPage = 'map';          // the two map tabs became one
   const tabs = [['events','Events'],['contacts','Contacts'],['codes','Amenities Code'],['map','Map'],['jobs','Jobs']];
-  const bar = `<div class="dbar"><div class="dmode">${tabs.map(([k,l]) => `<button type="button" data-info="${k}" class="${infoPage===k?'on':''}">${l.replace(/ /g,'<br>')}</button>`).join('')}</div></div>`;
+  if (isOwner()) tabs.push(['cards','Duty Card']);
+  else if (infoPage === 'cards') infoPage = 'events';
+  const bar = `<div class="dbar"><div class="dmode"${tabs.length > 5 ? ` style="--tabs:${tabs.length}"` : ''}>${tabs.map(([k,l]) => `<button type="button" data-info="${k}" class="${infoPage===k?'on':''}">${l.replace(/ /g,'<br>')}</button>`).join('')}</div></div>`;
   if (infoPage === 'events') return bar + eventList();
   if (infoPage === 'jobs') return bar + jobsView();          // public: no login needed
   if (infoPage === 'map') return bar + mapView();
   if (!R) return bar + lockView();
   if (infoPage === 'contacts') return bar + contactList();
+  if (infoPage === 'cards') return bar + cardsView();
   return `${bar}<div class="dsum">Tap a code to copy it</div>
     ${codeList() || '<div class="dsum">Nothing here yet.</div>'}`;
 }
@@ -1472,6 +1522,7 @@ function paint(){
   }
   if (a && a.id === 'editDuty' && editing && !editing.saving) return;
   if (a && a.classList.contains('bduty') && bulk && !bulk.saving) return;
+  if (a && a.id === 'cardFind') return;
   const map = el.querySelector('.mapbox');                    // keep the map's zoom and place
   if (tab === 'info' && infoPage === 'map' && map && map.dataset.d === depot && (depot === 'net' || R))
     return void (depot !== 'net' && loadMaps());
@@ -1528,6 +1579,14 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.act === 'bcancel'){ bulk = null; msg = ''; paint(); toToday(); }
     else if (b.dataset.view){ listMode = b.dataset.view === 'list'; timeline = b.dataset.view === 'time'; editing = bulk = null; store.set('fivelink-duty-view', b.dataset.view); window.scrollTo(0,0); paint(); if (listMode) toToday(); }
     else if (b.dataset.info){ infoPage = b.dataset.info; store.set('fivelink-info-page', infoPage); paint(); window.scrollTo(0,0); if (infoPage === 'jobs') loadJobs(); }
+    else if (b.dataset.cset){ cardFrom = b.dataset.cset; paint(); }
+    else if (b.dataset.card){ cardNo = b.dataset.card; paint(); window.scrollTo(0,0); }
+    else if (b.dataset.act === 'clist'){ cardNo = ''; paint(); }
+    else if (b.dataset.act === 'cprev' || b.dataset.act === 'cnext' || b.dataset.act === 'crand'){
+      const all = cardList(), n = all.length, k = all.indexOf(cardNo);
+      if (n) cardNo = all[b.dataset.act === 'crand' ? Math.floor(Math.random()*n) : (k + (b.dataset.act === 'cnext' ? 1 : n - 1)) % n];
+      b.blur(); paint(); window.scrollTo(0,0);
+    }
     else if (b.dataset.depot){ depot = b.dataset.depot; store.set('fivelink-depot', depot); paint(); }
     else if (b.dataset.zoom){ const w = el.querySelector('.mwrap'); zoomMap(zoom * (b.dataset.zoom > 0 ? 1.3 : 1/1.3), w.clientWidth/2, w.clientHeight/2); }
     else if (b.dataset.act === 'later'){ later = true; paint(); }
@@ -1562,6 +1621,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
       el.querySelector('[data-act=bsave]').textContent = saveLabel();
       return;
     }
+    if (e.target.id === 'cardFind'){ cardFind = e.target.value; $('cardGrid').innerHTML = cardGrid(); return; }
     if (e.target.id !== 'dutyNo') return;
     lookDuty = e.target.value; if (lookDuty.trim()) store.set('fivelink-duty', lookDuty);
     $('restWarn').innerHTML = restWarn();
