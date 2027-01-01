@@ -560,7 +560,6 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mdline b{display:block;font-size:16px;line-height:21px}
 .mdline small{display:block;font-size:13px;font-weight:700;color:var(--mute)}
 .mdline .meal time,.mdline .meal b{color:var(--goldink)}
-.mdline em{display:block;font-style:normal;font-size:14.5px;font-weight:800;line-height:19px}
 .cardsets{margin:10px 0 0}
 .cardbar{display:flex;gap:6px;margin:10px 0 0}
 .cardbar input{flex:1;min-width:0;min-height:42px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:0 12px;font-size:16px;font-weight:800}
@@ -2645,15 +2644,16 @@ function dutyCard(i, own, date){
   const step = (time, title, sub, side, cls) => `<li class="${cls||''}${side?' has':''}"><time>${esc(time||'—')}</time>
     <div><b>${title}</b>${sub?`<small>${sub}</small>`:''}</div>${side||''}</li>`;
   const set = v => v ? `<div class="dcset"><small>SET</small>${esc(v)}</div>` : '';
-  const at = d.at, where = t => t ? `<em>${esc(t)}</em>` : '';
-  const spot = (word, place, time) => where(placeName(place) && `${word}${placeName(place)}${time ? ` ${time}` : ''}`);
-  const until = (to, place) => `Until ${esc(to||'—')}${placeName(place) ? ` · ${esc(placeName(place))}` : ''}`;
+  /* Under each step, where it happens; the next step already carries the time this one ends. */
+  const at = d.at || {};
+  const spot = (word, place, time) => placeName(place) && esc(`${word}${placeName(place)}${time ? ` ${time}` : ''}`);
+  const route = (from, to) => [...new Set([spot('', from), spot('', to)].filter(Boolean))].join(' → ');
+  const lines = (...a) => a.filter(Boolean).join('<br>');
   const half = (title, no, from, to, sub) => !from && !to ? '' : step(from, title, sub, set(no));
-  /* the station where the tram is taken over; riding out to it, or handing it over early, is said too */
-  const first = () => !at ? until(d.h1f) : (at.takeT && at.takeT !== d.h1s
-    ? spot('Leave ', at.s1) + spot('Take over ', at.takeAt, at.takeT) : spot('', at.takeAt)) + until(d.h1f, d.h2s ? '' : at.end2);
-  const second = () => !at ? until(d.h2f) : spot('', at.s2) +
-    (at.handT && at.handT !== d.h2f ? spot('Hand over ', at.handAt, at.handT) : '') + until(d.h2f, at.end2);
+  /* riding out to take the tram over, or handing it over before the half ends, is said too */
+  const ride = at.takeT && at.takeT !== d.h1s;
+  const first = lines(spot('', ride ? at.s1 : at.takeAt), ride && spot('Take over ', at.takeAt, at.takeT));
+  const second = lines(route(at.s2, at.end2), at.handT !== d.h2f && spot('Hand over ', at.handAt, at.handT));
   let timeline = '';
   if (legs){
     let meal = '';
@@ -2661,14 +2661,14 @@ function dutyCard(i, own, date){
       const a = after(d.h1f), b = after(d.h2s);
       const side = a!==null && b!==null && b>a
         ? `<div class="dcset brk${breakState(clock(a), clock(b))}" data-s="${clock(a)}" data-e="${clock(b)}">${breakFace(clock(a), clock(b))}</div>` : '';
-      const back = !at ? until(d.h2s) : at.mbT && at.mbT !== d.h2s
-        ? until(d.h2s) + spot('Leave ', at.mbAt, at.mbT) : until(d.h2s, at.mbAt);
-      meal = step(d.h1f, `Meal break${!at && d.mbLoc?` (${esc(d.mbLoc)})`:''}`, (at ? spot('', at.end1) : '') + back, side, 'meal');
+      meal = step(d.h1f, `Meal break${!d.at && d.mbLoc?` (${esc(d.mbLoc)})`:''}`,
+        lines(spot('', at.end1), at.mbT !== d.h2s && spot('Leave ', at.mbAt, at.mbT)), side, 'meal');
     }
     const depotName = DEPOT_OF[i.code.slice(0,2)] || '';
     timeline = `<ol class="mdcard mdline">${step(d.on, 'Sign on', depotName)}${
-      half(d.h1f && d.h2s ? 'First half' : 'Driving', d.set1, d.h1s, d.h1f, first())}${meal}${
-      half('Second half', d.set2, d.h2s, d.h2f, second())}${step(d.off, 'Sign off', '')}</ol>`;
+      d.h1f && d.h2s ? half('First half', d.set1, d.h1s, d.h1f, first)
+        : half('Driving', d.set1, d.h1s, d.h1f, route(at.takeAt, at.end2))}${meal}${
+      half('Second half', d.set2, d.h2s, d.h2f, second)}${step(d.off, 'Sign off', '')}</ol>`;
   }
   const pc = parseFloat(d.drive);
   const figure = (k,v) => `<div><span>${k}</span><b>${esc(v||'—')}</b></div>`;
