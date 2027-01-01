@@ -322,10 +322,12 @@ function dayChart(rows){
       <b class="gwho">${esc(p.id)}</b><span class="gtrack">${inside}<i class="gnl"></i></span></button>${
       open[p.id] && i.kind==='work' ? `<div class="gmore">${grid(i)}</div>` : ''}`;
   };
-  return `<div class="gantt" data-date="${teamDate}" data-lo="${lo}" data-hi="${hi}">
+  const order = [...bars].sort((a,b) => (a.i.kind==='off') - (b.i.kind==='off'));      // rest days sink to the bottom
+  const meet = together(bars), chart = `<div class="gantt" data-date="${teamDate}" data-lo="${lo}" data-hi="${hi}">
     <div class="ghours">${marks.join('')}</div>
-    <div class="grows">${bars.map(line).join('')}<i class="gnow" hidden><small></small></i></div>
-  </div>${together(bars)}`;
+    <div class="grows">${order.map(line).join('')}<i class="gnow" hidden><small></small></i></div>
+  </div>`;
+  return meet.mine ? meet.html + chart : chart + meet.html;      // first if I am in it
 }
 /* Who is on a meal break at the same place at the same time. A break written "VIC > QRD" counts at both. */
 function together(bars){
@@ -351,10 +353,11 @@ function together(bars){
     }
   });
   found.sort((a,b) => a.from - b.from);
-  return `<div class="gsame"><h4>Same place, same time</h4>${found.length ? found.map(f => `<div class="gmeet">
+  const mine = found.some(f => f.here.some(x => x.who === R.me));
+  return {mine, html:`<div class="gsame"><h4>Same place, same time</h4>${found.length ? found.map(f => `<div class="gmeet">
       <b class="gtime">${clock(f.from)} – ${clock(f.to)}</b><span class="gplace">${esc(PLACES[f.place] || f.place)}</span>
       <span class="gpeople">${f.here.map(x => `<em class="${x.who===R.me?'me':''}">${esc(x.who)}${x.via?` <small>${esc(x.via)}</small>`:''}</em>`).join('')}</span></div>`).join('')
-    : '<p>No meal breaks overlap at the same place.</p>'}<p class="gnote">Meal breaks only.</p></div>`;
+    : '<p>No meal breaks overlap at the same place.</p>'}<p class="gnote">Meal breaks only.</p></div>`};
 }
 /* The dashed line, moved without redrawing the page. */
 function placeNow(){
