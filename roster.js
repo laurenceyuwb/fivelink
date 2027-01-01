@@ -576,8 +576,7 @@ function swapNote(){
   const w = swap;
   if (!w || w.date !== lookDate || w.busy) return '';
   if (w.error) return `<div class="dwarn">${esc(w.error)}</div>`;
-  return `<div class="swapped"><span><b>${esc(w.from || '—')} → ${esc(w.to)}</b>${w.queued ? ' · waiting for signal' : ' · saved'}</span>${
-    w.from ? '<button type="button" data-act="unswap">Undo</button>' : ''}</div>`;
+  return `<div class="swapped"><span><b>${esc(w.from || '—')} → ${esc(w.to)}</b>${w.queued ? ' · waiting for signal' : ' · saved'}</span></div>`;
 }
 async function doSwap(to, date){
   if (!to || (swap && swap.busy) || !canBulk()) return;
@@ -1423,8 +1422,8 @@ document.querySelector('.tabs').addEventListener('click', e => {
       comparing = b.dataset.act === 'compare'; editing = swap = null; lookDuty = ''; b.blur(); paint(); window.scrollTo(0,0);
       if (comparing && $('dutyNo')) $('dutyNo').focus({preventScroll:true});     // inside the tap, so the keyboard opens
     }
-    else if (b.dataset.act === 'swap' || b.dataset.act === 'unswap'){
-      const to = b.dataset.act === 'swap' ? swapTarget() : swap && swap.from, date = b.dataset.act === 'swap' ? lookDate : swap && swap.date;
+    else if (b.dataset.act === 'swap'){
+      const to = swapTarget(), date = lookDate;
       if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur();
       doSwap(to, date);
     }

@@ -724,8 +724,7 @@ header .ibtn{font-size:14px}
 .swaprow input{flex:1;min-width:0;width:auto;margin:0}
 #swapBtn{flex:none;min-width:92px;border:0;border-radius:12px;background:var(--gold);color:#111;font:inherit;font-size:17px;font-weight:900;cursor:pointer}
 #swapBtn:disabled{opacity:.35;cursor:default}
-.swapped{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1.5px solid var(--gold);border-radius:14px;padding:10px 14px;margin:10px 0;font-weight:700}
-.swapped button{border:1.5px solid var(--line);border-radius:10px;background:none;color:var(--ink);font:inherit;font-weight:900;padding:8px 14px;cursor:pointer}
+.swapped{background:var(--card);border:1.5px solid var(--gold);border-radius:14px;padding:10px 14px;margin:10px 0;font-weight:700}
 
 </style>
 </head>
@@ -2705,8 +2704,7 @@ function swapNote(){
   const w = swap;
   if (!w || w.date !== lookDate || w.busy) return '';
   if (w.error) return `<div class="dwarn">${esc(w.error)}</div>`;
-  return `<div class="swapped"><span><b>${esc(w.from || '—')} → ${esc(w.to)}</b>${w.queued ? ' · waiting for signal' : ' · saved'}</span>${
-    w.from ? '<button type="button" data-act="unswap">Undo</button>' : ''}</div>`;
+  return `<div class="swapped"><span><b>${esc(w.from || '—')} → ${esc(w.to)}</b>${w.queued ? ' · waiting for signal' : ' · saved'}</span></div>`;
 }
 async function doSwap(to, date){
   if (!to || (swap && swap.busy) || !canBulk()) return;
@@ -3552,8 +3550,8 @@ document.querySelector('.tabs').addEventListener('click', e => {
       comparing = b.dataset.act === 'compare'; editing = swap = null; lookDuty = ''; b.blur(); paint(); window.scrollTo(0,0);
       if (comparing && $('dutyNo')) $('dutyNo').focus({preventScroll:true});     // inside the tap, so the keyboard opens
     }
-    else if (b.dataset.act === 'swap' || b.dataset.act === 'unswap'){
-      const to = b.dataset.act === 'swap' ? swapTarget() : swap && swap.from, date = b.dataset.act === 'swap' ? lookDate : swap && swap.date;
+    else if (b.dataset.act === 'swap'){
+      const to = swapTarget(), date = lookDate;
       if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur();
       doSwap(to, date);
     }
