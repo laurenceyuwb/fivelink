@@ -363,7 +363,7 @@ function dutyCard(i, own){
     const depotName = DEPOT_OF[i.code.slice(0,2)] || '';
     timeline = `<ol class="mdcard mdline">${step(d.on, 'Sign on', depotName)}${
       half(d.h1f && d.h2s ? 'First half' : 'Driving', d.set1, d.h1s, d.h1f)}${meal}${
-      half('Second half', d.set2, d.h2s, d.h2f)}${step(d.off, 'Sign off', d.paid ? `Paid ${esc(d.paid)}` : '')}</ol>`;
+      half('Second half', d.set2, d.h2s, d.h2f)}${step(d.off, 'Sign off', '')}</ol>`;
   }
   const pc = parseFloat(d.drive);
   const figure = (k,v) => `<div><span>${k}</span><b>${esc(v||'—')}</b></div>`;

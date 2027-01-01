@@ -316,6 +316,7 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mdtimes svg{width:46px;height:32px;fill:none;stroke:currentColor;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
 .mdline{list-style:none;padding:14px 14px 4px}
 .mdline li{position:relative;display:flex;gap:26px;min-height:56px;padding-bottom:12px}
+.mdline li:last-child{min-height:0}
 .mdline li.has{padding-right:64px}
 .mdline time{flex:none;width:48px;font-weight:800;font-size:15.5px;line-height:21px;font-variant-numeric:tabular-nums}
 .mdline li:before{content:"";position:absolute;left:60px;top:9px;bottom:-9px;width:2px;background:var(--line)}
