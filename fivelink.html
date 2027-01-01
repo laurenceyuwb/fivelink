@@ -696,6 +696,30 @@ header .ibtn{font-size:14px}
 .gantt.live .gnl{display:block}
 :root[data-theme="dark"] .gnl{border-color:#35d0e8}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .gnl{border-color:#35d0e8}}
+/* Compare page: my duty on the left, theirs on the right */
+.cmphead{display:flex;align-items:center;gap:12px;margin:10px 0 4px}
+.cmphead h3{margin:0;font-size:20px}
+.cmphead button{width:44px;height:40px;border:2px solid var(--gold);border-radius:999px;background:none;color:var(--goldink);font-size:22px;font-weight:900;line-height:1;cursor:pointer}
+.cmp{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px 14px;margin:10px 0;text-align:center}
+.cmp h4{margin:0 0 6px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--mute)}
+.ch,.cr{display:grid;grid-template-columns:1fr 1fr;column-gap:8px}
+.ch small{display:block;font-size:11px;font-weight:800;color:var(--mute)}
+.ch b{font-size:23px;font-weight:900;overflow-wrap:anywhere}
+.cr{padding:7px 0;border-top:1px solid var(--line)}
+.cr label{grid-column:1/3;margin:0;font-size:12px;font-weight:700;letter-spacing:0;color:var(--mute)}
+.cr b{font-size:17px}
+.cr em{font-style:normal;font-weight:900;color:var(--goldink)}
+.cr em.up{color:#1a8f4c}
+.cr em.down{color:var(--red)}
+:root[data-theme="dark"] .cr em.up{color:#58d68d}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cr em.up{color:#58d68d}}
+.cmpcard{margin:10px 0}
+.cmpcard summary{padding:12px 4px;font-weight:800;cursor:pointer}
+/* two buttons beside the duty number: narrow enough for the countdown to stay on the same line */
+.mdtop{gap:6px}
+.mdtop .editpen{width:38px;height:38px}
+.mdtop .mdno{letter-spacing:0}
+.mdtop .mdchip{padding:3px 7px;font-size:12px}
 
 </style>
 </head>
@@ -2119,7 +2143,7 @@ let msg = '', tab = store.get('fivelink-tab') || 'duty';
 let teamDate = today(), lookDate = today(), lookDuty = store.get('fivelink-duty') || '';
 let seenToday = today(), open = {}, mode = store.get('fivelink-team') || 'day';
 let person = null, openDays = {};          // Team > Driver: whose week, and which days are unfolded
-let listMode = store.get('fivelink-duty-view') === 'list', editing = null, bulk = null;
+let listMode = store.get('fivelink-duty-view') === 'list', editing = null, bulk = null, comparing = false;
 let session = JSON.parse(store.get('fivelink-session') || 'null');      // {who, token}
 let names = JSON.parse(store.get('fivelink-names') || '[]');
 let jobs = JSON.parse(store.get('fivelink-jobs') || 'null');
@@ -2482,7 +2506,7 @@ function lookResult(){
       special?' Numbers starting 5–9 are special cards – it may not have been published or read yet.':''}</div>`;
   }
   const mine = myDuty(lookDate);
-  return found.map(i => versus(mine, i) + `<div style="margin-top:12px">${dutyCard(i)}</div>`).join('');
+  return found.map(i => versus(mine, i)).join('');
 }
 /* One duty: the number with sign on and off large, then the day as a timeline (the set to take and
    the break's length in squares), then the driving figures. The meal break is the driver's own: from
@@ -2504,7 +2528,7 @@ function dutyCard(i, own){
   const big = (label, v) => `<div><span>${label}</span><b>${esc(v||'—')}</b></div>`;
   const name = d && !legs ? i.code.split('_')[0] : i.code;
   const hero = `<div class="mdcard mdhero">
-    <div class="mdtop"><div class="mdno${i.kind==='off'?' off':''}">${esc(name)}</div>${own ? editPen(lookDate) : ''}${soon}</div>
+    <div class="mdtop"><div class="mdno${i.kind==='off'?' off':''}">${esc(name)}</div>${own ? editPen(lookDate) + cmpBtn() : ''}${soon}</div>
     ${special?'<span class="chip">Special card</span>':''}
     ${i.kind==='off' ? '<div class="mdoff">Off</div>' : ''}${i.note ? `<div class="mdnote">${esc(i.note)}</div>` : ''}
     ${d ? `<div class="mdtimes">${big('Sign on',d.on)}<i><svg viewBox="0 0 46 32" aria-hidden="true"><path d="M4 16h36M27 4l13 12-13 12"/></svg></i>${big('Sign off',d.off)}</div>` : ''}
@@ -2576,20 +2600,48 @@ function myDuty(date){
   const k = R.people.findIndex(p => p.id === R.me);
   return info(date, R.days[date] && k >= 0 ? R.days[date][k] : '', true);
 }
-/* How the searched duty differs from mine that day, to help decide on a swap. */
+/* The searched duty beside mine that day, to help decide on a swap. */
+const dutyName = i => i.code.split('_')[0];
 function versus(mine, other){
   const a = mine.d, b = other.d;
-  if (!a || !b) return '';
-  const diff = (k,label,clock) => {
+  if (!a || !b) return `${a ? '' : `<div class="dwarn">You have no duty times on this day (${esc(mine.code)}), so there is nothing to compare with.</div>`}
+    <div class="cmpcard">${dutyCard(other)}</div>`;
+  const gap = (k, clock) => {
     const x = mins(a[k]), y = mins(b[k]);
     if (x===null || y===null) return '';
     let n = y - x;
     if (clock) n = ((n + 2160) % 1440) - 720;          // nearest way round midnight
     const word = !n ? 'same' : clock ? (n<0?'earlier':'later') : (n<0?'less':'more');
-    return `<div><span>${label}</span><b>${n?hm(Math.abs(n))+' ':''}${word}</b></div>`;
+    return `<em class="${k==='paid' && n ? (n>0?'up':'down') : ''}">${n?hm(Math.abs(n))+' ':''}${word}</em>`;
   };
-  const body = diff('on','Sign On',true) + diff('off','Sign Off',true) + diff('paid','Paid Time',false);
-  return body ? `<div class="dsum">${esc(other.code)} compared with my ${esc(mine.code)}</div><div class="drow"><div class="dgrid vs">${body}</div></div>` : '';
+  const both = (label, f, note) => {
+    const x = f(a), y = f(b);
+    if (!x && !y) return '';
+    return `<div class="cr"><label>${label}${note?` · ${note}`:''}</label><b>${esc(x||'—')}</b><b>${esc(y||'—')}</b></div>`;
+  };
+  const meal = d => { const n = d.h1f && d.h2s ? (mins(d.h2s) - mins(d.h1f) + 1440) % 1440 : null;
+    return n === null ? '' : `${hm(n)}${d.mbLoc ? ` ${d.mbLoc}` : ''}`; };
+  const half = (s, f) => d => d[s] && d[f] ? `${d[s]}–${d[f]}` : '';
+  return `<div class="cmp">
+    <div class="ch"><div><small>MINE</small><b>${esc(dutyName(mine))}</b></div><div><small>THEIRS</small><b class="w">${esc(dutyName(other))}</b></div></div>
+    ${both('Sign on', d => d.on, gap('on', true))}${both('Sign off', d => d.off, gap('off', true))}${
+    both('Paid', d => d.paid, gap('paid'))}${both('1st half', half('h1s','h1f'))}${both('Meal break', meal)}${
+    both('2nd half', half('h2s','h2f'))}${both('Sets', d => [d.set1, d.set2].filter(Boolean).join(' / '))}${
+    both('Driving', d => d.dt, gap('dt'))}${both('Non-driving', d => d.ndt, gap('ndt'))}${both('Driving %', d => d.drive)}
+  </div>${restAround(a, b)}
+  <details class="cmpcard"><summary>${esc(dutyName(other))} duty card</summary>${dutyCard(other)}</details>`;
+}
+/* Time off between this duty and the ones I hold the night before and the morning after. */
+function restAround(a, b){
+  const prev = myDuty(shift(lookDate,-1)), next = myDuty(shift(lookDate,1));
+  const end = d => { const on = mins(d.on), off = mins(d.off); return on===null || off===null ? null : off <= on ? off + 1440 : off; };
+  const word = i => i.kind==='off' ? 'Rest day' : '—';
+  const before = d => { const e = prev.d && end(prev.d), on = mins(d.on);
+    return e == null || on === null ? word(prev) : hm(1440 + on - e); };
+  const after = d => { const e = end(d), on = next.d ? mins(next.d.on) : null;
+    return e === null || on === null ? word(next) : hm(1440 + on - e); };
+  const row = (label, f, i) => `<div class="cr"><label>${label} · my ${esc(dutyName(i))}</label><b>${f(a)}</b><b>${f(b)}</b></div>`;
+  return `<div class="cmp"><h4>Rest around this duty</h4>${row('Night before', before, prev)}${row('Morning after', after, next)}</div>`;
 }
 /* England and Wales bank holidays, from gov.uk/bank-holidays.json (published to 2029). */
 const HOLIDAYS = new Set(('2026-01-01 2026-04-03 2026-04-06 2026-05-04 2026-05-25 2026-08-31 2026-12-25 2026-12-28 ' +
@@ -2621,6 +2673,18 @@ function editable(date){
 const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg>';
 /* The pen beside the day's title, grey once the day has closed (a past OT tick is done in List);
    the form it opens sits under that line. */
+/* Beside the edit pencil: a pair of scales, opening the comparison page. */
+function cmpBtn(){
+  return `<button type="button" class="editpen" data-act="compare" aria-label="Compare with another duty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7a3 2.4 0 0 0 6 0zM19 7l-3 7a3 2.4 0 0 0 6 0z"/></svg></button>`;
+}
+function compareView(){
+  return `<div class="cmphead"><button type="button" data-act="cback" aria-label="Back to My Duty">‹</button><h3>Compare · ${esc(nice(lookDate))}</h3></div>
+    <div class="dbar">${weekNav(lookDate)}</div>
+    <div class="dbar"><label for="dutyNo">THEIR DUTY NUMBER</label>
+    <input id="dutyNo" value="${esc(lookDuty)}" placeholder="e.g. TD5028 or 5028" autocapitalize="characters"
+      autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
+    <div id="lookOut">${lookResult()}</div>${freshness()}`;
+}
 function editPen(date){
   if (!canBulk() || (editing && editing.date === date)) return '';
   return `<button class="editpen" data-act="edit" aria-label="Edit duty" ${date >= openDay() ?'':'disabled'}>${PEN}</button>`;
@@ -2889,15 +2953,13 @@ function toToday(){
 }
 function dutyView(){
   if (listMode) return listView();
+  if (comparing) return compareView();
   const mine = myDuty(lookDate);
   return `<div class="dbar">${dutyBar()}${weekNav(lookDate)}</div>${queueNote()}
     ${editBox(lookDate)}
-    ${mine.kind==='none' ? `<div class="mdcard mdhero"><div class="mdtop"><div class="mdnote">No roster for this date in the sheet.</div>${editPen(lookDate)}</div></div>` : dutyCard(mine, true)}
+    ${mine.kind==='none' ? `<div class="mdcard mdhero"><div class="mdtop"><div class="mdnote">No roster for this date in the sheet.</div>${editPen(lookDate)}${cmpBtn()}</div></div>` : dutyCard(mine, true)}
     ${dayEvents(lookDate)}
-    <div class="dbar"><label for="dutyNo">SEARCH ANOTHER DUTY</label>
-    <input id="dutyNo" value="${esc(lookDuty)}" placeholder="e.g. TD5028 or 5028" autocapitalize="characters"
-      autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
-    <div id="lookOut">${lookResult()}</div>${freshness()}`;
+    ${freshness()}`;
 }
 function jobsView(){
   const j = jobs || (R && R.jobs), t = today();
@@ -3406,6 +3468,7 @@ function paint(){
 function show(name){
   if (name === 'jobs'){ name = 'info'; infoPage = 'jobs'; }        // Jobs used to be a tab of its own
   tab = ['duty','team','code','info'].includes(name) ? name : 'duty';
+  comparing = false;
   later = false;
   store.set('fivelink-tab', tab);
   ['duty','team','code','info'].forEach(n => $('view-'+n).hidden = n !== tab);
@@ -3432,6 +3495,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.act === 'edit') startEdit();
     else if (b.dataset.act === 'cancel'){ editing = null; paint(); }
     else if (b.dataset.act === 'today') toToday();
+    else if (b.dataset.act === 'compare' || b.dataset.act === 'cback'){ comparing = b.dataset.act === 'compare'; editing = null; paint(); window.scrollTo(0,0); }
     else if (b.dataset.act === 'bulk') startBulk();
     else if (b.dataset.act === 'send') flush();
     else if (b.dataset.act === 'qmine') settle(b.dataset.q, true);
