@@ -382,11 +382,31 @@ function placeNow(){
 }
 setInterval(placeNow, 15000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) placeNow(); });
+/* The duties a typed number stands for that day: 4 digits may be either depot. */
+function lookCards(){
+  const q = lookDuty.toUpperCase().replace(/\s+/g,'');
+  return q ? (/^\d{4}$/.test(q) ? ['TD'+q,'QR'+q] : [q]).map(c => info(lookDate, c)).filter(i => i.d || i.kind!=='work') : [];
+}
+const offAt = d => { const on = mins(d.on), off = mins(d.off); return on===null || off===null ? null : off <= on ? off + 1440 : off; };
+/* Which neighbouring day of mine leaves less than 12 hours' rest beside this duty (none if its times aren't known). */
+function shortRest(i){
+  const d = i.d, out = [];
+  if (!d || offAt(d) === null) return out;
+  const prev = myDuty(shift(lookDate,-1)).d, next = myDuty(shift(lookDate,1)).d;
+  if (prev && offAt(prev) !== null && 1440 + mins(d.on) - offAt(prev) < 720) out.push({day:'previous', rest:1440 + mins(d.on) - offAt(prev)});
+  if (next && mins(next.on) !== null && 1440 + mins(next.on) - offAt(d) < 720) out.push({day:'next', rest:1440 + mins(next.on) - offAt(d)});
+  return out;
+}
+function restWarn(){
+  const cards = lookCards().filter(i => i.code !== rawDuty(lookDate));
+  return cards.map(i => shortRest(i).map(w => `<div class="restwarn">${cards.length > 1 ? esc(dutyName(i)) + ': ' : ''
+    }You can't swap this as less than 12 hours between ${w.day} day duty (${hm(w.rest)})</div>`).join('')).join('');
+}
 function lookResult(){
   let q = lookDuty.toUpperCase().replace(/\s+/g,'');
   if (!q) return '';
   const tries = /^\d{4}$/.test(q) ? ['TD'+q,'QR'+q] : [q];
-  let found = tries.map(c => info(lookDate, c)).filter(i => i.d || i.kind!=='work');
+  const found = lookCards();
   if (!found.length){
     const special = /^(TD|QR)?[5-9]\d{3}$/.test(q);
     return `<div class="dwarn">No card for <b>${esc(q)}</b> on ${esc(nice(lookDate))}.${
@@ -521,7 +541,7 @@ function versus(mine, other){
 /* Time off between this duty and the ones I hold the night before and the morning after. */
 function restAround(a, b){
   const prev = myDuty(shift(lookDate,-1)), next = myDuty(shift(lookDate,1));
-  const end = d => { const on = mins(d.on), off = mins(d.off); return on===null || off===null ? null : off <= on ? off + 1440 : off; };
+  const end = offAt;
   const word = i => i.kind==='off' ? 'Rest day' : '—';
   const before = d => { const e = prev.d && end(prev.d), on = mins(d.on);
     return e == null || on === null ? word(prev) : hm(1440 + on - e); };
@@ -566,12 +586,13 @@ function cmpBtn(){
   return `<button type="button" class="editpen" data-act="compare" aria-label="Compare with another duty"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7a3 2.4 0 0 0 6 0zM19 7l-3 7a3 2.4 0 0 0 6 0z"/></svg></button>`;
 }
 function compareView(){
-  return `<div class="cmphead"><button type="button" data-act="cback" aria-label="Back to My Duty">‹</button><h3>Compare · ${esc(nice(lookDate))}</h3></div>
+  return `<div class="cmptop"><div class="cmphead"><button type="button" data-act="cback" aria-label="Back to My Duty">‹</button><h3>Compare · ${esc(nice(lookDate))}</h3></div>
     <div class="dbar">${weekNav(lookDate)}</div>
     <div class="dbar"><label for="dutyNo">THEIR DUTY NUMBER</label>
     <div class="swaprow"><input id="dutyNo" value="${esc(lookDuty)}" placeholder="${esc(store.get('fivelink-duty') || 'e.g. TD5028')}" autocapitalize="characters"
       autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">${
     editable(lookDate) && editable(lookDate).duty ? `<button type="button" id="swapBtn" data-act="swap" ${swapTarget() && !(swap && swap.busy) ? '' : 'disabled'}>${swap && swap.busy ? 'Saving…' : 'Swap'}</button>` : ''}</div></div>
+    <div id="restWarn">${restWarn()}</div></div>
     ${swapNote()}
     <div id="lookOut">${lookResult()}</div>${freshness()}`;
 }
@@ -581,7 +602,8 @@ function swapTarget(){
   const can = editable(lookDate), q = lookDuty.toUpperCase().replace(/\s+/g,'');
   if (!can || !can.duty || !q) return '';
   const found = (/^\d{4}$/.test(q) ? ['TD'+q,'QR'+q] : [q]).filter(c => { const i = info(lookDate, c, true); return i.d || i.kind==='off'; });
-  return found.length === 1 && found[0] !== rawDuty(lookDate) ? found[0] : '';
+  if (found.length !== 1 || found[0] === rawDuty(lookDate) || shortRest(info(lookDate, found[0], true)).length) return '';
+  return found[0];
 }
 function swapNote(){
   const w = swap;
@@ -1408,7 +1430,7 @@ function paint(){
   /* a background refresh must not wipe what is being typed */
   const a = document.activeElement;
   if (a && el.contains(a) && (a.id === 'dutyNo' || a.type === 'password') && !msg) {
-    if (a.id === 'dutyNo' && R) $('lookOut').innerHTML = lookResult();
+    if (a.id === 'dutyNo' && R){ $('lookOut').innerHTML = lookResult(); $('restWarn').innerHTML = restWarn(); }
     return;
   }
   if (a && a.id === 'editDuty' && editing && !editing.saving) return;
@@ -1505,6 +1527,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
     }
     if (e.target.id !== 'dutyNo') return;
     lookDuty = e.target.value; if (lookDuty.trim()) store.set('fivelink-duty', lookDuty);
+    $('restWarn').innerHTML = restWarn();
     $('lookOut').innerHTML = lookResult();
     if ($('swapBtn')) $('swapBtn').disabled = !swapTarget();
   });
