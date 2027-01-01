@@ -454,16 +454,7 @@ function dutyCard(i, own, date){
   const step = (time, title, sub, side, cls) => `<li class="${cls||''}${side?' has':''}"><time>${esc(time||'—')}</time>
     <div><b>${title}</b>${sub?`<small>${sub}</small>`:''}</div>${side||''}</li>`;
   const set = v => v ? `<div class="dcset"><small>SET</small>${esc(v)}</div>` : '';
-  /* Under each step, where it happens; the next step already carries the time this one ends. */
-  const at = d.at || {};
-  const spot = (word, place, time) => placeName(place) && esc(`${word}${placeName(place)}${time ? ` ${time}` : ''}`);
-  const route = (from, to) => [...new Set([spot('', from), spot('', to)].filter(Boolean))].join(' → ');
-  const lines = (...a) => a.filter(Boolean).join('<br>');
-  const half = (title, no, from, to, sub) => !from && !to ? '' : step(from, title, sub, set(no));
-  /* riding out to take the tram over, or handing it over before the half ends, is said too */
-  const ride = at.takeT && at.takeT !== d.h1s;
-  const first = lines(spot('', ride ? at.s1 : at.takeAt), ride && spot('Take over ', at.takeAt, at.takeT));
-  const second = lines(route(at.s2, at.end2), at.handT !== d.h2f && spot('Hand over ', at.handAt, at.handT));
+  const half = (title, no, from, to) => !from && !to ? '' : step(from, title, `Until ${esc(to||'—')}`, set(no));
   let timeline = '';
   if (legs){
     let meal = '';
@@ -471,14 +462,12 @@ function dutyCard(i, own, date){
       const a = after(d.h1f), b = after(d.h2s);
       const side = a!==null && b!==null && b>a
         ? `<div class="dcset brk${breakState(clock(a), clock(b))}" data-s="${clock(a)}" data-e="${clock(b)}">${breakFace(clock(a), clock(b))}</div>` : '';
-      meal = step(d.h1f, `Meal break${!d.at && d.mbLoc?` (${esc(d.mbLoc)})`:''}`,
-        lines(spot('', at.end1), at.mbT !== d.h2s && spot('Leave ', at.mbAt, at.mbT)), side, 'meal');
+      meal = step(d.h1f, `Meal break${d.mbLoc?` (${esc(d.mbLoc)})`:''}`, `Until ${esc(d.h2s)}`, side, 'meal');
     }
     const depotName = DEPOT_OF[i.code.slice(0,2)] || '';
     timeline = `<ol class="mdcard mdline">${step(d.on, 'Sign on', depotName)}${
-      d.h1f && d.h2s ? half('First half', d.set1, d.h1s, d.h1f, first)
-        : half('Driving', d.set1, d.h1s, d.h1f, route(at.takeAt, at.end2))}${meal}${
-      half('Second half', d.set2, d.h2s, d.h2f, second)}${step(d.off, 'Sign off', '')}</ol>`;
+      half(d.h1f && d.h2s ? 'First half' : 'Driving', d.set1, d.h1s, d.h1f)}${meal}${
+      half('Second half', d.set2, d.h2s, d.h2f)}${step(d.off, 'Sign off', '')}</ol>`;
   }
   const pc = parseFloat(d.drive);
   const figure = (k,v) => `<div><span>${k}</span><b>${esc(v||'—')}</b></div>`;
