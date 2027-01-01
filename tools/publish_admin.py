@@ -71,8 +71,7 @@ def cards(pdfs, dry):
         rows = []
         for values in summary:
             one = {**at[values[0]], **dict(zip(C.P.HEADERS, values))}
-            # times as the roster sheet shows them (4:38, not 04:38): the app gets exactly what it did
-            rows.append([re.sub(r"^0(?=\d:\d\d)", "", "" if one[h] is None else f"{one[h]:g}" if h == "Driving %" else str(one[h]))
+            rows.append(["" if one[h] is None else f"{one[h]:g}" if h == "Driving %" else str(one[h])
                          for h in CARD_ORDER])
         sent = f"{len(rows)} cards" if dry else call("cards", name=f"Cards {day}", head=CARD_ORDER, rows=rows,
                                                      **{"from": f"{day[:4]}-{day[4:6]}-{day[6:]}"})
