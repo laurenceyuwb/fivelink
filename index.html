@@ -2577,6 +2577,7 @@ function shortRest(i){
   return out;
 }
 function restWarn(){
+  if (editable(lookDate) && editable(lookDate).duty && signedOn(lookDate)) return '<div class="restwarn">Sign-on time has passed – this day can\'t be swapped.</div>';
   const cards = lookCards().filter(i => i.code !== rawDuty(lookDate));
   return cards.map(i => shortRest(i).map(w => `<div class="restwarn">${cards.length > 1 ? esc(dutyName(i)) + ': ' : ''
     }You can't swap this as less than 12 hours between ${w.day} day duty (${hm(w.rest)})</div>`).join('')).join('');
@@ -2782,12 +2783,19 @@ function editable(date){
   const duty = date >= openDay(), ot = R.me === R.owner && date >= shift(today(), -7);
   return duty || ot ? {duty, ot} : null;
 }
+/* Once my sign-on time has passed, the duty may only become SL. */
+function signedOn(date){
+  const d = myDuty(date).d, on = d ? mins(d.on) : null;
+  return on !== null && Date.now() >= new Date(date+'T00:00:00').getTime() + on*60000;
+}
+const tooLate = (date, duty, was) => signedOn(date) && duty.trim() !== '' && duty.trim().toUpperCase() !== (was||'').trim().toUpperCase() && duty.trim().toUpperCase() !== 'SL';
+const LATE = 'Sign-on time has passed – the duty can only be changed to SL.';
 const PEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4zM13.5 6.5l4 4"/></svg>';
 /* The pen beside the day's title, grey once the day has closed (a past OT tick is done in List);
    the form it opens sits under that line. */
 /* Beside the edit pencil: a pair of scales, opening the comparison page. */
 function cmpBtn(){
-  return `<button type="button" class="editpen" data-act="compare" aria-label="Compare with another duty" ${lookDate >= openDay() ? '' : 'disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7a3 2.4 0 0 0 6 0zM19 7l-3 7a3 2.4 0 0 0 6 0z"/></svg></button>`;
+  return `<button type="button" class="editpen" data-act="compare" aria-label="Compare with another duty" ${lookDate >= openDay() && !signedOn(lookDate) ? '' : 'disabled'}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M8 20h8M5 7h14M5 7l-3 7a3 2.4 0 0 0 6 0zM19 7l-3 7a3 2.4 0 0 0 6 0z"/></svg></button>`;
 }
 function compareView(){
   return `<div class="cmptop"><div class="cmphead"><button type="button" data-act="cback" aria-label="Back to My Duty">‹</button><h3>Compare · ${esc(nice(lookDate))}</h3></div>
@@ -2795,7 +2803,7 @@ function compareView(){
     <div class="dbar"><label for="dutyNo">THEIR DUTY NUMBER</label>
     <div class="swaprow"><input id="dutyNo" value="${esc(lookDuty)}" placeholder="${esc(store.get('fivelink-duty') || 'e.g. TD5028')}" autocapitalize="characters"
       autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search">${
-    editable(lookDate) && editable(lookDate).duty ? `<button type="button" id="swapBtn" data-act="swap" ${swapTarget() && !(swap && swap.busy) ? '' : 'disabled'}>${swap && swap.busy ? 'Saving…' : 'Swap'}</button>` : ''}</div></div>
+    editable(lookDate) && editable(lookDate).duty && !signedOn(lookDate) ? `<button type="button" id="swapBtn" data-act="swap" ${swapTarget() && !(swap && swap.busy) ? '' : 'disabled'}>${swap && swap.busy ? 'Saving…' : 'Swap'}</button>` : ''}</div></div>
     <div id="restWarn">${restWarn()}</div></div>
     ${swapNote()}
     <div id="lookOut">${lookResult()}</div>${freshness()}`;
@@ -2804,7 +2812,7 @@ function compareView(){
 const rawDuty = date => { const k = R.people.findIndex(p => p.id === R.me); return ((R.days[date] && R.days[date][k]) || '').trim(); };
 function swapTarget(){
   const can = editable(lookDate), q = lookDuty.toUpperCase().replace(/\s+/g,'');
-  if (!can || !can.duty || !q) return '';
+  if (!can || !can.duty || !q || signedOn(lookDate)) return '';
   const found = (/^\d{4}$/.test(q) ? ['TD'+q,'QR'+q] : [q]).filter(c => { const i = info(lookDate, c, true); return i.d || i.kind==='off'; });
   if (found.length !== 1 || found[0] === rawDuty(lookDate) || shortRest(info(lookDate, found[0], true)).length) return '';
   return found[0];
@@ -2861,6 +2869,7 @@ function editBox(date){
   return `<form class="dedit">${e.ready ? `<label>Duty number<input id="editDuty" value="${esc(can.duty && e.duty === e.was ? '' : e.duty)}" placeholder="${esc(e.was)}" ${can.duty?'':'disabled'}
       autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false" maxlength="20"></label>
     ${can.ot?`<label class="ot"><input type="checkbox" id="editOt" ${e.ot?'checked':''}> OT</label>`:''}` : ''}
+    ${can.duty && signedOn(date)?`<div class="bnote">${LATE}</div>`:''}
     ${e.offline?'<div class="bnote">No signal – Save keeps it on this phone and sends it later.</div>':''}
     ${e.error?`<div class="dwarn">${esc(e.error)}</div>`:''}
     <div class="mbtns"><button type="button" data-act="cancel">Cancel</button>${
@@ -3023,6 +3032,8 @@ async function saveBulk(){
   if (!b || b.saving || b.loading) return;
   const items = bulkItems();
   if (!items.length){ bulk = null; return paint(); }
+  const late = items.filter(i => tooLate(i.date, i.duty, i.was));
+  if (late.length){ b.errors = {}; late.forEach(i => { b.errors[i.date] = LATE; }); b.error = 'Nothing was saved – see the red rows.'; return paint(); }
   b.saving = true; b.error = ''; b.errors = {}; paint();
   try{
     const out = await call({op:'saveMany', who:session.who, token:session.token, items});
@@ -3057,6 +3068,7 @@ async function saveBulk(){
 async function saveEdit(){
   const e = editing;
   if (!e || e.saving) return;
+  if (tooLate(e.date, e.duty, e.was)){ e.error = LATE; return paint(); }
   e.saving = true; e.error = ''; paint();
   try{
     const out = await call({op:'save', who:session.who, token:session.token, date:e.date,
