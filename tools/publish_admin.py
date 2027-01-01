@@ -7,6 +7,8 @@
   source log|tables   which of the two rules the app
   readlog FROM TO     rows of the Log      moveusage   "Usage" to FiveLink Data
   addrows Base|Lines rows.json   a new base roster, or a new start for drivers
+  cards PDF... [--dry]    baseline duty cards ("… since YYYYMMDD.pdf") to their tab of FiveLink Data,
+            oldest first; needs LBCScheduler's python
   maps      after editing .maps.json: encrypt it and put it on `data` (add --dry to only build it)
   compare   what the script put on `data-test` against what this server put on `data`
   live      publish to `data` from now on      test: back to `data-test`
@@ -45,6 +47,37 @@ def seed():
     jobs = read("jobs.json") or {}
     cache = {"jobs": {"result": jobs, "seen": {j["title"]: "" for j in jobs.get("list", [])}}}
     return call("seed", tabs={k: v for k, v in tabs.items() if v}, cache=cache)
+
+
+# the columns of a "Cards YYYYMMDD" tab, in the order of a working day
+CARD_ORDER = ['Duty', 'Type', 'Sign On', 'Sign On At', '1st Set', 'First Half Start', '1H Start At',
+              '1H Take Over Time', '1H Take Over At', 'First Half Finish', '1H Finish At', 'MB Location',
+              'MB Finish Time', 'MB Finish At', '2nd Set', 'Second Half Start', '2H Start At',
+              '2H Hand Over Time', '2H Hand Over At', 'Second Half Finish', '2H Finish At', 'Sign Off',
+              'Paid Time', 'FHNDT', 'SHNDT', 'FHDT', 'SHDT', 'TDT', 'TNDT', 'Driving %']
+
+
+def cards(pdfs, dry):
+    import re
+    import card_locations as C
+    out = []
+    for pdf in sorted(pdfs, key=lambda p: re.search(r"since (\d{8})", p)[1]):
+        day = re.search(r"since (\d{8})", pdf)[1]
+        places, summary, unknown = C.extract(pdf, day)
+        checks = [r for r in places if r[-1]]
+        if unknown or checks:
+            raise SystemExit(f"{pdf}: not sent - unknown stations {sorted(unknown)}, {len(checks)} cards to check")
+        at = {r[C.HEAD.index("Duty")]: dict(zip(C.HEAD, r)) for r in places}
+        rows = []
+        for values in summary:
+            one = {**at[values[0]], **dict(zip(C.P.HEADERS, values))}
+            # times as the roster sheet shows them (4:38, not 04:38): the app gets exactly what it did
+            rows.append([re.sub(r"^0(?=\d:\d\d)", "", "" if one[h] is None else f"{one[h]:g}" if h == "Driving %" else str(one[h]))
+                         for h in CARD_ORDER])
+        sent = f"{len(rows)} cards" if dry else call("cards", name=f"Cards {day}", head=CARD_ORDER, rows=rows,
+                                                     **{"from": f"{day[:4]}-{day[4:6]}-{day[6:]}"})
+        out.append(f"Cards {day}: {sent}")
+    return "\n".join(out)
 
 
 def branch_files(branch):
@@ -123,6 +156,8 @@ if __name__ == "__main__":
         print(seed())
     elif what == "publish":
         print(call("publish"))
+    elif what == "cards":
+        print(cards([a for a in sys.argv[2:] if a != "--dry"], "--dry" in sys.argv))
     elif what == "maps":
         print(maps("--dry" in sys.argv))
     elif what == "buildlog":

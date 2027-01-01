@@ -271,3 +271,4 @@ roster sheet, replacing only that card set. It uses LBCScheduler's `duty_card_pa
 Give a baseline the name of its roster tab with `--set-name`; other cards keep their file name.
 Extraction needs this server; the app doesn't.
 
+Baseline cards for the app: `~/Projects/LBCScheduler/venv/bin/python tools/publish_admin.py cards "All Day baseline since YYYYMMDD.pdf"` (add `--dry` to only read) writes the tab `Cards YYYYMMDD` of FiveLink Data and lists it in `Card Tables`, which the script then uses instead of My Roster's `Base Tables`.

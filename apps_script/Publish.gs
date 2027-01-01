@@ -170,18 +170,48 @@ function readTeam_() {
   if (!people.length || !Object.keys(days).length) throw new Error('Team sheet: no drivers or no dated rows found.');
   return {people: people, days: days};
 }
+/* Which baseline card tabs, and from when: FiveLink Data's own list once it has been filled
+   (publish_admin.py cards), else "Base Tables" of the roster sheet. */
+const CARD_LIST = 'Card Tables';
+function cardList_(mine) {
+  const own = dataSheet_(), tab = own.getSheetByName(CARD_LIST);
+  const ss = tab && tab.getLastRow() > 1 ? own : mine;
+  return {ss: ss, rows: ss.getSheetByName(ss === own ? CARD_LIST : 'Base Tables').getDataRange().getValues().slice(1)};
+}
+/* one baseline from the duty card PDF: its own tab, and its line in the list */
+function putCards_(q) {
+  const head = q.head || [], rows = q.rows || [];
+  if (!/^Cards \d{8}$/.test(q.name) || !/^\d{4}-\d\d-\d\d$/.test(q.from) || rows.length < 100) return {error: 'Not a card table.'};
+  header_(head, ['Duty'].concat(CARD_COLS));
+  const ss = dataSheet_(), make = name => ss.getSheetByName(name) || ss.insertSheet(name, ss.getNumSheets());
+  const title = (tab, cells) => {
+    if (tab.getMaxColumns() < cells.length) tab.insertColumnsAfter(tab.getMaxColumns(), cells.length - tab.getMaxColumns());
+    tab.getRange(1, 1, 1, cells.length).setNumberFormat('@').setValues([cells]).setFontWeight('bold');
+    tab.setFrozenRows(1);
+  };
+  const tab = make(q.name);
+  tab.clearContents();
+  title(tab, head);
+  write_(tab, rows);
+  tab.setFrozenColumns(1);
+  const list = make(CARD_LIST);
+  title(list, ['Start Date', 'Tab Name', 'Updated']);
+  write_(list, read_(list).filter(r => r[0] && r[0] !== q.from).map(r => r.slice(0, 3))
+    .concat([[q.from, q.name, new Date().toISOString()]]).sort());
+  return {tab: q.name, cards: rows.length};
+}
 function readCards_() {
-  const ss = SpreadsheetApp.openById(MY_SHEET), tz = ss.getSpreadsheetTimeZone(), base = [], special = {};
-  const starts = ss.getSheetByName('Base Tables').getDataRange().getValues().slice(1);
-  starts.forEach(row => {
+  const ss = SpreadsheetApp.openById(MY_SHEET), base = [], special = {};
+  const list = cardList_(ss), tz = list.ss.getSpreadsheetTimeZone();
+  list.rows.forEach(row => {
     const from = iso_(row[0], tz), name = String(row[1]).trim();
     if (!from) return;
-    const rows = table_(ss, name), h = header_(rows[0], ['Duty'].concat(CARD_COLS)), cards = {};
+    const rows = table_(list.ss, name), h = header_(rows[0], ['Duty'].concat(CARD_COLS)), cards = {};
     rows.slice(1).forEach(r => { if (r[h.Duty]) cards[r[h.Duty]] = cardRow_(h, r); });
     if (Object.keys(cards).length < 100) throw new Error('Base tab "' + name + '": only ' + Object.keys(cards).length + ' cards.');
     base.push({from: from, cards: cards});
   });
-  if (!base.length) throw new Error('Base Tables is empty.');
+  if (!base.length) throw new Error('The list of card tables is empty.');
   base.sort((a, b) => a.from < b.from ? -1 : 1);
   const rows = table_(ss, 'Special Duties'), h = header_(rows[0], ['Key', 'Duty', 'Schedule'].concat(CARD_COLS));
   rows.slice(1).forEach(r => {
@@ -701,7 +731,8 @@ function publish_(force) {
     const duties = ['Roster Duty', 'Manual', 'Log'].map(n => team_ss.getSheetByName(n))
       .map(tab => tab ? tab.getDataRange().getDisplayValues() : null);
     const own = hash([info, records_(ss, 'Events'), branch, PUB_SALT, PUB_KEY, teams, source_(), duties,
-      ss.getSheetByName('Lines') ? plan_(ss) : null, calOpts_()]);
+      ss.getSheetByName('Lines') ? plan_(ss) : null, calOpts_(),
+      (tab => tab ? read_(tab) : null)(ss.getSheetByName(CARD_LIST))]);
     const age = (started - (state.published || 0)) / 3600000;
     /* the card tabs are slow to read: skip it all while nothing has changed */
     const touched = DriveApp.getFileById(MY_SHEET).getLastUpdated().getTime() > (state.read || 0);
@@ -759,6 +790,7 @@ function admin_(q) {
     return {branch: q.branch};
   }
   if (q.what === 'publish') return {result: publish_(true), calendars: syncCalendars_(150000)};
+  if (q.what === 'cards') return locked_(() => putCards_(q));
   if (q.what === 'buildLog') return locked_(() => buildLog_(q));
   if (q.what === 'checkLog') return checkLog_();
   if (q.what === 'readLog') return readLog_(q);
