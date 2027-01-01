@@ -325,7 +325,8 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mdline b{display:block;font-size:16px;line-height:21px}
 .mdline small{display:block;font-size:13px;font-weight:700;color:var(--mute)}
 .mdline .meal time,.mdline .meal b{color:var(--goldink)}
-.mdmoves{display:flex;gap:6px;margin-top:4px}
+.mdright{margin-left:auto;display:flex;flex-direction:column;align-items:flex-end;gap:5px}
+.mdmoves{display:flex;gap:6px}
 .mdmove{border:1.5px solid var(--gold);color:var(--goldink);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;text-transform:uppercase}
 .mdmove.park{border-color:var(--park);color:var(--park)}
 :root{--park:#2f7fd6}

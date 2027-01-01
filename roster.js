@@ -452,8 +452,7 @@ function dutyCard(i, own, date){
   const outs = drives.filter(x => x[8]).length, ins = drives.filter(x => x[9]).length;
   const moves = (outs ? `<span class="mdmove">Tram out ×${outs}</span>` : '') + (ins ? `<span class="mdmove park">Stabling ×${ins}</span>` : '');
   const hero = `<div class="mdcard mdhero">
-    <div class="mdtop"><div class="mdno${i.kind==='off'?' off':''}">${esc(name)}</div>${own ? editPen(lookDate) + cmpBtn() : ''}${soon}</div>
-    ${moves ? `<div class="mdmoves">${moves}</div>` : ''}
+    <div class="mdtop"><div class="mdno${i.kind==='off'?' off':''}">${esc(name)}</div>${own ? editPen(lookDate) + cmpBtn() : ''}<div class="mdright">${moves ? `<div class="mdmoves">${moves}</div>` : ''}${soon}</div></div>
     ${special?'<span class="chip">Special card</span>':''}
     ${i.kind==='off' ? '<div class="mdoff">Off</div>' : ''}${i.note ? `<div class="mdnote">${esc(i.note)}</div>` : ''}
     ${d ? `<div class="mdtimes">${big('Sign on',d.on)}<i><svg viewBox="0 0 46 32" aria-hidden="true"><path d="M4 16h36M27 4l13 12-13 12"/></svg></i>${big('Sign off',d.off)}</div>` : ''}
