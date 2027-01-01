@@ -526,13 +526,13 @@ const HOLIDAYS = new Set(('2026-01-01 2026-04-03 2026-04-06 2026-05-04 2026-05-2
   '2028-01-03 2028-04-14 2028-04-17 2028-05-01 2028-05-29 2028-08-28 2028-12-25 2028-12-26 ' +
   '2029-01-01 2029-03-30 2029-04-02 2029-05-07 2029-05-28 2029-08-27 2029-12-25 2029-12-26').split(' '));
 const redDay = d => HOLIDAYS.has(d) || new Date(d+'T12:00:00').getDay() === 0;
-/* My Duty and Team Day: previous day, the seven days Monday to Sunday, next day. */
+/* My Duty and Team Day: previous week (its Sunday), the seven days Monday to Sunday, next week (its Monday). */
 function weekNav(d){
   const t = today(), monday = shift(d, -((new Date(d+'T12:00:00').getDay()+6)%7));
   const b = (to,top,bottom,cls,label,off) => `<button data-date="${to}" class="${cls}" aria-label="${label}" ${off?'disabled':''}><small>${top}</small><b>${bottom}</b></button>`;
   const days = [0,1,2,3,4,5,6].map(n => { const x = shift(monday,n), o = new Date(x+'T12:00:00');
     return b(x, o.toLocaleDateString('en-GB',{weekday:'short'}), o.getDate(), `${x===d?'on':''}${x===t?' today':''}${redDay(x)?' hol':''}`, nice(x)); }).join('');
-  return `<div class="wknav">${b(shift(d,-1),'','‹','wkstep','Previous day', d <= firstDay())}${days}${b(shift(d,1),'','›','wkstep','Next day')}</div>
+  return `<div class="wknav">${b(shift(monday,-1),'','‹','wkstep','Previous week', monday <= firstDay())}${days}${b(shift(monday,7),'','›','wkstep','Next week')}</div>
     <div class="dpick"><button type="button" data-date="${t}" class="todaybtn">Today</button>
       <span class="calbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4M7.5 14h1M11.5 14h1M15.5 14h1M7.5 17.5h1M11.5 17.5h1"/></svg>
       <input type="date" value="${d}" min="${firstDay()}" aria-label="Pick a date"></span></div>`;
