@@ -488,9 +488,10 @@ function dutyCard(i, own, date){
     const ride = x => node(x[1], 'Travel as passenger', [`${placeName(x[2])} → ${placeName(x[4])} ${x[3]}`], '', 'ride');
     const drive = x => {
       const [, no, t1, p1, t2, p2, from, to, out, into] = x;
-      return node(t1, out ? 'Take tram out' : 'Take over',
-          [placeName(p1), from && `Relieve ${from}`, out && `Leave by ${out}`], set(no), 'drv')
-        + node(t2, into ? 'Park tram' : 'Hand over', [placeName(p2), to && `Relieved by ${to}`, into && `In by ${into}`],
+      /* beside the time: what to do; under it, in small: where */
+      return node(t1, out ? 'Take tram out' : from ? `Relieve ${esc(from)}` : 'Take over',
+          [placeName(p1), out && `Leave by ${out}`], set(no), 'drv')
+        + node(t2, into ? 'Park tram' : to ? `Relieved by ${esc(to)}` : 'Hand over', [placeName(p2), into && `In by ${into}`],
           into ? '<div class="dcset park"><small>PARK</small>P</div>' : '', into ? 'park' : '');
     };
     const half = (items, word) => {
