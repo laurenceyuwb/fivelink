@@ -1,5 +1,5 @@
 // FiveLink service worker — caches the whole app so it opens offline.
-const CACHE = 'fivelink-be87f9f66c58';
+const CACHE = 'fivelink-9bffb5f63980';
 const ASSETS = ['./', './index.html', './manifest.json',
                 './icon-192.png', './icon-512.png', './metrolink-map.svg'];
 

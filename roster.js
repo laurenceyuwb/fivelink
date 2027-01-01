@@ -343,7 +343,7 @@ function dutyCard(i, own){
     <div class="mdtop"><div class="mdno${i.kind==='off'?' off':''}">${esc(name)}</div>${own ? editPen(lookDate) : ''}${soon}</div>
     ${special?'<span class="chip">Special card</span>':''}
     ${i.kind==='off' ? '<div class="mdoff">Off</div>' : ''}${i.note ? `<div class="mdnote">${esc(i.note)}</div>` : ''}
-    ${d ? `<div class="mdtimes">${big('Sign on',d.on)}<i>→</i>${big('Sign off',d.off)}</div>` : ''}
+    ${d ? `<div class="mdtimes">${big('Sign on',d.on)}<i><svg viewBox="0 0 46 32" aria-hidden="true"><path d="M4 16h36M27 4l13 12-13 12"/></svg></i>${big('Sign off',d.off)}</div>` : ''}
     ${d && !legs && d.paid ? `<div class="mdnote">Paid ${esc(d.paid)}</div>` : ''}
     ${d && d.warn ? `<div class="dwarn">${esc(d.warn)}</div>` : ''}</div>`;
   if (!d) return hero;
