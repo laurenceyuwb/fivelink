@@ -450,3 +450,8 @@ header .ibtn{font-size:14px}
 .gpeople em.me{border-color:var(--gold);color:var(--goldink)}
 .gpeople small{font-weight:700;color:var(--mute)}
 @media (max-width:360px){.week{border-spacing:2px}.week tbody td button span{font-size:9.5px;letter-spacing:-.3px}}
+/* Week and Driver: the week's dates between two arrows */
+.wrange{display:flex;align-items:center;justify-content:space-between;margin:10px 2px 2px}
+.wstep{width:40px;height:34px;border:2px solid var(--gold);border-radius:999px;background:none;color:var(--goldink);font-family:inherit;font-size:18px;font-weight:900;line-height:1;cursor:pointer}
+.wstep:disabled{opacity:.3;cursor:default}
+.wlabel{border:0;background:none;color:var(--ink);font:inherit;font-size:20px;font-weight:900;padding:6px 12px;cursor:pointer}

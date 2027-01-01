@@ -229,10 +229,10 @@ const short = (d,o) => new Date(d+'T12:00:00').toLocaleDateString('en-GB',o);
 function weekDates(){ return [0,1,2,3,4,5,6].map(n => shift(monday(teamDate),n)); }
 function weekBar(){
   const dates = weekDates(), start = dates[0], t = today();
-  const nav = (to,l,on,off) => `<button data-date="${to}" class="${on?'on':''}" ${off?'disabled':''}>${l}</button>`;
-  return `<div class="dtitle">${short(start,{day:'numeric',month:'short'})} – ${short(dates[6],{day:'numeric',month:'short',year:'numeric'})}</div>
-    <div class="dnav three">${nav(shift(start,-7),'‹ Prev week',false, start <= firstDay())}${nav(t,'This week',start===monday(t))}${nav(shift(start,7),'Next week ›')}</div>
-    <input type="date" value="${teamDate}" min="${firstDay()}" aria-label="Date">`;
+  const step = (to,l,label,off) => `<button type="button" data-date="${to}" class="wstep" aria-label="${label}" ${off?'disabled':''}>${l}</button>`;
+  return `<div class="wrange">${step(shift(start,-7),'‹','Previous week', start <= firstDay())}
+    <button type="button" data-date="${t}" class="wlabel" title="This week">${short(start,{day:'numeric',month:'short'})} – ${short(dates[6],{day:'numeric',month:'short'})}</button>
+    ${step(shift(start,7),'›','Next week')}</div>`;
 }
 /* One driver's week, a card a day, with the week's paid time. */
 function driverView(){
