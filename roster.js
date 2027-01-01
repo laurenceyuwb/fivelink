@@ -320,40 +320,71 @@ function lookResult(){
   const mine = myDuty(lookDate);
   return found.map(i => versus(mine, i) + `<div style="margin-top:12px">${dutyCard(i)}</div>`).join('');
 }
-/* One duty as cards: summary, then first half, meal break and second half in one frame, then the
-   driving figures. The meal break is the driver's own: from leaving the tram to the start of the
-   second half, not the 30 minutes printed on the card. */
-function dutyCard(i){
-  const d = i.d, box = (body, cls) => `<div class="dc${cls?' '+cls:''}">${body}</div>`;
-  const cells = list => `<div class="dcells">${list.map(([k,v]) => `<div><span>${k}</span><b>${esc(v||'—')}</b></div>`).join('')}</div>`;
-  const special = !!d && /^Special card/.test(d.src);
-  const head = box(`<div class="dcname${i.kind==='off'?' off':''}">${esc(i.code)}${special?'<span class="chip">Special card</span>':''}</div>${
-    i.kind==='off' ? '<div class="dcoff">Off</div>' : ''}${
-    i.note ? `<div class="dcnote">${esc(i.note)}</div>` : ''}${
-    d ? cells([['Sign On',d.on],['Sign Off',d.off],['Paid',d.paid]]) : ''}${
-    d && d.warn ? `<div class="dwarn">${esc(d.warn)}</div>` : ''}`);
-  if (!d) return head;
-  const row = (title, from, to, side) => `<div class="dcsec"><div><span class="dct">${title}</span>
-    <div class="dcleg"><b>${esc(from||'—')}</b> &gt;&gt; <b>${esc(to||'—')}</b></div></div>${side}</div>`;
-  const half = (title, set, from, to) => !from && !to ? '' :
-    row(title, from, to, set ? `<div class="dcset"><small>SET</small>${esc(set)}</div>` : '');
-  let meal = '';
-  if (d.h1f && d.h2s){
-    /* minutes after sign-on, so a duty that runs past midnight still counts in order */
-    const on = mins(d.on), after = x => on===null || mins(x)===null ? null : (mins(x) - on + 1440) % 1440;
-    const a = after(d.h1f), b = after(d.h2s);
-    let side = '';
-    if (a!==null && b!==null && b>a){
-      const at = n => new Date(lookDate+'T00:00:00').getTime() + (on+n)*60000;
-      side = `<div class="dcset brk${breakState(at(a), at(b))}" data-s="${at(a)}" data-e="${at(b)}">${breakFace(at(a), at(b))}</div>`;
-    }
-    meal = row(`Meal break${d.mbLoc?` (${esc(d.mbLoc)})`:''}`, d.h1f, d.h2s, side);
+/* One duty: the number with sign on and off large, then the day as a timeline (the set to take and
+   the break's length in squares), then the driving figures. The meal break is the driver's own: from
+   leaving the tram to the start of the second half, not the 30 minutes printed on the card.
+   `own` is my duty for the day looked at: it carries the pen and the countdown. */
+const DEPOT_OF = {TD:'Trafford Depot', QR:'Queens Road Depot'};
+function dutyCard(i, own){
+  const d = i.d, special = !!d && /^Special card/.test(d.src);
+  /* minutes after sign-on, so a duty that runs past midnight still counts in order */
+  const on = d ? mins(d.on) : null, after = x => on===null || mins(x)===null ? null : (mins(x) - on + 1440) % 1440;
+  const clock = n => new Date(lookDate+'T00:00:00').getTime() + (on+n)*60000;
+  const end = d ? after(d.off) : null;
+  let soon = '';
+  if (own && on!==null && end!==null){
+    const face = countFace(clock(0), clock(end));
+    soon = `<span class="mdchip" data-s="${clock(0)}" data-e="${clock(end)}" ${face?'':'hidden'}>${face}</span>`;
   }
-  const halves = half(d.h1f && d.h2s ? 'First half' : 'Driving', d.set1, d.h1s, d.h1f) + meal +
-    half('Second half', d.set2, d.h2s, d.h2f);
-  return head + (halves ? box(halves, 'one') : '') +
-    (d.drive || d.dt || d.ndt ? box(cells([['Driving %',d.drive],['Driving Time',d.dt],['Non-driving',d.ndt]]), 'last') : '') +
-    `<div class="dcsrc">${esc(d.src)}${d.printed?` · printed as ${esc(d.printed)}`:''}</div>`;
+  const legs = d && (d.h1s || d.h1f || d.h2s || d.h2f);
+  const big = (label, v) => `<div><span>${label}</span><b>${esc(v||'—')}</b></div>`;
+  const name = d && !legs ? i.code.split('_')[0] : i.code;
+  const hero = `<div class="mdcard mdhero">
+    <div class="mdtop"><div class="mdno${i.kind==='off'?' off':''}">${esc(name)}</div>${own ? editPen(lookDate) : ''}${soon}</div>
+    ${special?'<span class="chip">Special card</span>':''}
+    ${i.kind==='off' ? '<div class="mdoff">Off</div>' : ''}${i.note ? `<div class="mdnote">${esc(i.note)}</div>` : ''}
+    ${d ? `<div class="mdtimes">${big('Sign on',d.on)}<i>→</i>${big('Sign off',d.off)}</div>` : ''}
+    ${d && !legs && d.paid ? `<div class="mdnote">Paid ${esc(d.paid)}</div>` : ''}
+    ${d && d.warn ? `<div class="dwarn">${esc(d.warn)}</div>` : ''}</div>`;
+  if (!d) return hero;
+  const step = (time, title, sub, side, cls) => `<li class="${cls||''}${side?' has':''}"><time>${esc(time||'—')}</time>
+    <div><b>${title}</b>${sub?`<small>${sub}</small>`:''}</div>${side||''}</li>`;
+  const set = v => v ? `<div class="dcset"><small>SET</small>${esc(v)}</div>` : '';
+  const half = (title, no, from, to) => !from && !to ? '' : step(from, title, `Until ${esc(to||'—')}`, set(no));
+  let timeline = '';
+  if (legs){
+    let meal = '';
+    if (d.h1f && d.h2s){
+      const a = after(d.h1f), b = after(d.h2s);
+      const side = a!==null && b!==null && b>a
+        ? `<div class="dcset brk${breakState(clock(a), clock(b))}" data-s="${clock(a)}" data-e="${clock(b)}">${breakFace(clock(a), clock(b))}</div>` : '';
+      meal = step(d.h1f, `Meal break${d.mbLoc?` (${esc(d.mbLoc)})`:''}`, `Until ${esc(d.h2s)}`, side, 'meal');
+    }
+    const depotName = DEPOT_OF[i.code.slice(0,2)] || '';
+    timeline = `<ol class="mdcard mdline">${step(d.on, 'Sign on', depotName)}${
+      half(d.h1f && d.h2s ? 'First half' : 'Driving', d.set1, d.h1s, d.h1f)}${meal}${
+      half('Second half', d.set2, d.h2s, d.h2f)}${step(d.off, 'Sign off', d.paid ? `Paid ${esc(d.paid)}` : '')}</ol>`;
+  }
+  const pc = parseFloat(d.drive);
+  const figure = (k,v) => `<div><span>${k}</span><b>${esc(v||'—')}</b></div>`;
+  const stats = d.drive || d.dt || d.ndt ? `<div class="mdcard mdstats">
+    <div class="mdring" style="--pc:${pc >= 0 && pc <= 100 ? pc : 0}" role="img" aria-label="Driving ${esc(d.drive||'unknown')} per cent"><div>${esc(d.drive||'—')}<small>%</small></div></div>
+    <div class="mdfig">${figure('Driving Time', d.dt)}${figure('Non-driving', d.ndt)}</div></div>` : '';
+  return `${hero}${timeline}${stats}<div class="dcsrc">${esc(d.src)}${d.printed?` · printed as ${esc(d.printed)}`:''}</div>`;
+}
+/* Time to sign on in the day before it, then time to sign off; nothing otherwise. */
+function countFace(start, end){
+  const now = Date.now(), to = now < start ? start : end;
+  if (now >= end || start - now > 24*3600e3) return '';
+  return `${now < start ? 'Sign on' : 'Sign off'} in ${hm(Math.ceil((to - now) / 60000))}`;
+}
+/* Big events on the day looked at, after the whole duty card. */
+function dayEvents(date){
+  const list = ((coming && coming.list) || []).filter(e => e.date === date);
+  if (!list.length) return '';
+  return `<div class="mdcard mdevents"><h4>${date === today() ? 'Busy today' : 'Busy that day'}</h4>${list.map(e =>
+    `<div class="mdev"><h3>${EVENT_ICON[e.kind]||''} ${esc(e.title)}</h3><div>${esc(e.venue)}${e.when?' · '+esc(e.when):''}</div>
+     ${e.stop?`<div><b>${esc(e.stop)}</b>${e.busy?` · ${esc(e.busy)}`:''}</div>`:''}</div>`).join('')}</div>`;
 }
 /* The break square: its length, or during the break the minutes left. */
 function breakFace(start, end){
@@ -369,6 +400,10 @@ function tick(){
     el.classList.toggle('live', live);
     el.classList.toggle('soon', live && end - now <= 5*60000);
     el.innerHTML = breakFace(start, end);
+  });
+  document.querySelectorAll('.mdchip').forEach(el => {
+    const face = countFace(+el.dataset.s, +el.dataset.e);
+    el.textContent = face; el.hidden = !face;
   });
 }
 setInterval(tick, 5000);
@@ -692,9 +727,9 @@ function dutyView(){
   if (listMode) return listView();
   const mine = myDuty(lookDate);
   return `<div class="dbar">${dutyBar()}${weekNav(lookDate)}</div>${queueNote()}
-    <div class="dsum dtitle"><span>My duty · ${esc(nice(lookDate))}</span>${editPen(lookDate)}</div>
     ${editBox(lookDate)}
-    ${mine.kind==='none' ? '<div class="drow"><div class="dhead">No roster for this date in the sheet.</div></div>' : dutyCard(mine)}
+    ${mine.kind==='none' ? `<div class="mdcard mdhero"><div class="mdtop"><div class="mdnote">No roster for this date in the sheet.</div>${editPen(lookDate)}</div></div>` : dutyCard(mine, true)}
+    ${dayEvents(lookDate)}
     <div class="dbar"><label for="dutyNo">SEARCH ANOTHER DUTY</label>
     <input id="dutyNo" value="${esc(lookDuty)}" placeholder="e.g. TD5028 or 5028" autocapitalize="characters"
       autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></div>
@@ -1198,12 +1233,13 @@ function show(name){
   later = false;
   store.set('fivelink-tab', tab);
   ['duty','team','code','info'].forEach(n => $('view-'+n).hidden = n !== tab);
+  document.body.classList.toggle('onduty', tab === 'duty');
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   window.scrollTo(0,0);
   paint();
   if (tab === 'duty' && listMode && R) toToday();
   if (tab === 'info' && infoPage === 'jobs') loadJobs();
-  if (tab === 'info')loadEvents();
+  if (tab === 'info' || tab === 'duty') loadEvents();
 }
 
 document.querySelector('.tabs').addEventListener('click', e => {
