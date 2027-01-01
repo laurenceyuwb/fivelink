@@ -4,7 +4,7 @@
    "log" (the Log rules and "Roster Duty" is only a view of it). Line starts and the base roster are
    in the private sheet, tabs "Lines" and "Base": nothing about them is in this code. */
 const LOG = 'Log';
-const LOG_COLS = ['Date', 'Driver', 'Roster', 'Line', 'Duty', 'Paid', 'Base Duty', 'Base Paid', 'Baseline version', 'Set By', 'Set At'];
+const LOG_COLS = ['Date', 'Driver', 'Roster', 'Line', 'Duty', 'Paid', 'Base Duty', 'Base Paid', 'Baseline version', 'Set By', 'Set At', 'OT'];
 const source_ = () => PropertiesService.getScriptProperties().getProperty('source') || 'tables';
 const stamp_ = () => Utilities.formatDate(new Date(), 'Europe/London', 'yyyy-MM-dd HH:mm');
 const byPerson_ = by => drivers_().indexOf(by) >= 0;
@@ -72,6 +72,7 @@ function logRefresh_(cards) {
     const now = payTable_(cards);
     if (JSON.stringify(now) !== JSON.stringify(pay)) cachePut_(ss, 'pay', pay = now);
   }
+  otColumn_(tab);
   let log = logRows_(tab);
   const plan = plan_(ss), ruled = source_() === 'log';
   const added = plan.lines.map(x => x.driver).filter((d, i, all) => /^[A-Z]{2,3}$/.test(d) && all.indexOf(d) === i);
@@ -83,7 +84,7 @@ function logRefresh_(cards) {
   const add = (date, who, duty) => {
     if (date + '|' + who in log.at) return;
     const by = marks[date + '|' + who] || (date <= final ? 'muse' : 'base');
-    extra.push([date, who, '', '', duty, '', '', '', '', by, '']);
+    extra.push([date, who, '', '', duty, '', '', '', '', by, '', '']);
   };
   if (ruled) {
     /* every date for everyone; a year more once less than 90 days are left */
@@ -124,8 +125,27 @@ function logRefresh_(cards) {
   }
   if (source_() === 'log') viewRefresh_(t, log);
   else mirror_(t, marks, pay);
+  otRefresh_(tab, log);
   unknown_(log, open);
   return {added: extra.length, rows: log.rows.length};
+}
+/* "OT" (last column): y = an overtime day. Only the owner has a tick to copy so far, from My Roster. */
+function otColumn_(tab) {
+  const n = LOG_COLS.length;
+  if (tab.getMaxColumns() < n) tab.insertColumnsAfter(tab.getMaxColumns(), n - tab.getMaxColumns());
+  if (String(tab.getRange(1, n).getValue()) !== 'OT') tab.getRange(1, n).setValue('OT').setFontWeight('bold');
+}
+function otRefresh_(tab, log) {
+  const m = mine_(), c = LOG_COLS.indexOf('OT');
+  if (!log.rows.length) return;
+  const ticks = m.tab.getRange(2, m.col.OT, m.dates.length, 1).getDisplayValues(), at = {};
+  m.dates.forEach((d, i) => { if (d) at[d] = ticks[i][0].trim().toLowerCase() === 'y' ? 'y' : ''; });
+  let changed = false;
+  log.rows.forEach(r => {
+    if (r[1] !== OWNER || !(r[0] in at) || r[c] === at[r[0]]) return;
+    r[c] = at[r[0]]; changed = true;
+  });
+  if (changed) tab.getRange(2, c + 1, log.rows.length, 1).setNumberFormat('@').setValues(log.rows.map(r => [r[c]]));
 }
 /* Parallel run: what a person set in the old tables goes into the Log too. */
 function mirror_(t, marks, pay) {
