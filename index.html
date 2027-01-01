@@ -646,6 +646,9 @@ header .ibtn{font-size:14px}
 #view-info>.dbar:first-child .dmode:first-child button{font-size:clamp(12px,3.6vw,14px);min-height:42px}
 #view-info .mpick{margin:12px 0 0;background:var(--card)}
 #view-info .mpick button{min-height:46px;padding:0 2px;font-size:13px;line-height:1.2}
+/* the five Info sub-tabs share the row equally */
+#view-info>.dbar:first-child .dmode:first-child{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+#view-info>.dbar:first-child .dmode:first-child button{padding:0;font-size:clamp(11px,3.4vw,13.5px);min-height:46px;line-height:1.2}
 
 </style>
 </head>
@@ -2917,8 +2920,8 @@ function pinched(e){
 ['touchend','touchcancel'].forEach(n => $('view-info').addEventListener(n, () => { pinch = null; }));
 function infoView(){
   if (infoPage === 'maps' || infoPage === 'net') infoPage = 'map';          // the two map tabs became one
-  const tabs = [['events','Events'],['contacts','Contacts'],['codes','Codes'],['map','Map'],['jobs','Jobs']];
-  const bar = `<div class="dbar"><div class="dmode">${tabs.map(([k,l]) => `<button type="button" data-info="${k}" class="${infoPage===k?'on':''}">${l}</button>`).join('')}</div></div>`;
+  const tabs = [['events','Events'],['contacts','Contacts'],['codes','Amenities Code'],['map','Map'],['jobs','Jobs']];
+  const bar = `<div class="dbar"><div class="dmode">${tabs.map(([k,l]) => `<button type="button" data-info="${k}" class="${infoPage===k?'on':''}">${l.replace(/ /g,'<br>')}</button>`).join('')}</div></div>`;
   if (infoPage === 'events') return bar + eventList();
   if (infoPage === 'jobs') return bar + jobsView();          // public: no login needed
   if (infoPage === 'map') return bar + mapView();
