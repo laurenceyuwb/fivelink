@@ -325,6 +325,26 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mdline b{display:block;font-size:16px;line-height:21px}
 .mdline small{display:block;font-size:13px;font-weight:700;color:var(--mute)}
 .mdline .meal time,.mdline .meal b{color:var(--goldink)}
+.mdmoves{display:flex;gap:6px;margin-top:4px}
+.mdmove{border:1.5px solid var(--gold);color:var(--goldink);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;text-transform:uppercase}
+.mdmove.park{border-color:var(--park);color:var(--park)}
+:root{--park:#2f7fd6}
+/* the card's day: halves boxed (the box takes up its own border and padding, so the times stay in line) */
+.mdline.legs li.mdhalf{display:block;min-height:0;margin:0 -8px 12px;border:2px solid var(--gold);border-radius:14px;padding:8px 6px 0}
+.mdline.legs li.mdhalf:before,.mdline.legs li.mdhalf:after{display:none}
+.mdline.legs ol{list-style:none;margin:0;padding:0}
+.mdhalfhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.mdhalfhead b{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--goldink)}
+.mdhalfhead span{font-size:12px;font-weight:800;color:var(--mute)}
+.mdline.legs .mdhalf li:last-child{display:flex;padding-bottom:10px}
+.mdline.legs .mdhalf li:last-child:before{display:none}
+.mdline.legs li.drv:before{background:var(--gold)}
+.mdline.legs li.ride:before{background:repeating-linear-gradient(var(--mute) 0 5px,transparent 5px 9px)}
+.mdline.legs li.ride:after{border-color:var(--mute)}
+.mdline.legs li.ride b,.mdline.legs li.ride time{color:var(--mute)}
+.mdline.legs li.park b,.mdline.legs li.park time{color:var(--park)}
+.mdline.legs li.park:after{border-color:var(--park);background:var(--park)}
+#view-duty .mdline .dcset.park,#view-info .mdline .dcset.park{background:var(--park);border-color:var(--park);color:#fff}
 .cardsets{margin:10px 0 0}
 .cardbar{display:flex;gap:6px;margin:10px 0 0}
 .cardbar input{flex:1;min-width:0;min-height:42px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:0 12px;font-size:16px;font-weight:800}

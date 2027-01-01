@@ -12,7 +12,7 @@ const CARD_COLS = ['Sign On', 'Sign Off', 'Paid Time', '1st Set', 'MB Location',
   'Driving %', 'Type', 'FHNDT', 'SHNDT', 'FHDT', 'SHDT', 'TDT', 'TNDT'];
 /* where each part of a duty starts and ends: only the card tables made from the PDF have these */
 const PLACE_COLS = ['Sign On At', '1H Start At', '1H Take Over Time', '1H Take Over At', '1H Finish At',
-  'MB Finish Time', 'MB Finish At', '2H Start At', '2H Hand Over Time', '2H Hand Over At', '2H Finish At'];
+  'MB Finish Time', 'MB Finish At', '2H Start At', '2H Hand Over Time', '2H Hand Over At', '2H Finish At', 'Legs'];
 const DATA_TABS = {
   Contacts: ['name', 'number'],
   Codes: ['area', 'place', 'code', 'note'],

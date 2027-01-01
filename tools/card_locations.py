@@ -144,6 +144,68 @@ def locate(pages, geo, row, codes, unknown):
     return out, '; '.join(bad)
 
 
+def legs(pages, geo, codes, unknown):
+    """The whole day of one card in order, exactly as printed:
+      ["ride", time, place, time, place]      travelling as a passenger
+      ["drive", set, time, place, time, place, relieve, relieved by, out gate, in gate]
+      ["break"]                               the meal break
+    "out gate" is filled when the tram is taken out of a depot, "in gate" when it is parked."""
+    L = P.card_lines(pages, geo)
+    out, seg, relief, ride = [], None, None, None
+
+    def close():
+        nonlocal seg
+        if seg and seg['stops']:
+            stops = seg['stops']                       # (time, printed name)
+            kinds = [P._depot_of(name)[0] for _, name in stops]
+            gate = lambda i: f"{re.sub(r'^(Queens Road Depot|Trafford) ', '', stops[i][1])} {stops[i][0]}"
+            out_gate = gate(1) if kinds[:2] == ['depot', 'gate'] else ''
+            in_gate = gate(-2) if kinds[-2:] == ['gate', 'depot'] else ''
+            who, t1, p1 = seg['relief'] or ('', stops[0][0], place(stops[0][1], codes, unknown))
+            out.append(['drive', seg['set'], t1, p1, stops[-1][0], place(stops[-1][1], codes, unknown),
+                        who, seg['by'], out_gate, in_gate])
+        seg = None
+
+    for i, line in enumerate(L):
+        text, time = line['text'], line['time']
+        if 'Travel Passenger between' in text:
+            close()
+            ride = []
+        elif P.RE_RELIEVE.match(text):
+            close()
+            who = P.RE_DUTY.search(text)
+            m = P.RE_AT_TIME.search(text)
+            nxt = L[i + 1]['text'] if i + 1 < len(L) else ''
+            relief = (who.group(0) if who else '', hhmm(m.group(1)) if m else '',
+                      place(nxt[3:], codes, unknown) if nxt.lower().startswith('at ') else '')
+        elif P.RE_SET.search(text):
+            close()
+            seg = {'set': P.RE_SET.search(text).group(1), 'relief': relief, 'stops': [], 'by': ''}
+            relief = None
+        elif 'MEAL BREAK' in text:
+            close()
+            out.append(['break'])
+        elif text.startswith('LN - RC') and seg is None and ride is None:
+            seg = {'set': '', 'relief': relief, 'stops': [], 'by': ''}   # same set again: no "Set No." line
+            relief = None
+        elif seg and not seg['set'] and re.search(r' - \d+[A-Z][A-Za-z]$', text):
+            seg['set'] = re.search(r'(\d+)[A-Z][A-Za-z]$', text).group(1)
+        elif seg and ('Relieved by' in text or re.match(r'\(Duty ', text)):
+            who = P.RE_DUTY.search(text)
+            seg['by'] = who.group(0) if who else ''
+        elif time:
+            name = re.sub(r'\s*\d{4}$', '', text).strip()
+            if ride is not None:
+                ride.append((time, place(name, codes, unknown)))
+                if len(ride) == 2:
+                    out.append(['ride', *ride[0], *ride[1]])
+                    ride = None
+            elif seg and (not seg['stops'] or seg['stops'][-1] != (time, name)):
+                seg['stops'].append((time, name))
+    close()
+    return out
+
+
 def read_cards(pdf):
     geo = P.detect_geometry(pdf)
     cards = {}

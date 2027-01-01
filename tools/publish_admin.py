@@ -54,7 +54,7 @@ CARD_ORDER = ['Duty', 'Type', 'Sign On', 'Sign On At', '1st Set', 'First Half St
               '1H Take Over Time', '1H Take Over At', 'First Half Finish', '1H Finish At', 'MB Location',
               'MB Finish Time', 'MB Finish At', '2nd Set', 'Second Half Start', '2H Start At',
               '2H Hand Over Time', '2H Hand Over At', 'Second Half Finish', '2H Finish At', 'Sign Off',
-              'Paid Time', 'FHNDT', 'SHNDT', 'FHDT', 'SHDT', 'TDT', 'TNDT', 'Driving %']
+              'Paid Time', 'FHNDT', 'SHNDT', 'FHDT', 'SHDT', 'TDT', 'TNDT', 'Driving %', 'Legs']
 
 
 def cards(pdfs, dry):
@@ -68,11 +68,15 @@ def cards(pdfs, dry):
         if unknown or checks:
             raise SystemExit(f"{pdf}: not sent - unknown stations {sorted(unknown)}, {len(checks)} cards to check")
         at = {r[C.HEAD.index("Duty")]: dict(zip(C.HEAD, r)) for r in places}
-        rows = []
+        geo, pages = C.read_cards(pdf)
+        codes, rows = C.station_codes(), []
         for values in summary:
             one = {**at[values[0]], **dict(zip(C.P.HEADERS, values))}
+            one["Legs"] = json.dumps(C.legs(pages[values[0]], geo, codes, unknown), separators=(",", ":"))
             rows.append(["" if one[h] is None else f"{one[h]:g}" if h == "Driving %" else str(one[h])
                          for h in CARD_ORDER])
+        if unknown:
+            raise SystemExit(f"{pdf}: not sent - unknown stations {sorted(unknown)}")
         sent = f"{len(rows)} cards" if dry else call("cards", name=f"Cards {day}", head=CARD_ORDER, rows=rows,
                                                      **{"from": f"{day[:4]}-{day[4:6]}-{day[6:]}"})
         out.append(f"Cards {day}: {sent}")

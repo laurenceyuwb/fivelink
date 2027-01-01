@@ -560,6 +560,26 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mdline b{display:block;font-size:16px;line-height:21px}
 .mdline small{display:block;font-size:13px;font-weight:700;color:var(--mute)}
 .mdline .meal time,.mdline .meal b{color:var(--goldink)}
+.mdmoves{display:flex;gap:6px;margin-top:4px}
+.mdmove{border:1.5px solid var(--gold);color:var(--goldink);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;text-transform:uppercase}
+.mdmove.park{border-color:var(--park);color:var(--park)}
+:root{--park:#2f7fd6}
+/* the card's day: halves boxed (the box takes up its own border and padding, so the times stay in line) */
+.mdline.legs li.mdhalf{display:block;min-height:0;margin:0 -8px 12px;border:2px solid var(--gold);border-radius:14px;padding:8px 6px 0}
+.mdline.legs li.mdhalf:before,.mdline.legs li.mdhalf:after{display:none}
+.mdline.legs ol{list-style:none;margin:0;padding:0}
+.mdhalfhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.mdhalfhead b{font-size:12px;letter-spacing:1.5px;text-transform:uppercase;color:var(--goldink)}
+.mdhalfhead span{font-size:12px;font-weight:800;color:var(--mute)}
+.mdline.legs .mdhalf li:last-child{display:flex;padding-bottom:10px}
+.mdline.legs .mdhalf li:last-child:before{display:none}
+.mdline.legs li.drv:before{background:var(--gold)}
+.mdline.legs li.ride:before{background:repeating-linear-gradient(var(--mute) 0 5px,transparent 5px 9px)}
+.mdline.legs li.ride:after{border-color:var(--mute)}
+.mdline.legs li.ride b,.mdline.legs li.ride time{color:var(--mute)}
+.mdline.legs li.park b,.mdline.legs li.park time{color:var(--park)}
+.mdline.legs li.park:after{border-color:var(--park);background:var(--park)}
+#view-duty .mdline .dcset.park,#view-info .mdline .dcset.park{background:var(--park);border-color:var(--park);color:#fff}
 .cardsets{margin:10px 0 0}
 .cardbar{display:flex;gap:6px;margin:10px 0 0}
 .cardbar input{flex:1;min-width:0;min-height:42px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:0 12px;font-size:16px;font-weight:800}
@@ -2337,7 +2357,10 @@ async function unlock(password, typed){
 const pack = (v, src, printed, warn) => ({on:v[0], off:v[1], paid:v[2], set1:v[3], mbLoc:v[4], set2:v[5],
   h1s:v[6], h1f:v[7], h2s:v[8], h2f:v[9], drive:v[10], type:v[11], dt:v[16], ndt:v[17],
   at: v[19] ? {s1:v[19], takeT:v[20], takeAt:v[21], end1:v[22], mbT:v[23], mbAt:v[24], s2:v[25], handT:v[26], handAt:v[27], end2:v[28]} : null,
-  src, printed, warn});
+  legs: parseLegs(v[29]), src, printed, warn});
+function parseLegs(text){
+  try{ const l = JSON.parse(text); return Array.isArray(l) && l.some(x => x[0] === 'drive') ? l : null; }catch(e){ return null; }
+}
 /* Same rule as columns C–J of the roster sheet. */
 function card(date, duty){
   const m = /^(TD|QR)(\d{4})$/.exec(duty);
@@ -2633,8 +2656,14 @@ function dutyCard(i, own, date){
   const legs = d && (d.h1s || d.h1f || d.h2s || d.h2f);
   const big = (label, v) => `<div><span>${label}</span><b>${esc(v||'—')}</b></div>`;
   const name = d && !legs ? i.code.split('_')[0] : i.code;
+  /* the card's own order of events is a preview for the owner until they say it may go to everyone */
+  const day_ = d && d.legs && isOwner() ? d.legs : null;
+  const drives = day_ ? day_.filter(x => x[0] === 'drive') : [];
+  const outs = drives.filter(x => x[8]).length, ins = drives.filter(x => x[9]).length;
+  const moves = (outs ? `<span class="mdmove">Tram out ×${outs}</span>` : '') + (ins ? `<span class="mdmove park">Park ×${ins}</span>` : '');
   const hero = `<div class="mdcard mdhero">
     <div class="mdtop"><div class="mdno${i.kind==='off'?' off':''}">${esc(name)}</div>${own ? editPen(lookDate) + cmpBtn() : ''}${soon}</div>
+    ${moves ? `<div class="mdmoves">${moves}</div>` : ''}
     ${special?'<span class="chip">Special card</span>':''}
     ${i.kind==='off' ? '<div class="mdoff">Off</div>' : ''}${i.note ? `<div class="mdnote">${esc(i.note)}</div>` : ''}
     ${d ? `<div class="mdtimes">${big('Sign on',d.on)}<i><svg viewBox="0 0 46 32" aria-hidden="true"><path d="M4 16h36M27 4l13 12-13 12"/></svg></i>${big('Sign off',d.off)}</div>` : ''}
@@ -2646,7 +2675,8 @@ function dutyCard(i, own, date){
   const set = v => v ? `<div class="dcset"><small>SET</small>${esc(v)}</div>` : '';
   const half = (title, no, from, to) => !from && !to ? '' : step(from, title, `Until ${esc(to||'—')}`, set(no));
   let timeline = '';
-  if (legs){
+  if (day_) timeline = legLine();
+  else if (legs){
     let meal = '';
     if (d.h1f && d.h2s){
       const a = after(d.h1f), b = after(d.h2s);
@@ -2658,6 +2688,42 @@ function dutyCard(i, own, date){
     timeline = `<ol class="mdcard mdline">${step(d.on, 'Sign on', depotName)}${
       half(d.h1f && d.h2s ? 'First half' : 'Driving', d.set1, d.h1s, d.h1f)}${meal}${
       half('Second half', d.set2, d.h2s, d.h2f)}${step(d.off, 'Sign off', '')}</ol>`;
+  }
+  /* The card's own order of events. Each half is boxed, from taking the tram over to leaving it;
+     rides as a passenger and the break sit between the boxes. */
+  function legLine(){
+    const depotName = DEPOT_OF[i.code.slice(0,2)] || '';
+    const node = (time, title, subs, side, cls) => step(time, title, subs.filter(Boolean).map(esc).join('<br>'), side, cls);
+    const at = d.legs.findIndex(x => x[0] === 'break'), cut = at < 0 ? d.legs.length : at;
+    const ride = x => node(x[1], 'Travel as passenger', [`${placeName(x[2])} → ${placeName(x[4])} ${x[3]}`], '', 'ride');
+    const drive = x => {
+      const [, no, t1, p1, t2, p2, from, to, out, into] = x;
+      return node(t1, out ? 'Take tram out' : 'Take over',
+          [placeName(p1), from && `Relieve ${from}`, out && `Leave by ${out}`], set(no), 'drv')
+        + node(t2, into ? 'Park tram' : 'Hand over', [placeName(p2), to && `Relieved by ${to}`, into && `In by ${into}`],
+          into ? '<div class="dcset park"><small>PARK</small>P</div>' : '', into ? 'park' : '');
+    };
+    const half = (items, word) => {
+      const first = items.findIndex(x => x[0] === 'drive');
+      if (first < 0) return items.map(ride).join('');
+      const last = items.length - 1 - items.slice().reverse().findIndex(x => x[0] === 'drive');
+      const driven = items.filter(x => x[0] === 'drive').reduce((n, x) => n + (mins(x[4]) - mins(x[2]) + 1440) % 1440, 0);
+      return items.slice(0, first).map(ride).join('')
+        + `<li class="mdhalf"><div class="mdhalfhead"><b>${word}</b><span>Driving ${hm(driven)}</span></div><ol>${
+          items.slice(first, last + 1).map(x => x[0] === 'drive' ? drive(x) : ride(x)).join('')}</ol></li>`
+        + items.slice(last + 1).map(ride).join('');
+    };
+    const before = d.legs.slice(0, cut), behind = d.legs.slice(cut + 1);
+    const left = before.filter(x => x[0] === 'drive').pop(), back = behind.find(x => x[0] === 'drive');
+    let meal = '';
+    if (left && back){
+      const a = after(left[4]), b = after(back[2]);
+      const side = a!==null && b!==null && b>a
+        ? `<div class="dcset brk${breakState(clock(a), clock(b))}" data-s="${clock(a)}" data-e="${clock(b)}">${breakFace(clock(a), clock(b))}</div>` : '';
+      meal = node(left[4], 'Meal break', [], side, 'meal');
+    }
+    return `<ol class="mdcard mdline legs">${node(d.on, 'Sign on', [depotName])}${half(before, left && back ? '1st half' : 'Driving')}${meal}${
+      half(behind, '2nd half')}${node(d.off, 'Sign off', [depotName])}</ol>`;
   }
   const pc = parseFloat(d.drive);
   const figure = (k,v) => `<div><span>${k}</span><b>${esc(v||'—')}</b></div>`;
