@@ -513,30 +513,55 @@ function versus(mine, other){
   const a = mine.d, b = other.d;
   if (!a || !b) return `${a ? '' : `<div class="dwarn">You have no duty times on this day (${esc(mine.code)}), so there is nothing to compare with.</div>`}
     <div class="cmpcard">${dutyCard(other)}</div>`;
-  const gap = (k, clock) => {
-    const x = mins(a[k]), y = mins(b[k]);
-    if (x===null || y===null) return '';
+  const meal = d => d.h1f && d.h2s ? (mins(d.h2s) - mins(d.h1f) + 1440) % 1440 : null;
+  /* One box a figure, theirs against mine. `good` is which way is welcome: less paid time (less work), a longer
+     meal break, less driving. Sign on and off carry no colour. */
+  const box = (label, x, y, words, good, clock) => {
+    if (x === null || y === null) return `<div><small>${label}</small><b>—</b><span></span></div>`;
     let n = y - x;
     if (clock) n = ((n + 2160) % 1440) - 720;          // nearest way round midnight
-    const word = !n ? 'same' : clock ? (n<0?'earlier':'later') : (n<0?'less':'more');
-    return `<em class="${k==='paid' && n ? (n>0?'up':'down') : ''}">${n?hm(Math.abs(n))+' ':''}${word}</em>`;
+    const mark = !n || !good ? '' : (n > 0) === (good > 0) ? 'good' : 'bad';
+    return `<div class="${mark}"><small>${label}</small><b>${n && !clock ? (n>0?'+':'−') : ''}${hm(Math.abs(n)).replace(/^0/,'')}</b><span>${n ? words[n>0?1:0] : 'same'}</span></div>`;
   };
-  const both = (label, f, note) => {
+  const grid = `<div class="g5">${box('ON', mins(a.on), mins(b.on), ['earlier','later'], 0, true)}${
+    box('OFF', mins(a.off), mins(b.off), ['earlier','later'], 0, true)}${
+    box('PAID', mins(a.paid), mins(b.paid), ['less','more'], -1)}${
+    box('MB TIME', meal(a), meal(b), ['shorter','longer'], 1)}${
+    box('DRIVING', mins(a.dt), mins(b.dt), ['less','more'], -1)}</div>`;
+  const row = (label, f) => {
     const x = f(a), y = f(b);
-    if (!x && !y) return '';
-    return `<div class="cr"><label>${label}${note?` · ${note}`:''}</label><b>${esc(x||'—')}</b><b>${esc(y||'—')}</b></div>`;
+    return x || y ? `<div class="cr"><label>${label}</label><b>${esc(x||'—')}</b><b>${esc(y||'—')}</b></div>` : '';
   };
-  const meal = d => { const n = d.h1f && d.h2s ? (mins(d.h2s) - mins(d.h1f) + 1440) % 1440 : null;
-    return n === null ? '' : `${hm(n)}${d.mbLoc ? ` ${d.mbLoc}` : ''}`; };
   const half = (s, f) => d => d[s] && d[f] ? `${d[s]}–${d[f]}` : '';
-  return `<div class="cmp">
-    <div class="ch"><div><small>MINE</small><b>${esc(dutyName(mine))}</b></div><div><small>THEIRS</small><b class="w">${esc(dutyName(other))}</b></div></div>
-    ${both('Sign on', d => d.on, gap('on', true))}${both('Sign off', d => d.off, gap('off', true))}${
-    both('Paid', d => d.paid, gap('paid'))}${both('1st half', half('h1s','h1f'))}${both('Meal break', meal)}${
-    both('2nd half', half('h2s','h2f'))}${both('Sets', d => [d.set1, d.set2].filter(Boolean).join(' / '))}${
-    both('Driving', d => d.dt, gap('dt'))}${both('Non-driving', d => d.ndt, gap('ndt'))}${both('Driving %', d => d.drive)}
-  </div>${restAround(a, b)}
-  <details class="cmpcard"><summary>${esc(dutyName(other))} duty card</summary>${dutyCard(other)}</details>`;
+  return `${grid}${swapChart(mine, other)}
+  <details class="cmpmore"><summary>More details</summary>
+    <div class="cmp">${row('1st half', half('h1s','h1f'))}${row('Meal break', d => { const n = meal(d); return n === null ? '' : `${hm(n)}${d.mbLoc ? ` ${d.mbLoc}` : ''}`; })}${
+      row('2nd half', half('h2s','h2f'))}${row('Driving', d => d.dt)}${row('Non-driving', d => d.ndt)}${row('Driving %', d => d.drive)}</div>
+    ${restAround(a, b)}
+    <details class="cmpcard"><summary>${esc(dutyName(other))} duty card</summary>${dutyCard(other)}</details>
+  </details>`;
+}
+/* Both duties on one clock, mine above theirs, each with its sets and paid time. */
+function swapChart(mine, other){
+  const span = d => { const a = mins(d.on); return a === null ? null : [a, after(d.off, a + 1)]; };
+  const both = [mine, other].map(i => ({i, t:span(i.d)}));
+  const timed = both.filter(x => x.t && x.t[1] !== null);
+  if (!timed.length) return '';
+  const lo = Math.floor(Math.min(...timed.map(x => x.t[0]))/180)*180, hi = Math.ceil(Math.max(...timed.map(x => x.t[1]))/180)*180;
+  const at = m => ((m - lo) / (hi - lo) * 100).toFixed(2);
+  const uh = [360, 1320, 1800].filter(m => m >= lo && m <= hi);         // 06:00 and 22:00, as on the other charts
+  const marks = [];
+  for (let m = lo; m <= hi; m += 180) if (!uh.some(u => Math.abs(u - m) < 120 && u !== m)) marks.push([m, '']);
+  uh.forEach(u => { const k = marks.findIndex(x => x[0] === u); if (k < 0) marks.push([u, 'uh']); else marks[k][1] = 'uh'; });
+  const hours = marks.map(([m, c]) => `<span class="${c}" style="left:${at(m)}%;transform:translateX(-${at(m)}%)">${clock(m).slice(0,2)}</span>`).join('');
+  const line = ({i, t}, who, theirs) => {
+    const d = i.d, sets = [d.set1, d.set2].filter(Boolean).map(x => `<span>Set ${esc(x)}</span>`).join('');
+    const bar = t && t[1] !== null ? `<div class="sct">${uh.map(u => `<i class="uhl" style="left:${at(u)}%"></i>`).join('')
+      }<div class="scb${theirs?' theirs':''}" style="left:${at(t[0])}%;width:${(at(t[1]) - at(t[0])).toFixed(2)}%">${sets}</div></div>
+      <div class="sce" style="margin-left:min(${at(t[0])}%, 100% - 96px);width:max(${(at(t[1]) - at(t[0])).toFixed(2)}%, 96px)"><b>${esc(d.on)}</b><b>${esc(d.off)}</b></div>` : '';
+    return `<div class="scl"><div class="sch"><small>${who}</small><b>${esc(dutyName(i))}</b><em>Paid <b>${esc(d.paid||'—')}</b></em></div>${bar}</div>`;
+  };
+  return `<div class="schart"><div class="schrs">${hours}</div>${line(both[0], 'MINE', false)}${line(both[1], 'THEIRS', true)}</div>`;
 }
 /* Time off between this duty and the ones I hold the night before and the morning after. */
 function restAround(a, b){

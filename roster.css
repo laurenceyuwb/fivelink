@@ -511,3 +511,33 @@ header .ibtn{font-size:14px}
 .cmptop{background:var(--bg);margin:0 -14px;padding:4px 14px 2px}
 @media (min-height:700px){.cmptop{position:sticky;top:var(--hdr,64px);z-index:15}}
 .restwarn{color:var(--red);font-weight:900;font-size:15px;line-height:1.35;margin:4px 2px 8px}
+/* Compare: five figures (a green or red border says which way), then both duties on one clock */
+.g5{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px;margin:10px 0}
+.g5>div{background:var(--card);border:2px solid var(--line);border-radius:13px;text-align:center;padding:8px 0;min-width:0}
+.g5 small{display:block;font-size:10px;font-weight:900;color:var(--mute);letter-spacing:.04em;white-space:nowrap}
+.g5 b{display:block;font-size:clamp(14px,4.4vw,19px);font-weight:900;margin:4px 0;white-space:nowrap}
+.g5 span{display:block;font-size:11px;font-weight:800;line-height:14px;min-height:14px}
+.g5>.good{border-color:#16a34a}
+.g5>.bad{border-color:var(--red)}
+.schart{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:8px 12px 10px;margin:10px 0}
+.schrs{position:relative;height:14px;font:600 10px ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--mute)}
+.schrs span{position:absolute}
+.schrs span.uh{color:#7c3aed;font-weight:900}
+:root[data-theme="dark"] .schrs span.uh{color:#b79cff}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .schrs span.uh{color:#b79cff}}
+.scl{margin-top:10px}
+.sch{display:flex;align-items:baseline;gap:8px}
+.sch small{font-size:10px;font-weight:900;color:var(--mute);letter-spacing:.08em}
+.sch>b{font-size:18px}
+.sch em{margin-left:auto;font-style:normal;font-size:12px;font-weight:800;color:var(--mute)}
+.sch em b{font-size:20px;color:var(--ink)}
+.sct{position:relative;height:36px;margin:5px 0 3px}
+.sct .uhl{top:-3px;bottom:-3px}
+.scb{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:space-around;border-radius:10px;background:color-mix(in srgb,var(--ink) 20%,var(--card));font-size:clamp(10px,3vw,12.5px);font-weight:900;white-space:nowrap;overflow:hidden}
+.scb.theirs{background:linear-gradient(90deg,#f2bd4b,#e0992a);color:#111}
+.scb span{position:relative;z-index:3}
+.sce{display:flex;justify-content:space-between;font-size:15px;font-weight:900}
+.cmpmore>summary{display:block;list-style:none;text-align:center;border:1.5px solid var(--line);border-radius:12px;background:var(--card);font-weight:900;padding:11px;margin:10px 0;cursor:pointer}
+.cmpmore>summary::-webkit-details-marker{display:none}
+.cmpmore>summary::before{content:'▾ '}
+.cmpmore[open]>summary::before{content:'▴ '}
