@@ -344,7 +344,7 @@ function dutyCard(i, own){
     ${special?'<span class="chip">Special card</span>':''}
     ${i.kind==='off' ? '<div class="mdoff">Off</div>' : ''}${i.note ? `<div class="mdnote">${esc(i.note)}</div>` : ''}
     ${d ? `<div class="mdtimes">${big('Sign on',d.on)}<i><svg viewBox="0 0 46 32" aria-hidden="true"><path d="M4 16h36M27 4l13 12-13 12"/></svg></i>${big('Sign off',d.off)}</div>` : ''}
-    ${d && !legs && d.paid ? `<div class="mdnote">Paid ${esc(d.paid)}</div>` : ''}
+    ${d && d.paid ? `<div class="mdpaid">Paid ${esc(d.paid)}</div>` : ''}
     ${d && d.warn ? `<div class="dwarn">${esc(d.warn)}</div>` : ''}</div>`;
   if (!d) return hero;
   const step = (time, title, sub, side, cls) => `<li class="${cls||''}${side?' has':''}"><time>${esc(time||'—')}</time>
@@ -797,7 +797,8 @@ function codeList(){
 }
 /* ---------------------------------------------------------------- depot maps */
 let maps = null, mapsNote = '', mapsBusy = false;
-let depot = store.get('fivelink-depot') === 'TF' ? 'TF' : 'Q', zoom = innerWidth < 600 ? 2.2 : 1;
+/* which of the three maps: Queens Road, Trafford or the network */
+let depot = ['Q','TF'].includes(store.get('fivelink-depot')) ? store.get('fivelink-depot') : 'net', zoom = innerWidth < 600 ? 2.2 : 1;
 /* The maps are a big file of their own: fetched when first wanted, then kept on the phone. */
 async function loadMaps(){
   if (mapsBusy || !pass) return;
@@ -814,28 +815,28 @@ async function loadMaps(){
   mapsBusy = false;
 }
 function paintMaps(){
-  if (tab !== 'info' || infoPage !== 'maps') return;
+  if (tab !== 'info' || infoPage !== 'map' || depot === 'net') return;
   const box = document.querySelector('#view-info .mapbox'); if (box) box.remove();
   paint();
 }
-const DEPOTS = {Q:'Queens Road Depot', TF:'Trafford Depot'};
+const MAPS = {Q:'Queens Road Depot', TF:'Trafford Depot', net:'Metrolink Map'};
 function depotSvg(){
   if (depot === 'TF') return {w:2800, h:1450, box:'250 600 2800 1450', body:maps.TF.svg};
   return {w:maps.qw, h:maps.qh, box:`0 0 ${maps.qw} ${maps.qh}`, body:maps.QR};
 }
-function mapsView(){
-  if (!maps || !maps.QR) return `<div class="dsum">${esc(mapsNote || 'Loading the maps…')}</div>`;
-  const m = depotSvg();
-  return `<div class="mapbox" data-d="${depot}">
-    <div class="dmode">${Object.entries(DEPOTS).map(([k,l]) => `<button type="button" data-depot="${k}" class="${depot===k?'on':''}">${l}</button>`).join('')}</div>
-    <div class="mzoom"><button type="button" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" data-zoom="1" aria-label="Zoom in">+</button></div>
-    <div class="mwrap"><svg class="msvg" viewBox="${m.box}" data-w="${m.w}" data-h="${m.h}" xmlns="http://www.w3.org/2000/svg">${m.body}</svg></div></div>`;
-}
-/* TfGM's published network map (public, so no login; kept for offline use by the service worker). */
-function netView(){
-  return `<div class="mapbox" data-d="net">
-    <div class="mzoom"><button type="button" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" data-zoom="1" aria-label="Zoom in">+</button><span class="dsum">© TfGM · September 2026</span></div>
+/* One Map page, three maps. The depot plans are private; TfGM's network map is public (and kept
+   for offline use by the service worker). */
+function mapView(){
+  const pick = `<div class="dmode mpick">${Object.entries(MAPS).map(([k,l]) => `<button type="button" data-depot="${k}" class="${depot===k?'on':''}">${l.replace(/ (?=\S+$)/,'<br>')}</button>`).join('')}</div>`;
+  const zooms = note => `<div class="mzoom"><button type="button" data-zoom="-1" aria-label="Zoom out">−</button><button type="button" data-zoom="1" aria-label="Zoom in">+</button>${note}</div>`;
+  if (depot === 'net') return `${pick}<div class="mapbox" data-d="net">${zooms('<span class="dsum">© TfGM · September 2026</span>')}
     <div class="mwrap"><img class="msvg" src="metrolink-map.svg" alt="Metrolink network map" data-w="6250" data-h="4442"></div></div>`;
+  if (!R) return pick + lockView();
+  loadMaps();
+  if (!maps || !maps.QR) return `${pick}<div class="dsum">${esc(mapsNote || 'Loading the maps…')}</div>`;
+  const m = depotSvg();
+  return `${pick}<div class="mapbox" data-d="${depot}">${zooms('')}
+    <div class="mwrap"><svg class="msvg" viewBox="${m.box}" data-w="${m.w}" data-h="${m.h}" xmlns="http://www.w3.org/2000/svg">${m.body}</svg></div></div>`;
 }
 function fitMap(){
   const wrap = document.querySelector('#view-info .mwrap'); if (!wrap || !wrap.clientWidth) return;
@@ -866,13 +867,13 @@ function pinched(e){
 ['touchstart','touchmove'].forEach(n => $('view-info').addEventListener(n, pinched, {passive:false}));
 ['touchend','touchcancel'].forEach(n => $('view-info').addEventListener(n, () => { pinch = null; }));
 function infoView(){
-  const tabs = [['events','Key Events'],['contacts','Contacts'],['codes','Access Codes'],['maps','Depot Map'],['net','Metrolink Map'],['jobs','Jobs']];
-  const bar = `<div class="dbar"><div class="dmode">${tabs.map(([k,l]) => `<button type="button" data-info="${k}" class="${infoPage===k?'on':''}">${l.replace(/ /g,'<br>')}</button>`).join('')}</div></div>`;
+  if (infoPage === 'maps' || infoPage === 'net') infoPage = 'map';          // the two map tabs became one
+  const tabs = [['events','Events'],['contacts','Contacts'],['codes','Codes'],['map','Map'],['jobs','Jobs']];
+  const bar = `<div class="dbar"><div class="dmode">${tabs.map(([k,l]) => `<button type="button" data-info="${k}" class="${infoPage===k?'on':''}">${l}</button>`).join('')}</div></div>`;
   if (infoPage === 'events') return bar + eventList();
   if (infoPage === 'jobs') return bar + jobsView();          // public: no login needed
-  if (infoPage === 'net') return bar + netView();
+  if (infoPage === 'map') return bar + mapView();
   if (!R) return bar + lockView();
-  if (infoPage === 'maps'){ loadMaps(); return bar + mapsView(); }
   if (infoPage === 'contacts') return bar + contactList();
   return `${bar}<div class="dsum">Tap a code to copy it</div>
     ${codeList() || '<div class="dsum">Nothing here yet.</div>'}`;
@@ -1230,11 +1231,11 @@ function paint(){
   if (a && a.id === 'editDuty' && editing && !editing.saving) return;
   if (a && a.classList.contains('bduty') && bulk && !bulk.saving) return;
   const map = el.querySelector('.mapbox');                    // keep the map's zoom and place
-  if (tab === 'info' && infoPage === 'maps' && R && map && map.dataset.d === depot) return void loadMaps();
-  if (tab === 'info' && infoPage === 'net' && map && map.dataset.d === 'net') return;
+  if (tab === 'info' && infoPage === 'map' && map && map.dataset.d === depot && (depot === 'net' || R))
+    return void (depot !== 'net' && loadMaps());
   el.innerHTML = tab === 'info' ? infoView() : !R ? lockView() : tab === 'team' ? teamView() : dutyView();
   if (tab === 'info') fitMap();
-  const net = tab === 'info' && infoPage === 'net' && el.querySelector('.mwrap');   // opens on the city centre
+  const net = tab === 'info' && infoPage === 'map' && depot === 'net' && el.querySelector('.mwrap');   // opens on the city centre
   if (net){ net.scrollLeft = (net.scrollWidth - net.clientWidth) / 2; net.scrollTop = (net.scrollHeight - net.clientHeight) / 2; }
 }
 function show(name){

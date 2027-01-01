@@ -242,20 +242,21 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
   background:var(--card);color:var(--ink);border:2px solid var(--gold);border-radius:12px;padding:13px 14px;font-weight:700;text-align:center;box-shadow:0 4px 18px rgba(0,0,0,.35)}
 /* contacts: tiles that dial */
 .ctiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:14px}
-.ctile{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:2px;padding:16px 14px 14px;border-radius:20px;
-  background:var(--card);box-shadow:var(--shadow);border:2px solid var(--gold);color:var(--ink);text-decoration:none;-webkit-tap-highlight-color:transparent}
+.ctile{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;gap:2px;padding:18px;border-radius:24px;
+  background:var(--card);box-shadow:var(--shadow);border:1px solid var(--line);color:var(--ink);text-decoration:none;-webkit-tap-highlight-color:transparent}
 .ctile:active{transform:scale(.97)}
 .ctile b{font-size:30px;font-weight:900;letter-spacing:1px;color:var(--goldink);line-height:1.1}
-.ctile span{font-size:13.5px;font-weight:700;line-height:1.3}
-.ctile small{margin-top:8px;font-size:14px;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums;white-space:nowrap}
-.ctile i{margin-top:12px;display:flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;background:var(--gold);justify-self:end}
-.ctile svg{width:25px;height:25px;fill:#111}
-.ctile:first-child{grid-column:1/-1;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;align-items:center;padding:18px}
-.ctile:first-child b{grid-column:1;font-size:40px}
-.ctile:first-child>span{grid-column:1}
-.ctile:first-child small{grid-column:1;margin-top:2px;font-size:17px}
-.ctile:first-child i{grid-column:2;grid-row:1/span 3;margin:0;width:68px;height:68px}
-.ctile:first-child svg{width:32px;height:32px}
+.ctile span{font-size:13.5px;font-weight:700;line-height:1.3;color:var(--mute)}
+.ctile small{margin-top:6px;font:700 13.5px/1.3 ui-monospace,Menlo,monospace;color:var(--mute);white-space:nowrap}
+.ctile i{margin-top:14px;justify-self:end;display:flex}
+.ctile svg{width:26px;height:26px;fill:var(--goldink)}
+/* the first number, the one for trouble: a red call button with rings */
+.ctile:first-child{grid-column:1/-1;justify-items:center;text-align:center;padding:26px 18px 30px;border-color:rgba(211,35,47,.5)}
+.ctile:first-child i{order:-1;margin:12px 0 22px;justify-self:center;width:108px;height:108px;align-items:center;justify-content:center;border-radius:50%;
+  background:#c0272d;box-shadow:0 0 0 14px rgba(192,39,45,.22),0 0 0 28px rgba(192,39,45,.09)}
+.ctile:first-child svg{width:44px;height:44px;fill:#fff}
+.ctile:first-child b{font-size:34px;color:var(--ink)}
+.ctile:first-child small{font-size:18px}
 /* Week: one gold frame round my whole column and one round today's whole row. The pieces reach
    across the 2px gaps between cells; the column uses ::before and the row ::after, so they can cross. */
 .week tbody th,.week tbody td{position:relative}
@@ -369,7 +370,7 @@ header .ibtn svg{width:21px;height:21px;stroke:currentColor;filter:none}
 .tabs button.on svg{filter:drop-shadow(0 0 5px var(--gold))}
 
 /* rounder cards, pill switches, soft square days */
-.card,.drow,.lock,.job,.dedit,.empty-state,.bbar,.qnote,.eday,.ktile,.ctile{border-radius:20px}
+.card,.drow,.lock,.job,.dedit,.empty-state,.bbar,.qnote,.eday,.ktile{border-radius:20px}
 .dbar{border-radius:20px;border:1px solid var(--line)}
 #view-duty>.dbar:first-child,#view-team>.dbar:first-child{background:none;border:0;box-shadow:none;padding:0}
 .dmode{background:var(--card);border-radius:99px}
@@ -404,3 +405,8 @@ body{min-height:100vh;background-attachment:fixed}
 #view-info>.dbar:first-child{background:none;border:0;box-shadow:none;padding:0}
 #view-info>.dbar:first-child .dmode:first-child{background:var(--card)}
 header .ibtn{font-size:14px}
+.mdpaid{text-align:center;margin-top:8px;font-size:12.5px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;color:var(--mute)}
+/* five Info sub-tabs on one row; the three maps to pick from under Map */
+#view-info>.dbar:first-child .dmode:first-child button{font-size:clamp(12px,3.6vw,14px);min-height:42px}
+#view-info .mpick{margin:12px 0 0;background:var(--card)}
+#view-info .mpick button{min-height:46px;padding:0 2px;font-size:13px;line-height:1.2}
