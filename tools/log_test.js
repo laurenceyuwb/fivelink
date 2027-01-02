@@ -14,7 +14,7 @@ function Tab(rows) {
       if (typeof a === 'string') return {protect: () => ({setDescription() { return this; }, setWarningOnly() {}})};
       const cut = () => Array.from({length: n}, (_, i) => Array.from({length: m}, (_, j) => (grid[a - 1 + i] || [])[b - 1 + j] ?? ''));
       const put = (i, j, v) => { while (grid.length < i + 1) grid.push([]); grid[i][j] = v; };
-      const r = {getValues: cut, getDisplayValues: () => cut().map(x => x.map(String)), setNumberFormat: () => r, setFontWeight: () => r,
+      const r = {getValue: () => cut()[0][0], getValues: cut, getDisplayValues: () => cut().map(x => x.map(String)), setNumberFormat: () => r, setFontWeight: () => r,
         setDataValidation: () => r, clearContent: () => { grid.splice(a - 1); return r; },
         setValue: v => { put(a - 1, b - 1, v); return r; },
         setValues: v => { v.forEach((row, i) => row.forEach((x, j) => put(a - 1 + i, b - 1 + j, x))); return r; }};
@@ -57,7 +57,7 @@ const base = [['2020-01-01', 'R', '2', 'TD1001', 'TD1001', 'TD1001', 'TD1001', '
 api.buildLog_({first: day(0), final: day(1), tabs: {Lines: [['LY', day(0), 'R', '2', '12'], ['VC', day(0), 'R', '2', '12']], Base: base}});
 const log = () => books.T.tabs.Log.grid, row = (n, who) => log().find(r => r[0] === day(n) && r[1] === who);
 assert.strictEqual(log().length, 1 + DAYS.length * 2);
-assert.deepStrictEqual(row(0, 'LY').slice(2), ['R', '2', 'TD1001', '08:00', 'TD1001', '08:00', '2020-01-01', 'muse', '']);
+assert.deepStrictEqual(row(0, 'LY').slice(2), ['R', '2', 'TD1001', '08:00', 'TD1001', '08:00', '2020-01-01', 'muse', '', '']);
 assert.strictEqual(row(2, 'LY')[9], 'base');
 delete books.D.tabs.Usage;
 books.T.insertSheet('Usage').getRange(1, 1, 2, 5).setValues([['Date', 'Driver', 'First', 'Last', 'Opens'], [day(-1), 'LY', '09:00', '11:00', '3']]);

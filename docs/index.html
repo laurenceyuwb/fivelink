@@ -2724,15 +2724,11 @@ function together(bars){
   const handed = swaps.map(s => ({from:s.at, html:`<div class="gmeet">
       <b class="gtime">${clock(s.at)}</b><span class="gplace">${esc(placeName(s.place))}</span>
       <span class="gpeople">${s.from===R.me ? `Relieved by ${em(s.to)}` : s.to===R.me ? `Relieve ${em(s.from)}` : `${em(s.from)} relieved by ${em(s.to)}`}</span></div>`}));
-  const waits = isOwner() ? alongside(bars, spots) : [];       // owner only until the layout is approved
+  const waits = alongside(bars, spots);
   const mine = [...found, ...waits].some(f => f.here.some(x => x.who === R.me)) || swaps.some(s => s.from === R.me || s.to === R.me);
-  const listed = () => found.map(f => ({from:f.from, html:`<div class="gmeet">
-      <b class="gtime">${clock(f.from)} – ${clock(f.to)}</b><span class="gplace">${esc(PLACES[f.place] || f.place)}</span>
-      <span class="gpeople">${f.here.map(x => `<em class="${x.who===R.me?'me':''}">${esc(x.who)}${x.via?` <small>${esc(x.via)}</small>`:''}</em>`).join('')}</span></div>`}));
-  const rows = (isOwner() ? meetBars([...found, ...waits]) : listed())        // bars: owner only until approved
-    .concat(handed).sort((a,b) => a.from - b.from);
+  const rows = meetBars([...found, ...waits]).concat(handed).sort((a,b) => a.from - b.from);
   return {mine, html:`<div class="gsame"><h4>Same place, same time</h4>${rows.length ? rows.map(r => r.html).join('')
-    : '<p>No meal breaks overlap at the same place.</p>'}<p class="gnote">${isOwner() ? 'Solid: meal break. Dashed: waiting. Gold: together.' : 'Meal breaks and handovers.'}</p></div>`};
+    : '<p>Nobody is at the same place at the same time.</p>'}<p class="gnote">Solid: meal break. Dashed: waiting. Gold: together.</p></div>`};
 }
 /* The dashed line, moved without redrawing the page. */
 function placeNow(){
