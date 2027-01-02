@@ -3399,12 +3399,12 @@ function cardGrid(){
 function cardsView(){
   const set = cardSet(), v = set.cards[cardNo];
   const btn = (act, label) => `<button type="button" data-act="${act}">${label}</button>`;
+  const sets = R.base.map(b => `<button type="button" data-cset="${b.from}" class="${b === set ? 'on' : ''}">From ${esc(nice(b.from).replace(/^\S+ /,''))}</button>`).join('');
   if (!v){
-    const sets = R.base.map(b => `<button type="button" data-cset="${b.from}" class="${b === set ? 'on' : ''}">From ${esc(nice(b.from).replace(/^\S+ /,''))}</button>`).join('');
     return `<div class="dmode cardsets">${sets}</div><div class="cardbar"><input id="cardFind" type="search" inputmode="numeric" placeholder="Duty number" value="${esc(cardFind)}" autocomplete="off">${btn('crand','Random')}</div><div id="cardGrid">${cardGrid()}</div>`;
   }
   const rows = CARD_FIELDS.map(([k,i]) => `<div><span>${k}</span><b>${esc(v[i] || '—')}</b></div>`).join('');
-  return `<div class="cardbar nav">${btn('clist','‹ List')}${btn('cprev','‹ Prev')}${btn('cnext','Next ›')}${btn('crand','Random')}</div>${
+  return `<div class="dmode cardsets">${sets}</div><div class="cardbar nav">${btn('clist','‹ List')}${btn('cprev','‹ Prev')}${btn('cnext','Next ›')}${btn('crand','Random')}</div>${
     dutyCard({code:cardNo, kind:'work', d:pack(v, `Baseline card from ${nice(set.from)}`, '', '')}, false, '2000-01-01')}<div class="mdcard cardraw">${rows}</div>`;
 }
 function infoView(){
