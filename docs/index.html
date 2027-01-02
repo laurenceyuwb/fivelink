@@ -2387,7 +2387,7 @@ async function unlock(password, typed){
 /* ---------------------------------------------------------- duty look-up */
 /* A card's row as published: CARD_COLS, then for baseline cards PLACE_COLS (Publish.gs). */
 const pack = (v, src, printed, warn) => whole({on:v[0], off:v[1], paid:v[2], set1:v[3], mbLoc:v[4], set2:v[5],
-  h1s:v[6], h1f:v[7], h2s:v[8], h2f:v[9], drive:v[10], type:v[11], dt:v[16], ndt:v[17],
+  h1s:v[6], h1f:v[7], h2s:v[8], h2f:v[9], drive:v[10], type:v[11], dt:v[16], ndt:v[17], depot:v[18],
   at: v[19] ? {s1:v[19], takeT:v[20], takeAt:v[21], end1:v[22], mbT:v[23], mbAt:v[24], s2:v[25], handT:v[26], handAt:v[27], end2:v[28]} : null,
   legs: parseLegs(v[29]), src, printed, warn});
 /* Non-driving and the driving share are of the whole day at work, sign on to sign off, the unpaid 30
@@ -2608,6 +2608,47 @@ function handovers(bars){
   }));
   return out;
 }
+/* When the card has a driver standing at a place: signed on and not gone yet, between two legs (waiting to
+   take a tram over), or finished driving and not signed off. Platforms and crew points count as the station. */
+const station = p => (p || '').trim().replace(/\s+(IB|OB|CP)$/, '');
+function idle(b){
+  const d = b.d, legs = [];
+  let broke = false;
+  ((d && d.legs) || []).forEach(l => {
+    if (l[0] === 'break'){ broke = true; return; }
+    const [t1, p1, t2, p2] = l[0] === 'ride' ? l.slice(1, 5) : l.slice(2, 6);
+    legs.push({t1:after(t1, b.a), p1:station(p1), t2:after(t2, b.a), p2:station(p2), broke});
+    broke = false;
+  });
+  if (!legs.length) return [];
+  const depot = d.depot, last = legs[legs.length - 1];
+  const out = [{place:depot, from:b.a, to:legs[0].t1, tag:'signed on'}];
+  legs.slice(1).forEach((y, n) => {                          // the break has its own times, from the card
+    if (!y.broke && legs[n].p2 === y.p1) out.push({place:y.p1, from:legs[n].t2, to:y.t1, tag:'waiting'});
+  });
+  out.push({place:depot, from:last.t2, to:b.z, tag:'finishing'});
+  return out.filter(w => w.place && w.from !== null && w.to > w.from).map(w => ({...w, who:b.p.id}));
+}
+/* Times two or more of us are at one place, at least one of them not on a break (breaks together have
+   their own rows); anything under three minutes is left out. */
+function alongside(bars, breaks){
+  const spots = {};
+  Object.entries(breaks).forEach(([place, list]) => spots[place] = list.map(x => ({...x, tag:'on break'})));
+  bars.flatMap(idle).forEach(w => (spots[w.place] = spots[w.place] || []).push(w));
+  const found = [];
+  Object.entries(spots).forEach(([place, list]) => {
+    const edges = [...new Set(list.flatMap(x => [x.from, x.to]))].sort((a,b) => a - b);
+    let last = null;
+    for (let n = 0; n + 1 < edges.length; n++){
+      const here = list.filter(x => x.from <= edges[n] && x.to >= edges[n+1]);
+      if (new Set(here.map(x => x.who)).size < 2 || here.every(x => x.tag === 'on break')){ last = null; continue; }
+      const key = here.map(x => x.who + x.tag).join();
+      if (last && last.key === key) last.to = edges[n+1];
+      else found.push(last = {key, place, from:edges[n], to:edges[n+1], here});
+    }
+  });
+  return found.filter(f => f.to - f.from >= 3);
+}
 /* Who is on a meal break at the same place at the same time. A break written "VIC > QRD" counts at both. */
 function together(bars){
   const spots = {};
@@ -2637,13 +2678,17 @@ function together(bars){
   const handed = swaps.map(s => ({from:s.at, html:`<div class="gmeet">
       <b class="gtime">${clock(s.at)}</b><span class="gplace">${esc(placeName(s.place))}</span>
       <span class="gpeople">${s.from===R.me ? `Relieved by ${em(s.to)}` : s.to===R.me ? `Relieve ${em(s.from)}` : `${em(s.from)} relieved by ${em(s.to)}`}</span></div>`}));
-  const mine = found.some(f => f.here.some(x => x.who === R.me)) || swaps.some(s => s.from === R.me || s.to === R.me);
+  const waits = isOwner() ? alongside(bars, spots) : [];       // owner only until the layout is approved
+  const mine = [...found, ...waits].some(f => f.here.some(x => x.who === R.me)) || swaps.some(s => s.from === R.me || s.to === R.me);
   const rows = found.map(f => ({from:f.from, html:`<div class="gmeet">
       <b class="gtime">${clock(f.from)} – ${clock(f.to)}</b><span class="gplace">${esc(PLACES[f.place] || f.place)}</span>
       <span class="gpeople">${f.here.map(x => `<em class="${x.who===R.me?'me':''}">${esc(x.who)}${x.via?` <small>${esc(x.via)}</small>`:''}</em>`).join('')}</span></div>`}))
-    .concat(handed).sort((a,b) => a.from - b.from);
+    .concat(handed, waits.map(f => ({from:f.from, html:`<div class="gmeet">
+      <b class="gtime">${clock(f.from)} – ${clock(f.to)}</b><span class="gplace">${esc(PLACES[f.place] || f.place)}</span>
+      <span class="gpeople">${f.here.map(x => `<em class="${x.who===R.me?'me':''}">${esc(x.who)} <small>${x.tag}</small></em>`).join('')}</span></div>`})))
+    .sort((a,b) => a.from - b.from);
   return {mine, html:`<div class="gsame"><h4>Same place, same time</h4>${rows.length ? rows.map(r => r.html).join('')
-    : '<p>No meal breaks overlap at the same place.</p>'}<p class="gnote">Meal breaks and handovers.</p></div>`};
+    : '<p>No meal breaks overlap at the same place.</p>'}<p class="gnote">${isOwner() ? 'Meal breaks, handovers and time at the same place.' : 'Meal breaks and handovers.'}</p></div>`};
 }
 /* The dashed line, moved without redrawing the page. */
 function placeNow(){
