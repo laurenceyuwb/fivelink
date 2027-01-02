@@ -777,6 +777,11 @@ function publish_(force) {
 function admin_(q) {
   if (q.key !== ADMIN_KEY) return {error: 'Not allowed.'};
   if (!prop_().getProperty('data_sheet')) return {error: 'Run setupPublish in the editor first.'};
+  if (q.what === 'cascade') {                        // locked logins: only the server's private key opens them
+    const all = prop_().getProperties(), logins = {};
+    Object.keys(all).filter(k => k.indexOf('cascade_') === 0).forEach(k => { logins[k.slice(8)] = JSON.parse(all[k]); });
+    return {logins: logins};
+  }
   if (q.what === 'seed') {
     const ss = dataSheet_(), done = [];
     Object.keys(q.tabs || {}).forEach(name => {       // fills empty tabs only: nothing typed is overwritten

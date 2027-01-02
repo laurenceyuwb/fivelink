@@ -45,6 +45,7 @@ function doPost(e) {
     else if (q.op === 'calendarJoin') out = locked_(() => listed_(gcalJoin_(q)));
     else if (q.op === 'calendarLeave') out = locked_(() => listed_(gcalLeave_(q)));
     else if (q.op === 'calendarOptions') out = locked_(() => gcalOptions_(q));
+    else if (q.op === 'cascade') out = locked_(() => cascade_(q));
     else if (q.op === 'save') out = locked_(() => save_(q));
     else if (q.op === 'range') out = range_(q);
     else if (q.op === 'saveMany') out = locked_(() => ({results: apply_(q.who, (q.items || []).slice(0, 400))}));
@@ -67,6 +68,21 @@ function locked_(fn) {
 function assertWriter_() {
   if (Session.getEffectiveUser().getEmail().toLowerCase() !== WRITER)
     throw new Error('Nothing written: this script must be run by ' + WRITER + '.');
+}
+
+/* ---------- Cascade login (the owner only for now) ---------- */
+/* Kept as the phone sent it: locked with the server's public key, so nothing here (or anyone who can
+   open this project) can read it. q.box saves it, q.drop removes it, neither just asks. */
+function cascade_(q) {
+  if (q.who !== OWNER) return {error: 'Not switched on for you yet.'};
+  const props = PropertiesService.getScriptProperties(), key = 'cascade_' + q.who;
+  if (q.drop) props.deleteProperty(key);
+  else if (q.box) {
+    if (!/^[A-Za-z0-9+/=]{300,700}$/.test(q.box)) return {error: 'That did not arrive whole. Try again.'};
+    props.setProperty(key, JSON.stringify({box: q.box, at: new Date().toISOString()}));
+  }
+  const held = JSON.parse(props.getProperty(key) || 'null');
+  return {saved: held ? held.at : ''};
 }
 
 /* ---------- login ---------- */

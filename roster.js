@@ -1336,13 +1336,15 @@ function paintProfile(error){
     ? '<div class="mbtns calbtns"><button type="button" data-p="calstop">Unlink calendar</button><button type="button" data-p="calopt">Customise calendar</button></div>'
     : '<button type="button" class="chpw" data-p="gcal">Add my duties to Google Calendar</button>';
   const change = signed && !who
-    ? calendar + '<button type="button" class="chpw" data-p="change">Change my password</button>' : '';
-  const foot = who || asking.change || asking.done || asking.cal ? '' : `${change}<div class="mbtns pfoot">${choosing ? '' : '<button type="button" data-p="close">Cancel</button>'}${
+    ? calendar + (isOwner() ? '<button type="button" class="chpw" data-p="casc">Cascade timesheet</button>' : '')
+      + '<button type="button" class="chpw" data-p="change">Change my password</button>' : '';
+  const foot = who || asking.change || asking.done || asking.cal || asking.casc ? '' : `${change}<div class="mbtns pfoot">${choosing ? '' : '<button type="button" data-p="close">Cancel</button>'}${
     R ? '<button type="button" data-p="logout">Logout</button>' : ''}</div>`;
   let body;
   const field = (name, label, auto) => `<input type="password" name="${name}" placeholder="${label}" aria-label="${label}"
     autocapitalize="off" autocorrect="off" autocomplete="${auto}">`;
-  if (asking.cal) body = calBody(asking.cal);
+  if (asking.casc) body = cascBody(asking.casc);
+  else if (asking.cal) body = calBody(asking.cal);
   else if (asking.done) body = `<p>Password changed for <b>${esc(session.who)}</b>.</p><div class="mbtns"><button type="button" data-p="close">Done</button></div>`;
   else if (asking.change) body = `<form><p>New password for <b>${esc(session.who)}</b> (6 characters or more)</p>
       ${field('current','Current password','current-password')}${field('next','New password','new-password')}${field('again','New password again','new-password')}
@@ -1360,10 +1362,52 @@ function paintProfile(error){
       ${error?`<div class="dwarn">${esc(error)}</div>`:''}
       <div class="plist">${list.map(id => `<button data-who="${esc(id)}" class="${R && id===R.me?'on':''}">${esc(id)}</button>`).join('')}</div>`;
   const was = box.firstElementChild ? box.firstElementChild.scrollTop : 0;
-  const title = asking.cal && asking.cal.page === 'opt' ? 'Calendar display' : 'Profile';
+  const title = asking.casc ? 'Cascade timesheet' : asking.cal && asking.cal.page === 'opt' ? 'Calendar display' : 'Profile';
   const shut = title === 'Profile' ? '' : '<button type="button" class="calx" data-p="close" aria-label="Close">✕</button>';
   box.innerHTML = `<div class="card${shut ? ' calpage' : ''}">${shut}<h3>${title}</h3>${body}${foot}</div>`;
   box.firstElementChild.scrollTop = was;
+}
+/* Cascade: the login is locked on this phone with the server's public key before it leaves, so the script
+   that keeps it cannot read it. Nothing reads it back to the phone. */
+const CASCADE_KEY = '__CASCADE_KEY__';
+async function lockLogin(u, p){
+  const raw = Uint8Array.from(atob(CASCADE_KEY), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey('spki', raw, {name:'RSA-OAEP', hash:'SHA-256'}, false, ['encrypt']);
+  const out = await crypto.subtle.encrypt({name:'RSA-OAEP'}, key, new TextEncoder().encode(JSON.stringify({u, p})));
+  return btoa(String.fromCharCode(...new Uint8Array(out)));
+}
+function cascBody(c){
+  if (c.loading) return '<p>Checking…</p>';
+  const field = (name, label, type) => `<input type="${type}" name="${name}" placeholder="${label}" aria-label="${label}"
+    autocapitalize="off" autocorrect="off" spellcheck="false" autocomplete="${type === 'password' ? 'new-password' : 'off'}" maxlength="100">`;
+  return `${c.saved ? `<p><b>Login saved</b> ${esc(new Date(c.saved).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}))}</p>` : ''}
+    <form><p>${c.saved ? 'Type both again to replace it.' : 'Your Cascade login.'}</p>
+    ${field('user','Cascade username','text')}${field('pass','Cascade password','password')}
+    ${c.error ? `<div class="dwarn">${esc(c.error)}</div>` : ''}
+    <div class="mbtns"><button type="button" data-p="back">Back</button><button type="submit" ${c.busy?'disabled':''}>${c.busy?'Saving…':'Save login'}</button></div></form>
+    ${c.saved ? '<button type="button" class="chpw" data-p="cascdrop">Remove my login</button>' : ''}
+    <p class="calhint">Locked on this phone before it is sent; only the FiveLink server can open it. Nothing is filled automatically yet.</p>`;
+}
+async function cascCall(more){
+  const mine = asking;
+  try {
+    const out = await call({op:'cascade', who:session.who, token:session.token, ...more});
+    if (asking !== mine) return;
+    if (out.login) return expired();
+    asking.casc = out.error ? {saved:mine.casc.saved, error:out.error === 'Unknown request.' ? 'The script has not been updated yet.' : out.error}
+      : {saved:out.saved};
+  } catch (e) {
+    if (asking !== mine) return;
+    asking.casc = {saved:mine.casc.saved, error:'No signal – nothing was changed.'};
+  }
+  paintProfile();
+}
+async function cascSave(form){
+  const u = form.elements.user.value.trim(), p = form.elements.pass.value;
+  if (!u || !p || new TextEncoder().encode(u + p).length > 250){ asking.casc.error = 'Type both your username and password.'; return paintProfile(); }
+  asking.casc = {saved:asking.casc.saved, busy:true};
+  document.activeElement.blur(); paintProfile();
+  cascCall({box: await lockLogin(u, p)});
 }
 /* Google Calendar: the driver gives an address, the script shares their own calendar with it. */
 const calKept = () => {
@@ -1547,6 +1591,11 @@ $('profile').addEventListener('click', e => {
   }
   else if (b.dataset.p === 'back'){ asking = {who:null}; paintProfile(); }
   else if (b.dataset.p === 'change'){ asking = {who:null, change:true}; paintProfile(); }
+  else if (b.dataset.p === 'casc'){ asking = {who:null, casc:{loading:true}}; paintProfile(); cascCall(); }
+  else if (b.dataset.p === 'cascdrop'){
+    if (!confirm('Remove your Cascade login?')) return;
+    asking.casc = {loading:true}; paintProfile(); cascCall({drop:true});
+  }
   else if (b.dataset.p === 'gcal'){ asking = {who:null, cal:{loading:true}}; calCall('calendar'); }
   else if (b.dataset.p === 'calstop'){
     const k = calKept();
@@ -1592,6 +1641,7 @@ $('profile').addEventListener('keydown', e => { if (e.key === 'Enter' && e.targe
 $('profile').addEventListener('submit', async e => {
   e.preventDefault();
   if (asking.change) return changePassword(e.target);
+  if (asking.casc) return cascSave(e.target);
   if (asking.cal){ asking.cal.typed = e.target.elements.email.value.trim(); return calCall('calendarJoin', {email:asking.cal.typed}); }
   const who = asking.who, typed = e.target.querySelector('input').value.trim().toLowerCase();
   if (API) return logIn(who, typed);

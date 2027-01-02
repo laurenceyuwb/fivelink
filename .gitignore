@@ -34,3 +34,4 @@ events.json
 
 # duty card extraction output (company material)
 card_output/
+.cascade_key.pem
