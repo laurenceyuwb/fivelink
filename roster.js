@@ -676,22 +676,9 @@ const HOLIDAYS = new Set(('2026-01-01 2026-04-03 2026-04-06 2026-05-04 2026-05-2
   '2028-01-03 2028-04-14 2028-04-17 2028-05-01 2028-05-29 2028-08-28 2028-12-25 2028-12-26 ' +
   '2029-01-01 2029-03-30 2029-04-02 2029-05-07 2029-05-28 2029-08-27 2029-12-25 2029-12-26').split(' '));
 const redDay = d => HOLIDAYS.has(d) || new Date(d+'T12:00:00').getDay() === 0;
-/* My Duty and Team Day: previous week (its Sunday), the seven days Monday to Sunday, next week (its Monday). */
-function weekNav(d){
-  if (isOwner()) return wheelNav(d);
-  const t = today(), monday = shift(d, -((new Date(d+'T12:00:00').getDay()+6)%7));
-  const b = (to,top,bottom,cls,label,off) => `<button data-date="${to}" class="${cls}" aria-label="${label}" ${off?'disabled':''}><small>${top}</small><b>${bottom}</b></button>`;
-  const days = [0,1,2,3,4,5,6].map(n => { const x = shift(monday,n), o = new Date(x+'T12:00:00');
-    return b(x, o.toLocaleDateString('en-GB',{weekday:'short'}), o.getDate(), `${x===d?'on':''}${x===t?' today':''}${redDay(x)?' hol':''}`, nice(x)); }).join('');
-  return `<div class="wknav">${b(shift(monday,-1),'','‹','wkstep','Previous week', monday <= firstDay())}${days}${b(shift(monday,7),'','›','wkstep','Next week')}</div>
-    <div class="dpick"><button type="button" data-date="${t}" class="todaybtn">Today</button>
-      <span class="calbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4M7.5 14h1M11.5 14h1M15.5 14h1M7.5 17.5h1M11.5 17.5h1"/></svg>
-      <input type="date" value="${d}" min="${firstDay()}" aria-label="Pick a date"></span></div>`;
-}
-/* Owner only for now: instead of one week and two arrows, every day on a wheel that a finger spins,
-   squares the same size as before. A fixed square on the left names the month, following the wheel.
+/* My Duty and Team Day: every day on a wheel that a finger spins. A fixed square on the left names the month, following the wheel.
    Turning it chooses nothing; a tap does. */
-function wheelNav(d){
+function weekNav(d){
   const t = today(), ends = [...Object.keys(R.days), shift(t, 90), d].sort().pop(), cells = [];
   for (let x = firstDay(); x <= ends; x = shift(x,1)){
     const o = new Date(x+'T12:00:00');
@@ -704,7 +691,7 @@ function wheelNav(d){
       <input type="date" value="${d}" min="${firstDay()}" aria-label="Pick a date"></span></div>`;
 }
 /* Where each page's wheel was left, so a repaint does not move it; it moves only to show a newly chosen
-   day that is out of sight, and on Today. A fresh wheel looks like the old bar: last Sunday first. */
+   day that is out of sight, and on Today. A fresh wheel starts at the Sunday before the chosen week. */
 const wheels = {};
 function setWheel(el){
   const w = el.querySelector('.wheel');
