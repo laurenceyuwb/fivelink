@@ -564,7 +564,8 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mdmoves{display:flex;gap:6px}
 .mdmove{border:1.5px solid var(--gold);color:var(--goldink);border-radius:999px;padding:2px 10px;font-size:12px;font-weight:800;text-transform:uppercase}
 .mdmove.park{border-color:var(--park);color:var(--park)}
-:root{--park:#2f7fd6}
+.mdmove.out{border-color:var(--out);color:var(--out)}
+:root{--park:#2f7fd6;--out:#27a06b}
 /* the card's day: each half on a shaded band, so that nothing crosses the line (the band's clear
    border takes up its own width and padding, so the times stay in line) */
 .mdline.legs li.mdhalf{display:block;min-height:0;margin:0 -8px 10px;border:2px solid transparent;border-radius:14px;padding:8px 6px 0;background:rgba(233,185,73,.09)}
@@ -586,6 +587,11 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mdline.legs li.park b,.mdline.legs li.park time{color:var(--park)}
 .mdline.legs li.park:after{border-color:var(--park);background:var(--park)}
 #view-duty .mdline .dcset.park,#view-info .mdline .dcset.park{background:var(--park);border-color:var(--park);color:#fff}
+/* taking a tram out: its own square under the set's */
+.mdline.legs li.out{min-height:114px}
+.mdline.legs li.out b,.mdline.legs li.out time{color:var(--out)}
+.mdline.legs li.out:after{border-color:var(--out);background:var(--out)}
+#view-duty .mdline .dcset.out,#view-info .mdline .dcset.out{top:52px;background:var(--out);border-color:var(--out);color:#fff}
 .cardsets{margin:10px 0 0}
 .cardbar{display:flex;gap:6px;margin:10px 0 0}
 .cardbar input{flex:1;min-width:0;min-height:42px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:0 12px;font-size:16px;font-weight:800}
@@ -2666,7 +2672,7 @@ function dutyCard(i, own, date){
   const day_ = d && d.legs && isOwner() ? d.legs : null;
   const drives = day_ ? day_.filter(x => x[0] === 'drive') : [];
   const outs = drives.filter(x => x[8]).length, ins = drives.filter(x => x[9]).length;
-  const moves = (outs ? `<span class="mdmove">Tram out ×${outs}</span>` : '') + (ins ? `<span class="mdmove park">Stabling ×${ins}</span>` : '');
+  const moves = (outs ? `<span class="mdmove out">Tram out ×${outs}</span>` : '') + (ins ? `<span class="mdmove park">Stabling ×${ins}</span>` : '');
   const hero = `<div class="mdcard mdhero">
     <div class="mdtop"><div class="mdno${i.kind==='off'?' off':''}">${esc(name)}</div>${own ? editPen(lookDate) + cmpBtn() : ''}<div class="mdright">${moves ? `<div class="mdmoves">${moves}</div>` : ''}${soon}</div></div>
     ${special?'<span class="chip">Special card</span>':''}
@@ -2706,7 +2712,7 @@ function dutyCard(i, own, date){
       const [, no, t1, p1, t2, p2, from, to, out, into] = x;
       /* beside the time: what to do; under it, in small: where */
       return node(t1, out ? 'Take tram out' : from ? `Relieve ${esc(from)}` : 'Take over',
-          [placeName(p1), out && `Leave via ${gateName(out)}`], set(no), 'drv')
+          [placeName(p1), out && `Leave via ${gateName(out)}`], set(no) + (out ? '<div class="dcset out"><small>OUT</small>O</div>' : ''), out ? 'drv out' : 'drv')
         + node(t2, into ? 'Stabling' : to ? `Relieved by ${esc(to)}` : 'Hand over', [placeName(p2), into && `In via ${gateName(into)}`],
           into ? '<div class="dcset park"><small>STABLE</small>S</div>' : '', into ? 'park' : '');
     };

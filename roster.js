@@ -450,7 +450,7 @@ function dutyCard(i, own, date){
   const day_ = d && d.legs && isOwner() ? d.legs : null;
   const drives = day_ ? day_.filter(x => x[0] === 'drive') : [];
   const outs = drives.filter(x => x[8]).length, ins = drives.filter(x => x[9]).length;
-  const moves = (outs ? `<span class="mdmove">Tram out ×${outs}</span>` : '') + (ins ? `<span class="mdmove park">Stabling ×${ins}</span>` : '');
+  const moves = (outs ? `<span class="mdmove out">Tram out ×${outs}</span>` : '') + (ins ? `<span class="mdmove park">Stabling ×${ins}</span>` : '');
   const hero = `<div class="mdcard mdhero">
     <div class="mdtop"><div class="mdno${i.kind==='off'?' off':''}">${esc(name)}</div>${own ? editPen(lookDate) + cmpBtn() : ''}<div class="mdright">${moves ? `<div class="mdmoves">${moves}</div>` : ''}${soon}</div></div>
     ${special?'<span class="chip">Special card</span>':''}
@@ -490,7 +490,7 @@ function dutyCard(i, own, date){
       const [, no, t1, p1, t2, p2, from, to, out, into] = x;
       /* beside the time: what to do; under it, in small: where */
       return node(t1, out ? 'Take tram out' : from ? `Relieve ${esc(from)}` : 'Take over',
-          [placeName(p1), out && `Leave via ${gateName(out)}`], set(no), 'drv')
+          [placeName(p1), out && `Leave via ${gateName(out)}`], set(no) + (out ? '<div class="dcset out"><small>OUT</small>O</div>' : ''), out ? 'drv out' : 'drv')
         + node(t2, into ? 'Stabling' : to ? `Relieved by ${esc(to)}` : 'Hand over', [placeName(p2), into && `In via ${gateName(into)}`],
           into ? '<div class="dcset park"><small>STABLE</small>S</div>' : '', into ? 'park' : '');
     };
