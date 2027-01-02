@@ -1412,7 +1412,7 @@ function cascBody(c){
     ${c.error ? `<div class="dwarn">${esc(c.error)}</div>` : ''}
     <div class="mbtns"><button type="button" data-p="back">Back</button><button type="submit" ${c.busy?'disabled':''}>${c.busy?'Saving…':'Save login'}</button></div></form>
     ${c.saved ? '<button type="button" class="chpw" data-p="cascdrop">Remove my login</button>' : ''}
-    <p class="calhint">Locked on this phone before it is sent; only the FiveLink server can open it. Your week is filled when you first save your login, when your duties change, and on Sundays, usually within 20 minutes. Your own changes in Cascade and submitted weeks are never overwritten; submitting stays with you.</p>`;
+    <p class="calhint">Locked on this phone before it is sent; only the FiveLink server can open it. Your week is filled when you first save your login, when your duties change, and each Monday, usually within 20 minutes. Your own changes in Cascade and submitted weeks are never overwritten; submitting stays with you.</p>`;
 }
 async function cascCall(more){
   const mine = asking;

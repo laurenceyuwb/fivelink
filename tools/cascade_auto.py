@@ -1,7 +1,7 @@
 """Fill Cascade by itself for whoever saved a login in the app (the owner only for now). Cron, every 5 minutes.
 
 It signs in to Cascade only when there is something to file: a login just saved (this week), a week whose
-duties changed since last looked at (this week and last), or Sunday (this week, once). Otherwise it only
+duties changed since last looked at (this week and last), or Monday, the start of the week (this week, once). Otherwise it only
 compares, on this server. A submitted week is never touched, and a record is written over only if it still
 holds what was filed here; anything else in it was typed by hand. Completed is never set.
 
@@ -132,8 +132,8 @@ def main():
         now_fp = lbc.week_fingerprint(week)
         if 'seen' in wk and wk['seen'] != now_fp:
             wk['due'] = 'duties changed'
-        elif monday == this and today.weekday() == 6 and not wk.get('sunday'):
-            wk.setdefault('due', 'Sunday')
+        elif monday == this and today.weekday() == 0 and not wk.get('weekly'):
+            wk.setdefault('due', 'new week')
         wk['seen'] = now_fp
         why = wk.get('due')
         if not why:
@@ -161,8 +161,8 @@ def main():
             continue
         wk.pop('fail', None)
         wk.pop('due')
-        if today.weekday() == 6 and monday == this:
-            wk['sunday'] = True
+        if today.weekday() == 0 and monday == this:
+            wk['weekly'] = True
         if status == 'filed':
             fields, lines = lbc.expected_fields(week)
             wk['filed'] = {'fields': fields, 'lines': sorted(lines)}
