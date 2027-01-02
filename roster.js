@@ -689,17 +689,16 @@ function weekNav(d){
       <input type="date" value="${d}" min="${firstDay()}" aria-label="Pick a date"></span></div>`;
 }
 /* Owner only for now: instead of one week and two arrows, every day on a wheel that a finger spins,
-   squares the same size as before. A gold divider starts each month and the month shows large while
-   it is turning. Turning it chooses nothing; a tap does. */
+   squares the same size as before. A fixed square on the left names the month, following the wheel.
+   Turning it chooses nothing; a tap does. */
 function wheelNav(d){
   const t = today(), ends = [...Object.keys(R.days), shift(t, 90), d].sort().pop(), cells = [];
   for (let x = firstDay(); x <= ends; x = shift(x,1)){
     const o = new Date(x+'T12:00:00');
-    if (o.getDate() === 1) cells.push(`<i class="wsep" aria-hidden="true">${o.toLocaleDateString('en-GB',{month:'short'}).slice(0,3).toUpperCase()}</i>`);
     cells.push(`<button data-date="${x}" class="${x===d?'on':''}${x===t?' today':''}${redDay(x)?' hol':''}" aria-label="${nice(x)}"><small>${
       o.toLocaleDateString('en-GB',{weekday:'short'})}</small><b>${o.getDate()}</b></button>`);
   }
-  return `<div class="wheelbox"><div class="wknav wheel" data-sel="${d}">${cells.join('')}</div><div class="wpop" aria-hidden="true"></div></div>
+  return `<div class="wheelbox"><div class="wmon"><b></b><small></small></div><div class="wknav wheel" data-sel="${d}">${cells.join('')}</div></div>
     <div class="dpick"><button type="button" data-date="${t}" class="todaybtn">Today</button>
       <span class="calbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4M7.5 14h1M11.5 14h1M15.5 14h1M7.5 17.5h1M11.5 17.5h1"/></svg>
       <input type="date" value="${d}" min="${firstDay()}" aria-label="Pick a date"></span></div>`;
@@ -716,32 +715,28 @@ function setWheel(el){
     const x = on.offsetLeft - w.offsetLeft;
     if (!kept || x < w.scrollLeft || x + on.offsetWidth > w.scrollLeft + w.clientWidth){
       let first = on;
-      for (let n = (new Date(w.dataset.sel+'T12:00:00').getDay() + 6) % 7 + 1; n && first.previousElementSibling; first = first.previousElementSibling)
-        if (first.previousElementSibling.tagName === 'BUTTON') n--;
+      for (let n = (new Date(w.dataset.sel+'T12:00:00').getDay() + 6) % 7 + 1; n && first.previousElementSibling; n--) first = first.previousElementSibling;
       w.scrollLeft = first.offsetLeft - w.offsetLeft;
     }
   }
   wheels[el.id] = {sel:w.dataset.sel, left:w.scrollLeft};
+  wheelMonth(w);
 }
-let popOff = 0;
+/* The month of the chosen day while it is in sight, else of the day in the middle. */
+function wheelMonth(w){
+  const r = w.getBoundingClientRect(), on = w.querySelector('button.on'), q = on && on.getBoundingClientRect();
+  const at = q && q.left >= r.left - 1 && q.right <= r.right + 1 ? on
+    : [...w.children].find(b => b.getBoundingClientRect().right >= r.left + r.width / 2);
+  if (!at) return;
+  const [month, year] = w.previousElementSibling.children;
+  month.textContent = short(at.dataset.date, {month:'short'}).slice(0,3).toUpperCase();
+  year.textContent = at.dataset.date.slice(0,4);
+}
 document.addEventListener('scroll', e => {
   const w = e.target.classList && e.target.classList.contains('wheel') && e.target;
   if (!w) return;
-  const view = w.closest('[id^="view-"]').id;
-  wheels[view] = {sel:w.dataset.sel, left:w.scrollLeft};
-  if (!w.dataset.touched) return;
-  const mid = w.getBoundingClientRect().left + w.clientWidth / 2;
-  const at = [...w.querySelectorAll('button')].find(b => b.getBoundingClientRect().right >= mid);
-  if (!at) return;
-  const pop = w.nextElementSibling;
-  pop.textContent = short(at.dataset.date, {month:'long', year:'numeric'});
-  pop.classList.add('on');
-  clearTimeout(popOff);
-  popOff = setTimeout(() => pop.classList.remove('on'), 700);
-}, {capture:true, passive:true});
-document.addEventListener('touchstart', e => {
-  const w = e.target.closest && e.target.closest('.wheel');
-  if (w) w.dataset.touched = '1';
+  wheels[w.closest('[id^="view-"]').id] = {sel:w.dataset.sel, left:w.scrollLeft};
+  wheelMonth(w);
 }, {capture:true, passive:true});
 document.addEventListener('click', e => {
   if (e.target.closest && e.target.closest('.todaybtn')) Object.keys(wheels).forEach(k => delete wheels[k]);
