@@ -446,11 +446,11 @@ function dutyCard(i, own, date){
   const legs = d && (d.h1s || d.h1f || d.h2s || d.h2f);
   const big = (label, v) => `<div><span>${label}</span><b>${esc(v||'—')}</b></div>`;
   const name = d && !legs ? i.code.split('_')[0] : i.code;
-  /* the card's own order of events is a preview for the owner until they say it may go to everyone */
-  const day_ = d && d.legs && isOwner() ? d.legs : null;
+  /* the card's own order of events; special cards have none and keep the plain timeline */
+  const day_ = d && d.legs ? d.legs : null;
   const drives = day_ ? day_.filter(x => x[0] === 'drive') : [];
   const outs = drives.filter(x => x[8]).length, ins = drives.filter(x => x[9]).length;
-  const moves = (outs ? `<span class="mdmove out">Tram out ×${outs}</span>` : '') + (ins ? `<span class="mdmove park">Stabling ×${ins}</span>` : '');
+  const moves = (outs ? `<span class="mdmove out">Tram out${outs > 1 ? ` ×${outs}` : ''}</span>` : '') + (ins ? `<span class="mdmove park">Stabling${ins > 1 ? ` ×${ins}` : ''}</span>` : '');
   const hero = `<div class="mdcard mdhero">
     <div class="mdtop"><div class="mdno${i.kind==='off'?' off':''}">${esc(name)}</div>${own ? editPen(lookDate) + cmpBtn() : ''}<div class="mdright">${moves ? `<div class="mdmoves">${moves}</div>` : ''}${soon}</div></div>
     ${special?'<span class="chip">Special card</span>':''}
