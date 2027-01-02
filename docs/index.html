@@ -2705,8 +2705,8 @@ function dutyCard(i, own, date){
       const [, no, t1, p1, t2, p2, from, to, out, into] = x;
       /* beside the time: what to do; under it, in small: where */
       return node(t1, out ? 'Take tram out' : from ? `Relieve ${esc(from)}` : 'Take over',
-          [placeName(p1), out && `Leave by ${out}`], set(no), 'drv')
-        + node(t2, into ? 'Stabling' : to ? `Relieved by ${esc(to)}` : 'Hand over', [placeName(p2), into && `In by ${into}`],
+          [placeName(p1), out && `Leave via ${out}`], set(no), 'drv')
+        + node(t2, into ? 'Stabling' : to ? `Relieved by ${esc(to)}` : 'Hand over', [placeName(p2), into && `In via ${into}`],
           into ? '<div class="dcset park"><small>STABLE</small>S</div>' : '', into ? 'park' : '');
     };
     const half = (items, word) => {
