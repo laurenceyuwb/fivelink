@@ -442,7 +442,7 @@ function together(bars){
   const mine = [...found, ...waits].some(f => f.here.some(x => x.who === R.me)) || swaps.some(s => s.from === R.me || s.to === R.me);
   const rows = found.map(f => ({from:f.from, html:`<div class="gmeet">
       <b class="gtime">${clock(f.from)} – ${clock(f.to)}</b><span class="gplace">${esc(PLACES[f.place] || f.place)}</span>
-      <span class="gpeople">${f.here.map(x => `<em class="${x.who===R.me?'me':''}">${esc(x.who)}${x.via?` <small>${esc(x.via)}</small>`:''}</em>`).join('')}</span></div>`}))
+      <span class="gpeople">${f.here.map(x => `<em class="${x.who===R.me?'me':''}">${esc(x.who)}${isOwner() ? ` <small>on break${x.via?` ${esc(x.via)}`:''}</small>` : x.via?` <small>${esc(x.via)}</small>`:''}</em>`).join('')}</span></div>`}))
     .concat(handed, waits.map(f => ({from:f.from, html:`<div class="gmeet">
       <b class="gtime">${clock(f.from)} – ${clock(f.to)}</b><span class="gplace">${esc(PLACES[f.place] || f.place)}</span>
       <span class="gpeople">${f.here.map(x => `<em class="${x.who===R.me?'me':''}">${esc(x.who)} <small>${x.tag}</small></em>`).join('')}</span></div>`})))
