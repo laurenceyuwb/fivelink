@@ -678,6 +678,7 @@ const HOLIDAYS = new Set(('2026-01-01 2026-04-03 2026-04-06 2026-05-04 2026-05-2
 const redDay = d => HOLIDAYS.has(d) || new Date(d+'T12:00:00').getDay() === 0;
 /* My Duty and Team Day: previous week (its Sunday), the seven days Monday to Sunday, next week (its Monday). */
 function weekNav(d){
+  if (isOwner()) return wheelNav(d);
   const t = today(), monday = shift(d, -((new Date(d+'T12:00:00').getDay()+6)%7));
   const b = (to,top,bottom,cls,label,off) => `<button data-date="${to}" class="${cls}" aria-label="${label}" ${off?'disabled':''}><small>${top}</small><b>${bottom}</b></button>`;
   const days = [0,1,2,3,4,5,6].map(n => { const x = shift(monday,n), o = new Date(x+'T12:00:00');
@@ -687,6 +688,64 @@ function weekNav(d){
       <span class="calbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4M7.5 14h1M11.5 14h1M15.5 14h1M7.5 17.5h1M11.5 17.5h1"/></svg>
       <input type="date" value="${d}" min="${firstDay()}" aria-label="Pick a date"></span></div>`;
 }
+/* Owner only for now: instead of one week and two arrows, every day on a wheel that a finger spins,
+   squares the same size as before. A gold divider starts each month and the month shows large while
+   it is turning. Turning it chooses nothing; a tap does. */
+function wheelNav(d){
+  const t = today(), ends = [...Object.keys(R.days), shift(t, 90), d].sort().pop(), cells = [];
+  for (let x = firstDay(); x <= ends; x = shift(x,1)){
+    const o = new Date(x+'T12:00:00');
+    if (o.getDate() === 1) cells.push(`<i class="wsep" aria-hidden="true">${o.toLocaleDateString('en-GB',{month:'short'}).slice(0,3).toUpperCase()}</i>`);
+    cells.push(`<button data-date="${x}" class="${x===d?'on':''}${x===t?' today':''}${redDay(x)?' hol':''}" aria-label="${nice(x)}"><small>${
+      o.toLocaleDateString('en-GB',{weekday:'short'})}</small><b>${o.getDate()}</b></button>`);
+  }
+  return `<div class="wheelbox"><div class="wknav wheel" data-sel="${d}">${cells.join('')}</div><div class="wpop" aria-hidden="true"></div></div>
+    <div class="dpick"><button type="button" data-date="${t}" class="todaybtn">Today</button>
+      <span class="calbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4M7.5 14h1M11.5 14h1M15.5 14h1M7.5 17.5h1M11.5 17.5h1"/></svg>
+      <input type="date" value="${d}" min="${firstDay()}" aria-label="Pick a date"></span></div>`;
+}
+/* Where each page's wheel was left, so a repaint does not move it; it moves only to show a newly chosen
+   day that is out of sight, and on Today. A fresh wheel looks like the old bar: last Sunday first. */
+const wheels = {};
+function setWheel(el){
+  const w = el.querySelector('.wheel');
+  if (!w || !w.clientWidth) return;
+  const kept = wheels[el.id], on = w.querySelector('button.on');
+  if (kept) w.scrollLeft = kept.left;
+  if (on && (!kept || kept.sel !== w.dataset.sel)){
+    const x = on.offsetLeft - w.offsetLeft;
+    if (!kept || x < w.scrollLeft || x + on.offsetWidth > w.scrollLeft + w.clientWidth){
+      let first = on;
+      for (let n = (new Date(w.dataset.sel+'T12:00:00').getDay() + 6) % 7 + 1; n && first.previousElementSibling; first = first.previousElementSibling)
+        if (first.previousElementSibling.tagName === 'BUTTON') n--;
+      w.scrollLeft = first.offsetLeft - w.offsetLeft;
+    }
+  }
+  wheels[el.id] = {sel:w.dataset.sel, left:w.scrollLeft};
+}
+let popOff = 0;
+document.addEventListener('scroll', e => {
+  const w = e.target.classList && e.target.classList.contains('wheel') && e.target;
+  if (!w) return;
+  const view = w.closest('[id^="view-"]').id;
+  wheels[view] = {sel:w.dataset.sel, left:w.scrollLeft};
+  if (!w.dataset.touched) return;
+  const mid = w.getBoundingClientRect().left + w.clientWidth / 2;
+  const at = [...w.querySelectorAll('button')].find(b => b.getBoundingClientRect().right >= mid);
+  if (!at) return;
+  const pop = w.nextElementSibling;
+  pop.textContent = short(at.dataset.date, {month:'long', year:'numeric'});
+  pop.classList.add('on');
+  clearTimeout(popOff);
+  popOff = setTimeout(() => pop.classList.remove('on'), 700);
+}, {capture:true, passive:true});
+document.addEventListener('touchstart', e => {
+  const w = e.target.closest && e.target.closest('.wheel');
+  if (w) w.dataset.touched = '1';
+}, {capture:true, passive:true});
+document.addEventListener('click', e => {
+  if (e.target.closest && e.target.closest('.todaybtn')) Object.keys(wheels).forEach(k => delete wheels[k]);
+}, true);
 function dutyBar(){
   const now = listMode ? 'list' : timeline ? 'time' : 'day';
   const b = (v,l) => `<button data-view="${v}" class="${v===now?'on':''}">${l}</button>`;
@@ -1202,21 +1261,6 @@ function pinched(e){
 }
 ['touchstart','touchmove'].forEach(n => $('view-info').addEventListener(n, pinched, {passive:false}));
 ['touchend','touchcancel'].forEach(n => $('view-info').addEventListener(n, () => { pinch = null; }));
-/* A swipe along the seven days does what the arrows do: left for next week, right for the week before.
-   It acts as soon as the finger has gone far enough, not when it lifts, in case the phone takes the
-   gesture over part way (owner only for now). */
-let swipe = null;
-document.addEventListener('touchstart', e => {
-  const strip = isOwner() && e.touches.length === 1 && e.target.closest && e.target.closest('.wknav');
-  swipe = strip ? {strip, x:e.touches[0].clientX, y:e.touches[0].clientY} : null;
-}, {passive:true});
-document.addEventListener('touchmove', e => {
-  if (!swipe) return;
-  const {strip, x, y} = swipe, dx = e.touches[0].clientX - x, dy = e.touches[0].clientY - y;
-  if (Math.abs(dx) < 30 || Math.abs(dx) < Math.abs(dy)) return;
-  swipe = null;
-  strip.querySelectorAll('.wkstep')[dx < 0 ? 1 : 0].click();
-}, {passive:true});
 /* Owner only: every baseline card as the app received it, to check the extraction against the PDF. */
 const CARD_FIELDS = [['Type',11],['Sign On',0],['Sign On At',18],['1st Set',3],['First Half Start',6],['1H Start At',19],
   ['1H Take Over Time',20],['1H Take Over At',21],['First Half Finish',7],['1H Finish At',22],['MB Location',4],['MB Finish Time',23],
@@ -1619,6 +1663,7 @@ function paint(){
     return void (depot !== 'net' && loadMaps());
   el.innerHTML = tab === 'info' ? infoView() : !R ? lockView() : tab === 'team' ? teamView() : dutyView();
   if (tab === 'info') fitMap();
+  setWheel(el);
   placeNow();
   const net = tab === 'info' && infoPage === 'map' && depot === 'net' && el.querySelector('.mwrap');   // opens on the city centre
   if (net){ net.scrollLeft = (net.scrollWidth - net.clientWidth) / 2; net.scrollTop = (net.scrollHeight - net.clientHeight) / 2; }

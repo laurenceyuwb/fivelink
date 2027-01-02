@@ -583,5 +583,11 @@ header .ibtn{font-size:14px}
 .cmpmore>summary::-webkit-details-marker{display:none}
 .cmpmore>summary::before{content:'▾ '}
 .cmpmore[open]>summary::before{content:'▴ '}
-.wknav{touch-action:pan-y}
 .gsame .gmeet em.mdmate{background:var(--gold);border-color:var(--gold);color:#10131f;font-weight:900}
+.wheelbox{position:relative;margin-bottom:9px}
+.wknav.wheel{display:flex;margin:0;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.wheel::-webkit-scrollbar{display:none}
+.wheel button{flex:0 0 calc((100% - 32px)/9);scroll-snap-align:start}
+.wheel .wsep{flex:0 0 18px;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);font:900 10px/1 system-ui,sans-serif;letter-spacing:1px;background:var(--gold);color:#10131f;border-radius:6px}
+.wpop{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;border-radius:11px;background:rgba(14,18,34,.8);color:#f2bd4b;font-size:21px;font-weight:900;opacity:0;pointer-events:none;transition:opacity .25s}
+.wpop.on{opacity:1}
