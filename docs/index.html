@@ -2281,6 +2281,7 @@ let names = JSON.parse(store.get('fivelink-names') || '[]');
 let jobs = JSON.parse(store.get('fivelink-jobs') || 'null');
 let coming = JSON.parse(store.get('fivelink-events') || 'null');
 let infoPage = store.get('fivelink-info-page') || 'events', later = false;
+let adminPage = store.get('fivelink-admin-page') || 'cards';
 
 function iso(d){ return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; }
 function today(){ return iso(new Date()); }
@@ -3605,18 +3606,24 @@ function cardsView(){
   return `<div class="dmode cardsets">${sets}</div><div class="cardbar nav">${btn('clist','‹ List')}${btn('cprev','‹ Prev')}${btn('cnext','Next ›')}${btn('crand','Random')}</div>${
     dutyCard({code:cardNo, kind:'work', d:pack(v, `Baseline card from ${nice(set.from)}`, '', '')}, false, '2000-01-01')}<div class="mdcard cardraw">${rows}</div>`;
 }
+function adminView(){
+  const bar = `<div class="dmode">${[['cards','Duty Card'],['usage','Usage']].map(([k,l]) =>
+    `<button type="button" data-admin="${k}" class="${adminPage===k?'on':''}">${l}</button>`).join('')}</div>`;
+  return bar + (adminPage === 'usage' ? '<div class="dsum">Not built yet.</div>' : cardsView());
+}
 function infoView(){
   if (infoPage === 'maps' || infoPage === 'net') infoPage = 'map';          // the two map tabs became one
   const tabs = [['events','Events'],['contacts','Contacts'],['codes','Amenities Code'],['map','Map'],['jobs','Jobs']];
-  if (isOwner()) tabs.push(['cards','Duty Card']);
-  else if (infoPage === 'cards') infoPage = 'events';
+  if (infoPage === 'cards') infoPage = 'admin';                              // Duty Card moved under Admin
+  if (isOwner()) tabs.push(['admin','Admin']);
+  else if (infoPage === 'admin' && R) infoPage = 'events';               // not before we know who this is
   const bar = `<div class="dbar"><div class="dmode"${tabs.length > 5 ? ` style="--tabs:${tabs.length}"` : ''}>${tabs.map(([k,l]) => `<button type="button" data-info="${k}" class="${infoPage===k?'on':''}">${l.replace(/ /g,'<br>')}</button>`).join('')}</div></div>`;
   if (infoPage === 'events') return bar + eventList();
   if (infoPage === 'jobs') return bar + jobsView();          // public: no login needed
   if (infoPage === 'map') return bar + mapView();
   if (!R) return bar + lockView();
   if (infoPage === 'contacts') return bar + contactList();
-  if (infoPage === 'cards') return bar + cardsView();
+  if (infoPage === 'admin') return bar + adminView();
   return `${bar}<div class="dsum">Tap a code to copy it</div>
     ${codeList() || '<div class="dsum">Nothing here yet.</div>'}`;
 }
@@ -4120,6 +4127,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.view){ listMode = b.dataset.view === 'list'; timeline = b.dataset.view === 'time'; editing = bulk = null; store.set('fivelink-duty-view', b.dataset.view); window.scrollTo(0,0); paint(); if (listMode) toToday(); if (timeline) toWeek(); }
     else if (b.dataset.info){ infoPage = b.dataset.info; store.set('fivelink-info-page', infoPage); paint(); window.scrollTo(0,0); if (infoPage === 'jobs') loadJobs(); }
     else if (b.dataset.cset){ cardFrom = b.dataset.cset; paint(); }
+    else if (b.dataset.admin){ adminPage = b.dataset.admin; store.set('fivelink-admin-page', adminPage); paint(); window.scrollTo(0,0); }
     else if (b.dataset.card){ cardNo = b.dataset.card; paint(); window.scrollTo(0,0); }
     else if (b.dataset.act === 'clist'){ cardNo = ''; paint(); }
     else if (b.dataset.act === 'cprev' || b.dataset.act === 'cnext' || b.dataset.act === 'crand'){
