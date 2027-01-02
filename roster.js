@@ -354,6 +354,16 @@ function dayChart(rows){
   </div>`;
   return meet.mine ? meet.html + chart : chart + meet.html;      // first if I am in it
 }
+/* One of us taking a tram from another of us: the giver's card names the duty that relieves them. */
+function handovers(bars){
+  const out = [];
+  bars.forEach(a => ((a.d && a.d.legs) || []).forEach(l => {
+    if (l[0] !== 'drive' || !l[7]) return;
+    const b = bars.find(x => x !== a && x.i.code === l[7]), at = b && after(l[4], a.a);
+    if (b && at !== null) out.push({at, place:l[5], from:a.p.id, to:b.p.id});
+  }));
+  return out;
+}
 /* Who is on a meal break at the same place at the same time. A break written "VIC > QRD" counts at both. */
 function together(bars){
   const spots = {};
@@ -378,11 +388,19 @@ function together(bars){
     }
   });
   found.sort((a,b) => a.from - b.from);
-  const mine = found.some(f => f.here.some(x => x.who === R.me));
-  return {mine, html:`<div class="gsame"><h4>Same place, same time</h4>${found.length ? found.map(f => `<div class="gmeet">
+  /* a preview for the owner until they say it may go to everyone */
+  const swaps = isOwner() ? handovers(bars) : [];
+  const em = who => `<em class="${who===R.me?'me':''}">${esc(who)}</em>`;
+  const handed = swaps.map(s => ({from:s.at, html:`<div class="gmeet">
+      <b class="gtime">${clock(s.at)}</b><span class="gplace">${esc(placeName(s.place))}</span>
+      <span class="gpeople">${s.from===R.me ? `Relieved by ${em(s.to)}` : s.to===R.me ? `Relieve ${em(s.from)}` : `${em(s.from)} relieved by ${em(s.to)}`}</span></div>`}));
+  const mine = found.some(f => f.here.some(x => x.who === R.me)) || swaps.some(s => s.from === R.me || s.to === R.me);
+  const rows = found.map(f => ({from:f.from, html:`<div class="gmeet">
       <b class="gtime">${clock(f.from)} – ${clock(f.to)}</b><span class="gplace">${esc(PLACES[f.place] || f.place)}</span>
-      <span class="gpeople">${f.here.map(x => `<em class="${x.who===R.me?'me':''}">${esc(x.who)}${x.via?` <small>${esc(x.via)}</small>`:''}</em>`).join('')}</span></div>`).join('')
-    : '<p>No meal breaks overlap at the same place.</p>'}<p class="gnote">Meal breaks only.</p></div>`};
+      <span class="gpeople">${f.here.map(x => `<em class="${x.who===R.me?'me':''}">${esc(x.who)}${x.via?` <small>${esc(x.via)}</small>`:''}</em>`).join('')}</span></div>`}))
+    .concat(handed).sort((a,b) => a.from - b.from);
+  return {mine, html:`<div class="gsame"><h4>Same place, same time</h4>${rows.length ? rows.map(r => r.html).join('')
+    : '<p>No meal breaks overlap at the same place.</p>'}<p class="gnote">${isOwner() ? 'Meal breaks and handovers.' : 'Meal breaks only.'}</p></div>`};
 }
 /* The dashed line, moved without redrawing the page. */
 function placeNow(){
