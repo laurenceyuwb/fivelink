@@ -819,13 +819,15 @@ header .ibtn{font-size:14px}
 .cmpmore>summary::before{content:'▾ '}
 .cmpmore[open]>summary::before{content:'▴ '}
 .gsame .gmeet em.mdmate{background:var(--gold);border-color:var(--gold);color:#10131f;font-weight:900}
-.wheelbox{display:flex;gap:4px;margin-bottom:9px}
-.wmon{flex:0 0 calc((100% - 32px)/9);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:11px;background:var(--gold);color:#10131f;line-height:1}
-.wmon b{font-size:13px;font-weight:900}
-.wmon small{font-size:9.5px;font-weight:900}
-.wknav.wheel{flex:1;min-width:0;display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.wheelbox{container-type:inline-size;margin-bottom:9px}
+.wknav.wheel{flex:1;min-width:0;display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-left:calc((100cqw - 32px)/9 + 4px);scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .wheel::-webkit-scrollbar{display:none}
-.wheel button{flex:0 0 calc((100% - 28px)/8);scroll-snap-align:start}
+.wgroup{display:flex;gap:4px;flex:none}
+.wheel button,.wheel .wmon{flex:none;width:calc((100vw - 60px)/9);width:calc((100cqw - 32px)/9)}
+.wheel button{scroll-snap-align:start}
+.wheel .wmon{position:sticky;left:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:11px;background:var(--gold);color:#10131f;line-height:1;font-style:normal}
+.wheel .wmon b{font-size:13px;font-weight:900;color:#10131f}
+.wheel .wmon small{font-size:9.5px;font-weight:900;color:#10131f}
 
 </style>
 </head>
@@ -2905,16 +2907,18 @@ const HOLIDAYS = new Set(('2026-01-01 2026-04-03 2026-04-06 2026-05-04 2026-05-2
   '2028-01-03 2028-04-14 2028-04-17 2028-05-01 2028-05-29 2028-08-28 2028-12-25 2028-12-26 ' +
   '2029-01-01 2029-03-30 2029-04-02 2029-05-07 2029-05-28 2029-08-27 2029-12-25 2029-12-26').split(' '));
 const redDay = d => HOLIDAYS.has(d) || new Date(d+'T12:00:00').getDay() === 0;
-/* My Duty and Team Day: every day on a wheel that a finger spins. A fixed square on the left names the month, following the wheel.
-   Turning it chooses nothing; a tap does. */
+/* My Duty and Team Day: every day on a wheel that a finger spins. A gold square names each month before
+   its first day shown, and stays at the left until the next month's square pushes it out (CSS sticky
+   inside one box per month). Turning the wheel chooses nothing; a tap does. */
 function weekNav(d){
-  const t = today(), ends = [...Object.keys(R.days), shift(t, 90), d].sort().pop(), cells = [];
-  for (let x = firstDay(); x <= ends; x = shift(x,1)){
+  const t = today(), ends = [...Object.keys(R.days), shift(t, 90), d].sort().pop(), months = [];
+  for (let x = firstDay(), held = ''; x <= ends; x = shift(x,1)){
     const o = new Date(x+'T12:00:00');
-    cells.push(`<button data-date="${x}" class="${x===d?'on':''}${x===t?' today':''}${redDay(x)?' hol':''}" aria-label="${nice(x)}"><small>${
+    if (x.slice(0,7) !== held){ held = x.slice(0,7); months.push([`<i class="wmon"><b>${short(x, {month:'short'}).slice(0,3).toUpperCase()}</b><small>${x.slice(0,4)}</small></i>`]); }
+    months[months.length-1].push(`<button data-date="${x}" class="${x===d?'on':''}${x===t?' today':''}${redDay(x)?' hol':''}" aria-label="${nice(x)}"><small>${
       o.toLocaleDateString('en-GB',{weekday:'short'})}</small><b>${o.getDate()}</b></button>`);
   }
-  return `<div class="wheelbox"><div class="wmon"><b></b><small></small></div><div class="wknav wheel" data-sel="${d}">${cells.join('')}</div></div>
+  return `<div class="wheelbox"><div class="wknav wheel" data-sel="${d}">${months.map(m => `<div class="wgroup">${m.join('')}</div>`).join('')}</div></div>
     <div class="dpick"><button type="button" data-date="${t}" class="todaybtn">Today</button>
       <span class="calbtn"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4M7.5 14h1M11.5 14h1M15.5 14h1M7.5 17.5h1M11.5 17.5h1"/></svg>
       <input type="date" value="${d}" min="${firstDay()}" aria-label="Pick a date"></span></div>`;
@@ -2928,31 +2932,19 @@ function setWheel(el){
   const kept = wheels[el.id], on = w.querySelector('button.on');
   if (kept) w.scrollLeft = kept.left;
   if (on && (!kept || kept.sel !== w.dataset.sel)){
-    const x = on.offsetLeft - w.offsetLeft;
-    if (!kept || x < w.scrollLeft || x + on.offsetWidth > w.scrollLeft + w.clientWidth){
-      let first = on;
-      for (let n = (new Date(w.dataset.sel+'T12:00:00').getDay() + 6) % 7 + 1; n && first.previousElementSibling; n--) first = first.previousElementSibling;
-      w.scrollLeft = first.offsetLeft - w.offsetLeft;
+    const x = on.offsetLeft - w.offsetLeft, slot = on.offsetWidth + 4;   // the month square covers the first slot
+    if (!kept || x < w.scrollLeft + slot || x + on.offsetWidth > w.scrollLeft + w.clientWidth){
+      const all = [...w.querySelectorAll('button')];
+      const first = all[Math.max(0, all.indexOf(on) - (new Date(w.dataset.sel+'T12:00:00').getDay() + 6) % 7 - 1)];
+      w.scrollLeft = first.offsetLeft - w.offsetLeft - slot;
     }
   }
   wheels[el.id] = {sel:w.dataset.sel, left:w.scrollLeft};
-  wheelMonth(w);
-}
-/* The month of the chosen day while it is in sight, else of the day in the middle. */
-function wheelMonth(w){
-  const r = w.getBoundingClientRect(), on = w.querySelector('button.on'), q = on && on.getBoundingClientRect();
-  const at = q && q.left >= r.left - 1 && q.right <= r.right + 1 ? on
-    : [...w.children].find(b => b.getBoundingClientRect().right >= r.left + r.width / 2);
-  if (!at) return;
-  const [month, year] = w.previousElementSibling.children;
-  month.textContent = short(at.dataset.date, {month:'short'}).slice(0,3).toUpperCase();
-  year.textContent = at.dataset.date.slice(0,4);
 }
 document.addEventListener('scroll', e => {
   const w = e.target.classList && e.target.classList.contains('wheel') && e.target;
   if (!w) return;
   wheels[w.closest('[id^="view-"]').id] = {sel:w.dataset.sel, left:w.scrollLeft};
-  wheelMonth(w);
 }, {capture:true, passive:true});
 document.addEventListener('click', e => {
   if (e.target.closest && e.target.closest('.todaybtn')) Object.keys(wheels).forEach(k => delete wheels[k]);

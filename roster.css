@@ -584,10 +584,12 @@ header .ibtn{font-size:14px}
 .cmpmore>summary::before{content:'▾ '}
 .cmpmore[open]>summary::before{content:'▴ '}
 .gsame .gmeet em.mdmate{background:var(--gold);border-color:var(--gold);color:#10131f;font-weight:900}
-.wheelbox{display:flex;gap:4px;margin-bottom:9px}
-.wmon{flex:0 0 calc((100% - 32px)/9);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:11px;background:var(--gold);color:#10131f;line-height:1}
-.wmon b{font-size:13px;font-weight:900}
-.wmon small{font-size:9.5px;font-weight:900}
-.wknav.wheel{flex:1;min-width:0;display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.wheelbox{container-type:inline-size;margin-bottom:9px}
+.wknav.wheel{flex:1;min-width:0;display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding-left:calc((100cqw - 32px)/9 + 4px);scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .wheel::-webkit-scrollbar{display:none}
-.wheel button{flex:0 0 calc((100% - 28px)/8);scroll-snap-align:start}
+.wgroup{display:flex;gap:4px;flex:none}
+.wheel button,.wheel .wmon{flex:none;width:calc((100vw - 60px)/9);width:calc((100cqw - 32px)/9)}
+.wheel button{scroll-snap-align:start}
+.wheel .wmon{position:sticky;left:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:11px;background:var(--gold);color:#10131f;line-height:1;font-style:normal}
+.wheel .wmon b{font-size:13px;font-weight:900;color:#10131f}
+.wheel .wmon small{font-size:9.5px;font-weight:900;color:#10131f}
