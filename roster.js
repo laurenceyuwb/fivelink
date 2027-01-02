@@ -409,6 +409,39 @@ function alongside(bars, breaks){
   });
   return found.filter(f => f.to - f.from >= 3);
 }
+/* The same meetings drawn as bars: a box for each place and stretch of time, a line for each of us showing the
+   whole time there (solid: meal break; dashed: anything else), gold behind where two or more coincide. */
+function meetBars(rows){
+  const places = {};
+  rows.forEach(f => {
+    const at = places[f.place] = places[f.place] || {spans:[], seen:new Map()};
+    at.spans.push(f);
+    f.here.forEach(x => at.seen.set(`${x.who} ${x.from} ${x.to}`, {...x, brk: !x.tag || x.tag === 'on break'}));
+  });
+  return Object.entries(places).flatMap(([place, at]) => {
+    const boxes = [];
+    [...at.seen.values()].sort((a,b) => a.from - b.from || a.to - b.to).forEach(x => {
+      const box = boxes[boxes.length - 1];
+      if (box && x.from < box.to){ box.list.push(x); box.to = Math.max(box.to, x.to); }
+      else boxes.push({from:x.from, to:x.to, list:[x]});
+    });
+    return boxes.map(box => {
+      const pc = v => (v - box.from) / (box.to - box.from) * 100;
+      const bands = at.spans.filter(f => f.from < box.to && f.to > box.from).map(f =>
+        `<i class="mband" style="left:${pc(f.from).toFixed(2)}%;width:${(pc(f.to) - pc(f.from)).toFixed(2)}%"></i>`).join('');
+      const line = x => {
+        const l = pc(x.from), w = pc(x.to) - l;
+        const text = `${clock(x.from)}–${clock(x.to)}${x.via ? ` ${x.via}` : ''}${x.brk || x.tag === 'waiting' ? '' : ` ${x.tag}`}`;
+        const need = text.length * 2.6 + 3;                      // roughly, as a share of the track
+        const inside = w >= need, right = l + w + need <= 100;
+        const out = inside ? '' : `<small style="${right ? `left:${(l + w).toFixed(2)}%` : `right:${(100 - l).toFixed(2)}%`}">${esc(text)}</small>`;
+        return `<div class="mrow"><em class="${x.who===R.me?'me':''}">${esc(x.who)}</em><span class="mtrack">${bands}<i class="mbar${x.brk?'':' wait'}" style="left:${l.toFixed(2)}%;width:${w.toFixed(2)}%">${
+          inside ? `<b>${esc(text)}</b>` : ''}</i>${out}</span></div>`;
+      };
+      return {from:box.from, html:`<div class="gmeet"><span class="gplace">${esc(PLACES[place] || place)}</span><div class="mrows">${box.list.map(line).join('')}</div></div>`};
+    });
+  });
+}
 /* Who is on a meal break at the same place at the same time. A break written "VIC > QRD" counts at both. */
 function together(bars){
   const spots = {};
@@ -440,15 +473,13 @@ function together(bars){
       <span class="gpeople">${s.from===R.me ? `Relieved by ${em(s.to)}` : s.to===R.me ? `Relieve ${em(s.from)}` : `${em(s.from)} relieved by ${em(s.to)}`}</span></div>`}));
   const waits = isOwner() ? alongside(bars, spots) : [];       // owner only until the layout is approved
   const mine = [...found, ...waits].some(f => f.here.some(x => x.who === R.me)) || swaps.some(s => s.from === R.me || s.to === R.me);
-  const rows = found.map(f => ({from:f.from, html:`<div class="gmeet">
+  const listed = () => found.map(f => ({from:f.from, html:`<div class="gmeet">
       <b class="gtime">${clock(f.from)} – ${clock(f.to)}</b><span class="gplace">${esc(PLACES[f.place] || f.place)}</span>
-      <span class="gpeople">${f.here.map(x => `<em class="${x.who===R.me?'me':''}">${esc(x.who)}${isOwner() ? ` <small>on break${x.via?` ${esc(x.via)}`:''}</small>` : x.via?` <small>${esc(x.via)}</small>`:''}</em>`).join('')}</span></div>`}))
-    .concat(handed, waits.map(f => ({from:f.from, html:`<div class="gmeet">
-      <b class="gtime">${clock(f.from)} – ${clock(f.to)}</b><span class="gplace">${esc(PLACES[f.place] || f.place)}</span>
-      <span class="gpeople">${f.here.map(x => `<em class="${x.who===R.me?'me':''}">${esc(x.who)} <small>${x.tag}</small></em>`).join('')}</span></div>`})))
-    .sort((a,b) => a.from - b.from);
+      <span class="gpeople">${f.here.map(x => `<em class="${x.who===R.me?'me':''}">${esc(x.who)}${x.via?` <small>${esc(x.via)}</small>`:''}</em>`).join('')}</span></div>`}));
+  const rows = (isOwner() ? meetBars([...found, ...waits]) : listed())        // bars: owner only until approved
+    .concat(handed).sort((a,b) => a.from - b.from);
   return {mine, html:`<div class="gsame"><h4>Same place, same time</h4>${rows.length ? rows.map(r => r.html).join('')
-    : '<p>No meal breaks overlap at the same place.</p>'}<p class="gnote">${isOwner() ? 'Meal breaks, handovers and time at the same place.' : 'Meal breaks and handovers.'}</p></div>`};
+    : '<p>No meal breaks overlap at the same place.</p>'}<p class="gnote">${isOwner() ? 'Solid: meal break. Dashed: waiting, or as written. Gold: together.' : 'Meal breaks and handovers.'}</p></div>`};
 }
 /* The dashed line, moved without redrawing the page. */
 function placeNow(){
