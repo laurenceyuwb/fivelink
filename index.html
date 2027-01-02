@@ -587,11 +587,11 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 .mdline.legs li.park b,.mdline.legs li.park time{color:var(--park)}
 .mdline.legs li.park:after{border-color:var(--park);background:var(--park)}
 #view-duty .mdline .dcset.park,#view-info .mdline .dcset.park{background:var(--park);border-color:var(--park);color:#fff}
-/* taking a tram out: its own square under the set's */
-.mdline.legs li.out{min-height:114px}
+/* taking a tram out: its own square beside the set's, as both happen at once */
+.mdline.legs li.out{padding-right:114px}
 .mdline.legs li.out b,.mdline.legs li.out time{color:var(--out)}
 .mdline.legs li.out:after{border-color:var(--out);background:var(--out)}
-#view-duty .mdline .dcset.out,#view-info .mdline .dcset.out{top:52px;background:var(--out);border-color:var(--out);color:#fff}
+#view-duty .mdline .dcset.out,#view-info .mdline .dcset.out{right:58px;background:var(--out);border-color:var(--out);color:#fff}
 .cardsets{margin:10px 0 0}
 .cardbar{display:flex;gap:6px;margin:10px 0 0}
 .cardbar input{flex:1;min-width:0;min-height:42px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);padding:0 12px;font-size:16px;font-weight:800}
