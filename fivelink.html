@@ -587,6 +587,7 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 #view-duty .mdline .dcset.park,#view-info .mdline .dcset.park,#view-duty .mdline .dcset.out,#view-info .mdline .dcset.out{background:none;border:2px solid var(--gold);color:var(--goldink);box-sizing:border-box}
 /* taking a tram out: its own square beside the set's, as both happen at once */
 .mdline.legs li.out{padding-right:114px}
+.mdline.legs b .mdmate{display:inline-block;background:var(--gold);color:#10131f;border-radius:7px;padding:0 7px;font-weight:900}
 .mdline.legs li.out b,.mdline.legs li.out time{color:var(--goldink)}
 .mdline.legs li.out:after{border-color:var(--gold);background:var(--gold)}
 .mdline.legs .dcset.out{right:58px}
@@ -2736,13 +2737,18 @@ function dutyCard(i, own, date){
     const node = (time, title, subs, side, cls) => step(time, title, subs.filter(Boolean).map(esc).join('<br>'), side, cls);
     const at = d.legs.findIndex(x => x[0] === 'break'), cut = at < 0 ? d.legs.length : at;
     const gateName = g => g.replace(/ \d\d:\d\d$/, '');            // small print says where, never when
+    /* one of us holding that duty today is named beside it (a preview for the owner, like Team Day's) */
+    const who = code => {
+      const held = own && isOwner() && R.days[day], mate = held && mates().find(({p,k}) => p.id !== R.me && held[k] === code);
+      return (mate ? `<span class="mdmate">${esc(mate.p.id)}</span> ` : '') + esc(code);
+    };
     const ride = x => node(x[1], 'Travel as passenger', [`${placeName(x[2])} → ${placeName(x[4])}`], '', 'ride');
     const drive = x => {
       const [, no, t1, p1, t2, p2, from, to, out, into] = x;
       /* beside the time: what to do; under it, in small: where */
-      return node(t1, out ? 'Take tram out' : from ? `Relieve ${esc(from)}` : 'Take over',
+      return node(t1, out ? 'Take tram out' : from ? `Relieve ${who(from)}` : 'Take over',
           [placeName(p1), out && `Leave via ${gateName(out)}`], set(no) + (out ? '<div class="dcset out"><small>OUT</small>O</div>' : ''), out ? 'drv out' : 'drv')
-        + node(t2, into ? 'Stabling' : to ? `Relieved by ${esc(to)}` : 'Hand over', [placeName(p2), into && `In via ${gateName(into)}`],
+        + node(t2, into ? 'Stabling' : to ? `Relieved by ${who(to)}` : 'Hand over', [placeName(p2), into && `In via ${gateName(into)}`],
           into ? '<div class="dcset park"><small>STABLE</small>S</div>' : '', into ? 'park' : '');
     };
     const half = (items, word) => {

@@ -352,6 +352,7 @@ body{padding-bottom:calc(66px + env(safe-area-inset-bottom))}
 #view-duty .mdline .dcset.park,#view-info .mdline .dcset.park,#view-duty .mdline .dcset.out,#view-info .mdline .dcset.out{background:none;border:2px solid var(--gold);color:var(--goldink);box-sizing:border-box}
 /* taking a tram out: its own square beside the set's, as both happen at once */
 .mdline.legs li.out{padding-right:114px}
+.mdline.legs b .mdmate{display:inline-block;background:var(--gold);color:#10131f;border-radius:7px;padding:0 7px;font-weight:900}
 .mdline.legs li.out b,.mdline.legs li.out time{color:var(--goldink)}
 .mdline.legs li.out:after{border-color:var(--gold);background:var(--gold)}
 .mdline.legs .dcset.out{right:58px}
