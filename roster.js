@@ -1068,9 +1068,11 @@ function listView(){
     <table class="mine${e?' bulk':''}"><thead><tr>${cols}</tr></thead><tbody>${rows}</tbody></table>
     ${foot}${freshness()}`;
 }
-/* My own week as bars: time across, one row a day. */
+/* My own days as bars: time across, one row a day. Owner only for now: every day in one long page that
+   scrolls up and down, the hours and the month staying at the top; colleagues have one week with ‹ ›. */
 function timelineView(){
-  const dates = weekDates(lookDate);
+  const long = isOwner();
+  const dates = long ? Object.keys(R.days).filter(d => d >= firstDay()).sort() : weekDates(lookDate);
   const now = new Date().getHours() < 4 ? shift(today(), -1) : today();      // a late duty is still running
   const rows = dates.map(date => ({date, i:myDuty(date)}));
   const {bars, lo, hi, at, marks, uh} = axis(rows);
@@ -1078,15 +1080,27 @@ function timelineView(){
     const {date:d, i} = b, o = new Date(d+'T12:00:00');
     const inside = b.a !== null && b.z !== null ? gbar(b, at)
       : `<span class="gnone${i.kind==='off'?' off':''}">${i.kind==='off' && i.code==='RD' ? 'Rest day' : i.kind==='none' ? '—' : esc(i.code) + (i.tbc ? ' · TBC' : i.kind==='off' ? '' : ' · no times')}</span>`;
-    return `<button type="button" class="grow${d===today()?' today':''}${d===now?' nowrow':''}${redDay(d)?' hol':''}" data-go="${d}" aria-label="${esc(nice(d))}">
+    return `<button type="button" class="grow${long && o.getDay()===1?' mon':''}${d===today()?' today':''}${d===now?' nowrow':''}${redDay(d)?' hol':''}" data-go="${d}" aria-label="${esc(nice(d))}">
       <b class="gwho">${o.toLocaleDateString('en-GB',{weekday:'short'})} ${o.getDate()}</b><span class="gtrack">${inside}${uh}<i class="gnl"></i></span></button>`;
   };
-  return `<div class="dbar">${dutyBar()}${weekBar(lookDate)}</div>${queueNote()}
-    <div class="gantt tl" data-date="${dates.includes(now) ? now : ''}" data-lo="${lo}" data-hi="${hi}">
+  const months = () => [...new Set(dates.map(d => d.slice(0,7)))].map(m => `<div class="tlm"><h4 class="tlmon">${
+    short(m+'-01', {month:'long', year:'numeric'})}</h4>${bars.filter(b => b.date.startsWith(m)).map(line).join('')}</div>`).join('');
+  return `<div class="dbar">${dutyBar()}${long ? '' : weekBar(lookDate)}</div>${queueNote()}
+    <div class="gantt tl${long?' tlong':''}" data-date="${dates.includes(now) ? now : ''}" data-lo="${lo}" data-hi="${hi}">
       <div class="ghours">${marks}</div>
-      <div class="grows">${bars.map(line).join('')}<i class="gnow" hidden><small></small></i></div>
-    </div>${freshness()}`;
+      <div class="grows">${long ? months() : bars.map(line).join('')}<i class="gnow" hidden><small></small></i></div>
+    </div>${long ? '<button class="totoday" data-act="today">Today</button>' : ''}${freshness()}`;
 }
+/* The long timeline opens at the chosen day's week, its Monday just under the hours and month. */
+function toWeek(){
+  const v = $('view-duty'), first = v.querySelector('.tlong .grow');
+  if (!first) return;
+  const row = v.querySelector(`.tlong [data-go="${monday(lookDate)}"]`);
+  if (!row || row === first) return window.scrollTo(0,0);
+  window.scrollBy(0, row.getBoundingClientRect().top - v.querySelector('.tlmon').offsetHeight - v.querySelector('.ghours').getBoundingClientRect().height - document.querySelector('header').offsetHeight);
+}
+/* Where the sticky hours sit: right under the app's header. */
+const setTop = () => document.documentElement.style.setProperty('--headh', document.querySelector('header').offsetHeight + 'px');
 function toToday(){
   const hit = $('view-duty').querySelector(`[data-go="${today()}"],[data-row="${today()}"]`);
   if (hit) hit.scrollIntoView({block:'center'});
@@ -1636,6 +1650,7 @@ function paint(){
   el.innerHTML = tab === 'info' ? infoView() : !R ? lockView() : tab === 'team' ? teamView() : dutyView();
   if (tab === 'info') fitMap();
   setWheel(el);
+  setTop();
   placeNow();
   const net = tab === 'info' && infoPage === 'map' && depot === 'net' && el.querySelector('.mwrap');   // opens on the city centre
   if (net){ net.scrollLeft = (net.scrollWidth - net.clientWidth) / 2; net.scrollTop = (net.scrollHeight - net.clientHeight) / 2; }
@@ -1651,6 +1666,7 @@ function show(name){
   window.scrollTo(0,0);
   paint();
   if (tab === 'duty' && listMode && R) toToday();
+  if (tab === 'duty' && timeline && R) toWeek();
   if (tab === 'info' && infoPage === 'jobs') loadJobs();
   if (tab === 'info' || tab === 'duty') loadEvents();
 }
@@ -1685,7 +1701,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.act === 'qdrop') settle(b.dataset.q, false);
     else if (b.dataset.act === 'bsave') saveBulk();
     else if (b.dataset.act === 'bcancel'){ bulk = null; msg = ''; paint(); toToday(); }
-    else if (b.dataset.view){ listMode = b.dataset.view === 'list'; timeline = b.dataset.view === 'time'; editing = bulk = null; store.set('fivelink-duty-view', b.dataset.view); window.scrollTo(0,0); paint(); if (listMode) toToday(); }
+    else if (b.dataset.view){ listMode = b.dataset.view === 'list'; timeline = b.dataset.view === 'time'; editing = bulk = null; store.set('fivelink-duty-view', b.dataset.view); window.scrollTo(0,0); paint(); if (listMode) toToday(); if (timeline) toWeek(); }
     else if (b.dataset.info){ infoPage = b.dataset.info; store.set('fivelink-info-page', infoPage); paint(); window.scrollTo(0,0); if (infoPage === 'jobs') loadJobs(); }
     else if (b.dataset.cset){ cardFrom = b.dataset.cset; paint(); }
     else if (b.dataset.card){ cardNo = b.dataset.card; paint(); window.scrollTo(0,0); }
