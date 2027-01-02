@@ -150,13 +150,15 @@ const pack = (v, src, printed, warn) => whole({on:v[0], off:v[1], paid:v[2], set
   legs: parseLegs(v[29]), src, printed, warn});
 /* Non-driving and the driving share are of the whole day at work, sign on to sign off, the unpaid 30
    minutes included: the app is about where a driver is and when, not about pay (user 2027-01-02). The
-   card's own TNDT and Driving % count paid time only. */
+   card's own figures are kept, so they read exactly as LBCScheduler wrote them; only older rows that
+   still count paid time alone are worked out here. */
 function whole(d){
   const on = mins(d.on), off = mins(d.off), drive = mins(d.dt);
   if (on === null || off === null || drive === null) return d;
   const day = (off - on + 1440) % 1440;
   if (day < drive || !day) return d;
   const rest = day - drive;
+  if (mins(d.ndt) === rest) return d;
   d.ndt = `${String(Math.floor(rest/60)).padStart(2,'0')}:${String(rest%60).padStart(2,'0')}`;
   d.drive = String(Math.round(drive*1000/day)/10);
   return d;
@@ -1199,6 +1201,22 @@ function pinched(e){
 }
 ['touchstart','touchmove'].forEach(n => $('view-info').addEventListener(n, pinched, {passive:false}));
 ['touchend','touchcancel'].forEach(n => $('view-info').addEventListener(n, () => { pinch = null; }));
+/* A swipe along the seven days does what the arrows do: left for next week, right for the week before
+   (a preview for the owner until they say it may go to everyone). */
+let swipe = null;
+document.addEventListener('touchstart', e => {
+  const strip = isOwner() && e.touches.length === 1 && e.target.closest && e.target.closest('.wknav');
+  swipe = strip ? {strip, x:e.touches[0].clientX, y:e.touches[0].clientY} : null;
+}, {passive:true});
+document.addEventListener('touchend', e => {
+  if (!swipe) return;
+  const {strip, x, y} = swipe, dx = e.changedTouches[0].clientX - x, dy = e.changedTouches[0].clientY - y;
+  swipe = null;
+  if (Math.abs(dx) < 40 || Math.abs(dx) < 1.5 * Math.abs(dy)) return;
+  const arrows = strip.querySelectorAll('.wkstep');
+  e.preventDefault();                                   // not also a tap on the day under the finger
+  arrows[dx < 0 ? 1 : 0].click();
+});
 /* Owner only: every baseline card as the app received it, to check the extraction against the PDF. */
 const CARD_FIELDS = [['Type',11],['Sign On',0],['Sign On At',18],['1st Set',3],['First Half Start',6],['1H Start At',19],
   ['1H Take Over Time',20],['1H Take Over At',21],['First Half Finish',7],['1H Finish At',22],['MB Location',4],['MB Finish Time',23],

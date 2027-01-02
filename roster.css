@@ -583,3 +583,4 @@ header .ibtn{font-size:14px}
 .cmpmore>summary::-webkit-details-marker{display:none}
 .cmpmore>summary::before{content:'▾ '}
 .cmpmore[open]>summary::before{content:'▴ '}
+.wknav{touch-action:pan-y}
