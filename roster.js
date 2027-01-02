@@ -18,6 +18,8 @@ const store = {
 let R = null, blob = store.get('fivelink-roster'), pass = store.get('fivelink-pass');
 let msg = '', tab = store.get('fivelink-tab') || 'duty';
 let teamDate = today(), lookDate = today(), lookDuty = '';
+/* One day for My Duty and HK Team: choosing it on either chooses it on both. */
+const choose = d => { teamDate = lookDate = d; };
 let seenToday = today(), open = {}, mode = store.get('fivelink-team') || 'day';
 let person = null, openDays = {};          // Team > Driver: whose week, and which days are unfolded
 let listMode = store.get('fivelink-duty-view') === 'list', editing = null, bulk = null, comparing = false, swap = null, timeline = store.get('fivelink-duty-view') === 'time';
@@ -392,7 +394,7 @@ function together(bars){
   found.sort((a,b) => a.from - b.from);
   /* a preview for the owner until they say it may go to everyone */
   const swaps = isOwner() ? handovers(bars) : [];
-  const em = who => `<em class="${who===R.me?'me':''}">${esc(who)}</em>`;
+  const em = who => `<em class="mdmate">${esc(who)}</em>`;
   const handed = swaps.map(s => ({from:s.at, html:`<div class="gmeet">
       <b class="gtime">${clock(s.at)}</b><span class="gplace">${esc(placeName(s.place))}</span>
       <span class="gpeople">${s.from===R.me ? `Relieved by ${em(s.to)}` : s.to===R.me ? `Relieve ${em(s.from)}` : `${em(s.from)} relieved by ${em(s.to)}`}</span></div>`}));
@@ -1647,7 +1649,7 @@ document.querySelector('.tabs').addEventListener('click', e => {
     const go = e.target.closest('[data-go]');
     /* phones open the calendar on tap; a desktop browser has to be asked */
     if (e.target.type === 'date'){ try{ e.target.showPicker(); }catch(err){} return; }
-    if (go){ lookDate = go.dataset.go; listMode = timeline = false; store.set('fivelink-duty-view', 'day'); paint(); window.scrollTo(0,0); return; }
+    if (go){ choose(go.dataset.go); listMode = timeline = false; store.set('fivelink-duty-view', 'day'); paint(); window.scrollTo(0,0); return; }
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.act === 'login') openLogin();
     else if (b.dataset.act === 'edit') startEdit();
@@ -1690,18 +1692,18 @@ document.querySelector('.tabs').addEventListener('click', e => {
     else if (b.dataset.more){ openDays[b.dataset.more] = !openDays[b.dataset.more]; paint(); }
     else if (b.dataset.mode){ mode = b.dataset.mode; store.set('fivelink-team', mode); paint(); }
     else if (b.dataset.day){
-      teamDate = b.dataset.day; mode = 'day'; store.set('fivelink-team', mode);
+      choose(b.dataset.day); mode = 'day'; store.set('fivelink-team', mode);
       open = b.dataset.who ? {[b.dataset.who]:true} : {}; paint();
       const hit = b.dataset.who && el.querySelector(`[data-person="${b.dataset.who}"]`);
       if (hit) hit.scrollIntoView({block:'center'}); else window.scrollTo(0,0);
     }
-    else if (b.dataset.date){ if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur(); if (tab==='team') teamDate = b.dataset.date; else lookDate = b.dataset.date; paint(); }
+    else if (b.dataset.date){ if (document.activeElement && el.contains(document.activeElement)) document.activeElement.blur(); choose(b.dataset.date); paint(); }
     else if (b.dataset.person){ open[b.dataset.person] = !open[b.dataset.person]; paint(); }
   });
   el.addEventListener('change', e => {
     if (e.target.type !== 'date' || !e.target.value) return;
     const picked = e.target.value < firstDay() ? firstDay() : e.target.value;   // not every phone honours min
-    if (tab==='team') teamDate = picked; else lookDate = picked;
+    choose(picked);
     e.target.blur(); paint();
   });
   el.addEventListener('input', e => {

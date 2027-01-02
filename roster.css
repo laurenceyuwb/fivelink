@@ -584,3 +584,4 @@ header .ibtn{font-size:14px}
 .cmpmore>summary::before{content:'▾ '}
 .cmpmore[open]>summary::before{content:'▴ '}
 .wknav{touch-action:pan-y}
+.gsame .gmeet em.mdmate{background:var(--gold);border-color:var(--gold);color:#10131f;font-weight:900}
