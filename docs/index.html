@@ -2364,10 +2364,23 @@ async function unlock(password, typed){
 
 /* ---------------------------------------------------------- duty look-up */
 /* A card's row as published: CARD_COLS, then for baseline cards PLACE_COLS (Publish.gs). */
-const pack = (v, src, printed, warn) => ({on:v[0], off:v[1], paid:v[2], set1:v[3], mbLoc:v[4], set2:v[5],
+const pack = (v, src, printed, warn) => whole({on:v[0], off:v[1], paid:v[2], set1:v[3], mbLoc:v[4], set2:v[5],
   h1s:v[6], h1f:v[7], h2s:v[8], h2f:v[9], drive:v[10], type:v[11], dt:v[16], ndt:v[17],
   at: v[19] ? {s1:v[19], takeT:v[20], takeAt:v[21], end1:v[22], mbT:v[23], mbAt:v[24], s2:v[25], handT:v[26], handAt:v[27], end2:v[28]} : null,
   legs: parseLegs(v[29]), src, printed, warn});
+/* Non-driving and the driving share are of the whole day at work, sign on to sign off, the unpaid 30
+   minutes included: the app is about where a driver is and when, not about pay (user 2027-01-02). The
+   card's own TNDT and Driving % count paid time only. */
+function whole(d){
+  const on = mins(d.on), off = mins(d.off), drive = mins(d.dt);
+  if (on === null || off === null || drive === null) return d;
+  const day = (off - on + 1440) % 1440;
+  if (day < drive || !day) return d;
+  const rest = day - drive;
+  d.ndt = `${String(Math.floor(rest/60)).padStart(2,'0')}:${String(rest%60).padStart(2,'0')}`;
+  d.drive = String(Math.round(drive*1000/day)/10);
+  return d;
+}
 function parseLegs(text){
   try{ const l = JSON.parse(text); return Array.isArray(l) && l.some(x => x[0] === 'drive') ? l : null; }catch(e){ return null; }
 }
