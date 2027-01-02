@@ -1085,7 +1085,7 @@ function timelineView(){
   };
   const months = () => [...new Set(dates.map(d => d.slice(0,7)))].map(m => `<div class="tlm"><h4 class="tlmon">${
     short(m+'-01', {month:'long', year:'numeric'})}</h4>${bars.filter(b => b.date.startsWith(m)).map(line).join('')}</div>`).join('');
-  return `<div class="dbar">${dutyBar()}${long ? '' : weekBar(lookDate)}</div>${queueNote()}
+  return `<div class="dbar${long?' tlbar':''}">${dutyBar()}${long ? '' : weekBar(lookDate)}</div>${queueNote()}
     <div class="gantt tl${long?' tlong':''}" data-date="${dates.includes(now) ? now : ''}" data-lo="${lo}" data-hi="${hi}">
       <div class="ghours">${marks}</div>
       <div class="grows">${long ? months() : bars.map(line).join('')}<i class="gnow" hidden><small></small></i></div>
@@ -1097,10 +1097,14 @@ function toWeek(){
   if (!first) return;
   const row = v.querySelector(`.tlong [data-go="${monday(lookDate)}"]`);
   if (!row || row === first) return window.scrollTo(0,0);
-  window.scrollBy(0, row.getBoundingClientRect().top - v.querySelector('.tlmon').offsetHeight - v.querySelector('.ghours').getBoundingClientRect().height - document.querySelector('header').offsetHeight);
+  window.scrollBy(0, row.getBoundingClientRect().top - v.querySelector('.tlmon').offsetHeight - v.querySelector('.ghours').getBoundingClientRect().height - v.querySelector('.tlbar').offsetHeight - document.querySelector('header').offsetHeight);
 }
-/* Where the sticky hours sit: right under the app's header. */
-const setTop = () => document.documentElement.style.setProperty('--headh', document.querySelector('header').offsetHeight + 'px');
+/* Where the long timeline's sticky parts sit: the Day/List/Timeline bar under the app's header, then the hours. */
+function setTop(){
+  const bar = $('view-duty').querySelector('.tlbar'), root = document.documentElement.style;
+  root.setProperty('--headh', document.querySelector('header').offsetHeight + 'px');
+  if (bar && bar.offsetHeight) root.setProperty('--barh', bar.offsetHeight + 'px');
+}
 function toToday(){
   const hit = $('view-duty').querySelector(`[data-go="${today()}"],[data-row="${today()}"]`);
   if (hit) hit.scrollIntoView({block:'center'});

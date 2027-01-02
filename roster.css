@@ -593,10 +593,11 @@ header .ibtn{font-size:14px}
 .wheel .wmon{position:sticky;left:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:11px;background:var(--gold);color:#10131f;line-height:1;font-style:normal}
 .wheel .wmon b{font-size:13px;font-weight:900;color:#10131f}
 .wheel .wmon small{font-size:9.5px;font-weight:900;color:#10131f}
-/* owner's long timeline: the hours and the month stay put while the days scroll under them */
+/* owner's long timeline: the view bar, the hours and the month stay put while the days scroll under them */
+#view-duty>.dbar.tlbar{position:sticky;top:var(--headh);z-index:7;margin:0 -4px;padding:10px 4px 8px;background:var(--bg);border-radius:0}
 .gantt.tlong{padding-top:0}
-.tlong .ghours{position:sticky;top:var(--headh);z-index:6;box-sizing:content-box;background:var(--card);padding:8px 0 4px}
+.tlong .ghours{position:sticky;top:calc(var(--headh) + var(--barh));z-index:6;box-sizing:content-box;background:var(--card);padding:8px 0 4px}
 .tlong .ghours span{top:8px}
 .tlong .ghours::before{content:'';position:absolute;right:100%;top:0;bottom:0;width:var(--who);background:var(--card)}
-.tlong .tlmon{position:sticky;top:calc(var(--headh) + 28px);z-index:5;margin:2px 0;padding:5px 10px;border-radius:0 0 8px 8px;background:var(--gold);color:#10131f;font-size:13px;font-weight:900}
+.tlong .tlmon{position:sticky;top:calc(var(--headh) + var(--barh) + 28px);z-index:5;margin:2px 0;padding:5px 10px;border-radius:0 0 8px 8px;background:var(--gold);color:#10131f;font-size:13px;font-weight:900}
 .tlong .grow.mon{border-top:2px solid var(--mute)}
