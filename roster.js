@@ -479,7 +479,7 @@ function together(bars){
   const rows = (isOwner() ? meetBars([...found, ...waits]) : listed())        // bars: owner only until approved
     .concat(handed).sort((a,b) => a.from - b.from);
   return {mine, html:`<div class="gsame"><h4>Same place, same time</h4>${rows.length ? rows.map(r => r.html).join('')
-    : '<p>No meal breaks overlap at the same place.</p>'}<p class="gnote">${isOwner() ? 'Solid: meal break. Dashed: waiting, or as written. Gold: together.' : 'Meal breaks and handovers.'}</p></div>`};
+    : '<p>No meal breaks overlap at the same place.</p>'}<p class="gnote">${isOwner() ? 'Solid: meal break. Dashed: waiting. Gold: together.' : 'Meal breaks and handovers.'}</p></div>`};
 }
 /* The dashed line, moved without redrawing the page. */
 function placeNow(){
