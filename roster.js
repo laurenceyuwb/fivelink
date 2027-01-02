@@ -392,8 +392,7 @@ function together(bars){
     }
   });
   found.sort((a,b) => a.from - b.from);
-  /* a preview for the owner until they say it may go to everyone */
-  const swaps = isOwner() ? handovers(bars) : [];
+  const swaps = handovers(bars);
   const em = who => `<em class="mdmate">${esc(who)}</em>`;
   const handed = swaps.map(s => ({from:s.at, html:`<div class="gmeet">
       <b class="gtime">${clock(s.at)}</b><span class="gplace">${esc(placeName(s.place))}</span>
@@ -404,7 +403,7 @@ function together(bars){
       <span class="gpeople">${f.here.map(x => `<em class="${x.who===R.me?'me':''}">${esc(x.who)}${x.via?` <small>${esc(x.via)}</small>`:''}</em>`).join('')}</span></div>`}))
     .concat(handed).sort((a,b) => a.from - b.from);
   return {mine, html:`<div class="gsame"><h4>Same place, same time</h4>${rows.length ? rows.map(r => r.html).join('')
-    : '<p>No meal breaks overlap at the same place.</p>'}<p class="gnote">${isOwner() ? 'Meal breaks and handovers.' : 'Meal breaks only.'}</p></div>`};
+    : '<p>No meal breaks overlap at the same place.</p>'}<p class="gnote">Meal breaks and handovers.</p></div>`};
 }
 /* The dashed line, moved without redrawing the page. */
 function placeNow(){
@@ -520,9 +519,9 @@ function dutyCard(i, own, date){
     const node = (time, title, subs, side, cls) => step(time, title, subs.filter(Boolean).map(esc).join('<br>'), side, cls);
     const at = d.legs.findIndex(x => x[0] === 'break'), cut = at < 0 ? d.legs.length : at;
     const gateName = g => g.replace(/ \d\d:\d\d$/, '');            // small print says where, never when
-    /* one of us holding that duty today is named beside it (a preview for the owner, like Team Day's) */
+    /* one of us holding that duty today is named beside it */
     const who = code => {
-      const held = own && isOwner() && R.days[day], mate = held && mates().find(({p,k}) => p.id !== R.me && held[k] === code);
+      const held = own && R.days[day], mate = held && mates().find(({p,k}) => p.id !== R.me && held[k] === code);
       return (mate ? `<span class="mdmate">${esc(mate.p.id)}</span> ` : '') + esc(code);
     };
     const ride = x => node(x[1], 'Travel as passenger', [`${placeName(x[2])} → ${placeName(x[4])}`], '', 'ride');
@@ -1203,11 +1202,10 @@ function pinched(e){
 }
 ['touchstart','touchmove'].forEach(n => $('view-info').addEventListener(n, pinched, {passive:false}));
 ['touchend','touchcancel'].forEach(n => $('view-info').addEventListener(n, () => { pinch = null; }));
-/* A swipe along the seven days does what the arrows do: left for next week, right for the week before
-   (a preview for the owner until they say it may go to everyone). */
+/* A swipe along the seven days does what the arrows do: left for next week, right for the week before. */
 let swipe = null;
 document.addEventListener('touchstart', e => {
-  const strip = isOwner() && e.touches.length === 1 && e.target.closest && e.target.closest('.wknav');
+  const strip = e.touches.length === 1 && e.target.closest && e.target.closest('.wknav');
   swipe = strip ? {strip, x:e.touches[0].clientX, y:e.touches[0].clientY} : null;
 }, {passive:true});
 document.addEventListener('touchend', e => {
