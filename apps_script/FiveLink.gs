@@ -76,13 +76,13 @@ function assertWriter_() {
 function cascade_(q) {
   if (q.who !== OWNER) return {error: 'Not switched on for you yet.'};
   const props = PropertiesService.getScriptProperties(), key = 'cascade_' + q.who;
-  if (q.drop) props.deleteProperty(key);
+  if (q.drop) { props.deleteProperty(key); props.deleteProperty('cascadenote_' + q.who); }
   else if (q.box) {
     if (!/^[A-Za-z0-9+/=]{300,700}$/.test(q.box)) return {error: 'That did not arrive whole. Try again.'};
     props.setProperty(key, JSON.stringify({box: q.box, at: new Date().toISOString()}));
   }
   const held = JSON.parse(props.getProperty(key) || 'null');
-  return {saved: held ? held.at : ''};
+  return {saved: held ? held.at : '', note: props.getProperty('cascadenote_' + q.who) || ''};
 }
 
 /* ---------- login ---------- */

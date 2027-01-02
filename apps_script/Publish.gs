@@ -777,6 +777,10 @@ function publish_(force) {
 function admin_(q) {
   if (q.key !== ADMIN_KEY) return {error: 'Not allowed.'};
   if (!prop_().getProperty('data_sheet')) return {error: 'Run setupPublish in the editor first.'};
+  if (q.what === 'cascade_note') {                   // what the server last did, for the driver to see
+    prop_().setProperty('cascadenote_' + q.who, String(q.note).slice(0, 200));
+    return {ok: true};
+  }
   if (q.what === 'cascade') {                        // locked logins: only the server's private key opens them
     const all = prop_().getProperties(), logins = {};
     Object.keys(all).filter(k => k.indexOf('cascade_') === 0).forEach(k => { logins[k.slice(8)] = JSON.parse(all[k]); });
