@@ -1064,7 +1064,7 @@ function listView(){
       ${e.loading?'<div class="bnote">Reading the sheet…</div>':''}${e.offline?'<div class="bnote">No signal – Save keeps changes on this phone and sends them later.</div>':''}${e.error?`<div class="dwarn">${esc(e.error)}</div>`:''}
       <div class="mbtns"><button type="button" data-act="bcancel" ${e.saving?'disabled':''}>Cancel</button>
       <button type="button" data-act="bsave" ${e.loading||e.saving?'disabled':''}>${saveLabel()}</button></div></div>`;
-  return `<div class="dbar lbar">${dutyBar()}${pen}</div>${queueNote()}
+  return `<div class="dbar lbar${isOwner()?' tlbar':''}">${dutyBar()}${pen}</div>${queueNote()}
     <table class="mine${e?' bulk':''}"><thead><tr>${cols}</tr></thead><tbody>${rows}</tbody></table>
     ${foot}${freshness()}`;
 }
@@ -1099,7 +1099,8 @@ function toWeek(){
   if (!row || row === first) return window.scrollTo(0,0);
   window.scrollBy(0, row.getBoundingClientRect().top - v.querySelector('.tlmon').offsetHeight - v.querySelector('.ghours').getBoundingClientRect().height - v.querySelector('.tlbar').offsetHeight - document.querySelector('header').offsetHeight);
 }
-/* Where the long timeline's sticky parts sit: the Day/List/Timeline bar under the app's header, then the hours. */
+/* Where the sticky parts of the long timeline and the list sit: the Day/List/Timeline bar under the app's header,
+   then the hours or the column names. */
 function setTop(){
   const bar = $('view-duty').querySelector('.tlbar'), root = document.documentElement.style;
   root.setProperty('--headh', document.querySelector('header').offsetHeight + 'px');

@@ -596,6 +596,7 @@ header .ibtn{font-size:14px}
 /* owner's long timeline: the view bar, the hours and the month stay put while the days scroll under them */
 #view-duty>.dbar.tlbar{position:sticky;top:var(--headh);z-index:7;margin:0 -4px;padding:10px 4px 8px;background:var(--bg);border-radius:0}
 .gantt.tlong{padding-top:0}
+#view-duty>.tlbar~table.mine thead th{top:calc(var(--headh) + var(--barh))}
 .tlong .ghours{position:sticky;top:calc(var(--headh) + var(--barh));z-index:6;box-sizing:content-box;background:var(--card);padding:8px 0 4px}
 .tlong .ghours span{top:8px}
 .tlong .ghours::before{content:'';position:absolute;right:100%;top:0;bottom:0;width:var(--who);background:var(--card)}
