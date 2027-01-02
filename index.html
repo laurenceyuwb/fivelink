@@ -3440,6 +3440,29 @@ document.addEventListener('touchmove', e => {
   swipe = null;
   strip.querySelectorAll('.wkstep')[dx < 0 ? 1 : 0].click();
 }, {passive:true});
+/* Temporary, owner only: what the phone reports when a finger crosses the seven days. Remove once the
+   swipe works on the owner's iPhone. */
+let probe = null;
+['touchstart','touchmove','touchend','touchcancel','pointerdown','pointercancel','pointerup'].forEach(n => document.addEventListener(n, e => {
+  const first = n === 'pointerdown' || (n === 'touchstart' && (!probe || probe.done));
+  const at = e.touches && e.touches[0] || e.changedTouches && e.changedTouches[0] || e;
+  if (first){
+    if (!isOwner() || !e.target.closest || !e.target.closest('.wknav')) return;
+    if (n === 'pointerdown' || !probe || probe.done) probe = {x:at.clientX, y:at.clientY, n:{}, dx:0, dy:0};
+  }
+  if (!probe || probe.done) return;
+  probe.n[n] = (probe.n[n] || 0) + 1;
+  if (at.clientX || at.clientY){ probe.dx = Math.round(at.clientX - probe.x); probe.dy = Math.round(at.clientY - probe.y); }
+  let box = document.getElementById('probe');
+  if (!box){
+    box = document.body.appendChild(document.createElement('div')); box.id = 'probe';
+    box.style.cssText = 'position:fixed;left:8px;right:8px;bottom:90px;z-index:99;padding:8px 10px;border-radius:10px;background:#000;color:#0f0;font:12px/1.4 ui-monospace,monospace';
+    box.onclick = () => box.remove();
+  }
+  box.textContent = `swipe test · dx ${probe.dx} dy ${probe.dy} · ${Object.entries(probe.n).map(([k,v]) => `${k} ${v}`).join(', ')} · ${
+    matchMedia('(display-mode: standalone)').matches ? 'icon' : 'browser'} · ${(/OS (\d+[_\d]*)/.exec(navigator.userAgent)||[])[1]||'?'}`;
+  if (n === 'touchend' || n === 'touchcancel') setTimeout(() => { if (probe) probe.done = true; }, 50);
+}, {capture:true, passive:true}));
 /* Owner only: every baseline card as the app received it, to check the extraction against the PDF. */
 const CARD_FIELDS = [['Type',11],['Sign On',0],['Sign On At',18],['1st Set',3],['First Half Start',6],['1H Start At',19],
   ['1H Take Over Time',20],['1H Take Over At',21],['First Half Finish',7],['1H Finish At',22],['MB Location',4],['MB Finish Time',23],
