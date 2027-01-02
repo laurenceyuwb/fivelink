@@ -3616,6 +3616,31 @@ async function lockLogin(u, p){
   const out = await crypto.subtle.encrypt({name:'RSA-OAEP'}, key, new TextEncoder().encode(JSON.stringify({u, p})));
   return btoa(String.fromCharCode(...new Uint8Array(out)));
 }
+/* The phone's own check (Face ID, fingerprint or passcode) before the login is saved or removed. It guards an
+   unlocked phone in someone else's hands and nothing more: the script does not verify it. A phone that offers
+   no such check is let through. The passkey is made on first use; a failed attempt forgets its id, so one
+   deleted from the keychain does not lock the driver out (making it again asks for the same check). */
+let canCheck = false;
+const findCheck = async () => { try {
+  canCheck = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+} catch (e) { canCheck = false; } };
+async function ownerCheck(){
+  if (!canCheck) return true;
+  const challenge = crypto.getRandomValues(new Uint8Array(32)), kept = store.get('fivelink-pk');
+  try {
+    if (kept) await navigator.credentials.get({publicKey:{challenge, userVerification:'required', timeout:60000,
+      allowCredentials:[{type:'public-key', id:Uint8Array.from(atob(kept), c => c.charCodeAt(0)), transports:['internal']}]}});
+    else {
+      const made = await navigator.credentials.create({publicKey:{challenge, timeout:60000, rp:{name:'FiveLink'},
+        user:{id:new TextEncoder().encode(session.who), name:session.who, displayName:'FiveLink ' + session.who},
+        pubKeyCredParams:[{type:'public-key', alg:-7}, {type:'public-key', alg:-257}],
+        authenticatorSelection:{authenticatorAttachment:'platform', userVerification:'required', residentKey:'preferred'}}});
+      store.set('fivelink-pk', btoa(String.fromCharCode(...new Uint8Array(made.rawId))));
+    }
+    return true;
+  } catch (e) { store.del('fivelink-pk'); return false; }
+}
+const UNCHECKED = 'Not verified – nothing was changed.';
 function cascBody(c){
   if (c.loading) return '<p>Checking…</p>';
   const field = (name, label, type) => `<input type="${type}" name="${name}" placeholder="${label}" aria-label="${label}"
@@ -3645,9 +3670,23 @@ async function cascCall(more){
 async function cascSave(form){
   const u = form.elements.user.value.trim(), p = form.elements.pass.value;
   if (!u || !p || new TextEncoder().encode(u + p).length > 250){ asking.casc.error = 'Type both your username and password.'; return paintProfile(); }
-  asking.casc = {saved:asking.casc.saved, busy:true};
-  document.activeElement.blur(); paintProfile();
-  cascCall({box: await lockLogin(u, p)});
+  const mine = asking, saved = asking.casc.saved;
+  document.activeElement.blur();
+  const ok = await ownerCheck();
+  if (asking !== mine) return;
+  asking.casc = ok ? {saved, busy:true} : {saved, error:UNCHECKED};
+  paintProfile();
+  if (ok) cascCall({box: await lockLogin(u, p)});
+}
+async function cascDrop(){
+  /* the phone's check is the confirmation where there is one; a dialog first would use up the tap iOS needs */
+  if (!canCheck && !confirm('Remove your Cascade login?')) return;
+  const mine = asking, saved = asking.casc.saved;
+  const ok = await ownerCheck();
+  if (asking !== mine) return;
+  asking.casc = ok ? {loading:true} : {saved, error:UNCHECKED};
+  paintProfile();
+  if (ok) cascCall({drop:true});
 }
 /* Google Calendar: the driver gives an address, the script shares their own calendar with it. */
 const calKept = () => {
@@ -3831,11 +3870,8 @@ $('profile').addEventListener('click', e => {
   }
   else if (b.dataset.p === 'back'){ asking = {who:null}; paintProfile(); }
   else if (b.dataset.p === 'change'){ asking = {who:null, change:true}; paintProfile(); }
-  else if (b.dataset.p === 'casc'){ asking = {who:null, casc:{loading:true}}; paintProfile(); cascCall(); }
-  else if (b.dataset.p === 'cascdrop'){
-    if (!confirm('Remove your Cascade login?')) return;
-    asking.casc = {loading:true}; paintProfile(); cascCall({drop:true});
-  }
+  else if (b.dataset.p === 'casc'){ asking = {who:null, casc:{loading:true}}; paintProfile(); findCheck(); cascCall(); }
+  else if (b.dataset.p === 'cascdrop') cascDrop();
   else if (b.dataset.p === 'gcal'){ asking = {who:null, cal:{loading:true}}; calCall('calendar'); }
   else if (b.dataset.p === 'calstop'){
     const k = calKept();
